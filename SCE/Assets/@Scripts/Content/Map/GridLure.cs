@@ -26,6 +26,18 @@ public sealed class GridLure : MonoBehaviour
     /// <summary>이 객체의 칸까지 몬스터가 따라갈 거리 지도다.</summary>
     private readonly TileDistanceField _field = new TileDistanceField();
 
+    /// <summary>켜져 있는 유인 객체 수다. 하나라도 켜져 있는 동안 츄르 테마를 반복한다.</summary>
+    private static int s_activeCount;
+    /// <summary>등장 효과음이 거의 끝날 즈음 테마를 시작한다 (등장 소리 1.2초).</summary>
+    private const float ThemeDelay = 1.0f;
+
+    /// <summary>플레이 모드를 다시 시작할 때(도메인 리로드 없음 포함) 켜진 수를 0으로 돌린다.</summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        s_activeCount = 0;
+    }
+
     /// <summary>몬스터를 끌어당기는 중인지 나타낸다.</summary>
     public bool IsActive { get; private set; }
     /// <summary>마지막으로 켜질 때 계산한 이 객체의 칸이다.</summary>
@@ -67,6 +79,10 @@ public sealed class GridLure : MonoBehaviour
             LogPrinter.LogWarning($"[GridLure] '{name}' — 유인 칸 {Cell}에 갈 수 없어 몬스터가 오지 않음 (벽 · 박스 · 라운드 영역 확인)");
         IsActive = true;
         ApplySprite();
+        // 소리: 박스 등장 → (처음 켜진 박스면) 적이 오는 동안 츄르 테마 반복
+        UISound.Play(Sfx.ChuruActivate);
+        if (s_activeCount++ == 0)
+            UIMusic.PlayTheme(Bgm.ChuruLure, ThemeDelay);
         // monster는 켜지는 순간 존재하는 몬스터이며 실제 이동은 각자의 다음 갱신에서 시작한다.
         foreach (MonsterBase monster in _objects.Monsters)
         {
@@ -82,6 +98,10 @@ public sealed class GridLure : MonoBehaviour
             return;
         IsActive = false;
         ApplySprite();
+        // 마지막 박스가 꺼지면 테마를 짧게 줄이며 끈다 (적이 밟은 소리는 DeactivateLure 효과가 낸다)
+        s_activeCount = Mathf.Max(0, s_activeCount - 1);
+        if (s_activeCount == 0)
+            UIMusic.StopTheme();
         if (_objects == null)
             return;
         // monster는 이 객체를 따라오던 몬스터일 수 있으며 다른 유인을 따라가는 몬스터는 그대로 둔다.

@@ -98,6 +98,10 @@ public sealed class DeactivateLureEffect : InteractionEffect
     public override void OnActivate(in InteractionContext ctx)
     {
         if (LureNodes.TryGetLure(in ctx, out GridLure lure))
+        {
+            if (lure.IsActive)
+                UISound.Play(Sfx.ChuruReach); // 적이 박스를 밟음 — 라운드 전환 · 씬 종료로 꺼질 때는 소리 없음
             lure.Deactivate();
+        }
     }
 }
