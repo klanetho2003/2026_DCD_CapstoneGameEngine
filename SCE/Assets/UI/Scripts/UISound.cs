@@ -19,6 +19,11 @@ public static class Sfx
     public const string ClearJingle = "clear_jingle";
     public const string Died = "died";
     public const string Launch = "launch";
+    public const string Crack1 = "crack_1";         // 부서지는 발판 처음 밟음 (작은 금)
+    public const string Crack2 = "crack_2";         // 두 번째 밟음 (금이 커짐)
+    public const string CrackBreak = "crack_break"; // 부서져 사라짐
+    public const string ChuruActivate = "churu_activate"; // 츄르 버튼 밟음 → 박스 등장
+    public const string ChuruReach = "churu_reach";       // 적이 츄르 박스를 밟음
 }
 
 /// <summary>
@@ -43,6 +48,9 @@ public static class UISound
         { Sfx.PauseOpen, 0.6f }, { Sfx.Land, 0.8f }, { Sfx.StageIntro, 0.7f }, { Sfx.CountTick, 0.7f },
         { Sfx.CountGo, 0.8f }, { Sfx.TileCapture, 0.45f }, { Sfx.BoxPush, 0.6f }, { Sfx.TimeWarning, 0.6f },
         { Sfx.ClearJingle, 0.9f }, { Sfx.Died, 0.9f }, { Sfx.Launch, 0.8f },
+        // 발판: 파일마다 크기가 달라서 같은 크기로 맞춘 값 × 단계별 음량(40% · 45% · 50%) — 밟을수록 커지고 부서질 때 가장 크다
+        { Sfx.Crack1, 0.35f }, { Sfx.Crack2, 0.75f }, { Sfx.CrackBreak, 0.5f },
+        { Sfx.ChuruActivate, 0.8f }, { Sfx.ChuruReach, 0.8f },
     };
 
     private static readonly Dictionary<string, AudioClip> s_clips = new Dictionary<string, AudioClip>();

@@ -59,6 +59,15 @@ public class CreatureMovement : InitBase
     /// <summary>이번 목적지에 실제로 진입하여 점령 처리를 한 번 완료했는지 나타낸다.</summary>
     private bool _capturedTarget;
 
+    /// <summary>이번 목적지에 실제로 진입했음을 CellEntering으로 이미 알렸는지 나타낸다.</summary>
+    private bool _enteringRaised;
+
+    /// <summary>
+    /// 이동 중인 캐릭터의 앞쪽이 목적지 칸 안으로 들어간 순간(중앙 도착 = TileEnter보다 먼저, 타일 점령과 같은 순간) 한 번 알린다.
+    /// 부서지는 발판 소리처럼 "밟자마자" 반응해야 하는 것이 구독한다. 인자 = 들어간 칸, 움직이는 캐릭터.
+    /// </summary>
+    public static event Action<Vector2Int, CreatureMovement> CellEntering;
+
     /// <summary>현재 맵에 출발 또는 도착 칸을 정상 등록했는지 나타낸다.</summary>
     public bool HasCell { get; private set; }
 
@@ -230,6 +239,7 @@ public class CreatureMovement : InitBase
         _stalledSeconds = 0f;
         _previousPhysicsPosition = RB2D.position;
         _capturedTarget = false;
+        _enteringRaised = false;
         RB2D.linearVelocity = Vector2.zero;
         _owner.CacheMoveDirection = (_destination - _startPosition).normalized;
         return true;
@@ -399,10 +409,12 @@ public class CreatureMovement : InitBase
             UpdateTerritoryEntry();
     }
 
-    /// <summary>목적지 경계 안으로 실제 진입했는지 검사하고 한 번의 이동에 한 번만 점령한다.</summary>
+    /// <summary>목적지 경계 안으로 실제 진입했는지 검사하고 한 번의 이동에 한 번만 점령한다. 진입한 순간 CellEntering도 한 번 알린다.</summary>
     private void UpdateTerritoryEntry()
     {
-        if (_capturedTarget || !_map.IsTerritoryOpen)
+        // wantCapture는 이번 이동에서 아직 점령할 차례인지다 (점령이 끝났거나 영역이 닫혀도 진입 알림은 한 번 보낸다).
+        bool wantCapture = !_capturedTarget && _map.IsTerritoryOpen;
+        if (!wantCapture && _enteringRaised)
             return;
         // direction은 현재 선점 칸에서 인접 목적지로 향하는 한 칸 방향이다.
         Vector2Int direction = _targetCell - _currentCell;
@@ -417,7 +429,14 @@ public class CreatureMovement : InitBase
         float penetration = direction.x != 0
             ? (leadingPoint.x - center.x) * direction.x + _map.Grid.CellSize * 0.5f
             : (leadingPoint.y - center.y) * direction.y + _map.Grid.CellSize * 0.5f;
-        if (penetration > POSITION_EPSILON)
+        if (penetration <= POSITION_EPSILON)
+            return;
+        if (!_enteringRaised)
+        {
+            _enteringRaised = true;
+            CellEntering?.Invoke(_targetCell, this);
+        }
+        if (wantCapture)
             _capturedTarget = _map.TryCaptureCell(_targetCell, this);
     }
 
@@ -517,6 +536,7 @@ public class CreatureMovement : InitBase
         _onComplete = null;
 
         _capturedTarget = false;
+        _enteringRaised = false;
 
         if (RB2D != null)
             RB2D.linearVelocity = Vector2.zero;

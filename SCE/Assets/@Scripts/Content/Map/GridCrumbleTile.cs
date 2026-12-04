@@ -45,6 +45,17 @@ public sealed class GridCrumbleTile : MonoBehaviour
         _animator = GetComponent<Animator>();
         _fx = GetComponent<CrackOverlayFx>();
         _onRoundChanged = ResetState;
+        _onCellEntering = OnCellEntering;
+    }
+
+    /// <summary>캐릭터가 칸에 발을 들인 순간 알림 구독 · 해제에 같은 인스턴스를 쓰도록 1회 만든 처리기다.</summary>
+    private System.Action<Vector2Int, CreatureMovement> _onCellEntering;
+
+    /// <summary>누군가 이 발판 칸에 발을 들인 순간(중앙 도착 전) 금 가는 소리를 낸다.</summary>
+    private void OnCellEntering(Vector2Int cell, CreatureMovement mover)
+    {
+        if (_map != null && _map.IsLoaded && _map.WorldToCell(transform.position) == cell)
+            PlayStepSound();
     }
 
     /// <summary>스폰(풀에서 꺼냄 포함)될 때 처음 상태로 시작하고 라운드 전환을 구독한다.</summary>
@@ -52,6 +63,7 @@ public sealed class GridCrumbleTile : MonoBehaviour
     {
         _map = Managers.Map;
         _map.RoundChanged += _onRoundChanged;
+        CreatureMovement.CellEntering += _onCellEntering;
         ResetState();
     }
 
@@ -60,6 +72,7 @@ public sealed class GridCrumbleTile : MonoBehaviour
     {
         if (_map != null)
             _map.RoundChanged -= _onRoundChanged;
+        CreatureMovement.CellEntering -= _onCellEntering;
         _isBreaking = false;
     }
 
@@ -95,6 +108,25 @@ public sealed class GridCrumbleTile : MonoBehaviour
             _fx.PlayStep();
     }
 
+    /// <summary>
+    /// 발판에 발을 들인 순간(CreatureMovement.CellEntering)의 금 가는 소리 — 그림은 떠날 때(TileExit) 바뀌지만 소리는 밟는 순간 나야 늦게 느껴지지 않는다.
+    /// 이번이 첫 밟음이면 작은 금, 그 뒤로는 큰 금. 부서질 밟음(떠날 때 Break)에는 소리를 내지 않는다 — "탁 · 탁 · 팡"이 되도록 (탁 · 탁 · 탁팡 방지).
+    /// </summary>
+    public void PlayStepSound()
+    {
+        if (IsBroken)
+            return;
+        // step은 이번 밟음이 몇 번째인지다 (횟수는 떠날 때 오른다).
+        int step = StepCount + 1;
+        if (step >= _soundBreakSteps)
+            return; // 이번에 떠나면 부서진다 — 부서지는 소리(Break)만
+        UISound.Play(step == 1 ? Sfx.Crack1 : Sfx.Crack2);
+    }
+
+    /// <summary>몇 번째 밟음에 부서지는지 (소리용). Crack.json의 CrumbleTileSteps 값과 같게 둔다.</summary>
+    [SerializeField, Min(1), Tooltip("몇 번째 밟음에 부서지는지 (소리용). Crack.json의 CrumbleTileSteps 값과 같게")]
+    private int _soundBreakSteps = 3;
+
     /// <summary>부순다 — 칸은 바로 타일 데이터에서 빠지고, 그림은 Break 애니메이션이 끝난 뒤(없으면 바로) 사라진다.</summary>
     /// <param name="cell">발판이 놓인 칸이다.</param>
     public void Break(Vector2Int cell)
@@ -104,6 +136,7 @@ public sealed class GridCrumbleTile : MonoBehaviour
         IsBroken = true;
         _brokenCell = cell;
         _map.RemoveTile(cell);
+        UISound.Play(Sfx.CrackBreak);
 
         if (_fx != null && _fx.isActiveAndEnabled)
         {

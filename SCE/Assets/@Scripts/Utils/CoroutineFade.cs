@@ -122,7 +122,8 @@ public class CoroutineFade : MonoBehaviour
         // 3. 페이드 애니메이션 실행
         yield return StartCoroutine(ExposureRoutine(targetExposure, targetDuration));
 
-        if (endDelaySec > 0) yield return new WaitForSeconds(endDelaySec);
+        // 화면 전환이라 게임 시간(timeScale)과 무관하게 실제 시간으로 기다린다 — 라운드 시작 연출(timeScale 0) 중에도 멈추지 않도록
+        if (endDelaySec > 0) yield return new WaitForSecondsRealtime(endDelaySec);
 
         onComplete?.Invoke();
     }
@@ -143,7 +144,8 @@ public class CoroutineFade : MonoBehaviour
 
         while (currentTime < duration)
         {
-            currentTime += Time.deltaTime;
+            // 실제 시간 — "스테이지 재시작"은 페이드 인과 라운드 정보창(timeScale 0)이 겹쳐서, 게임 시간으로 세면 화면이 계속 어둡게 남았다
+            currentTime += Time.unscaledDeltaTime;
 
             float t = currentTime / duration;
 

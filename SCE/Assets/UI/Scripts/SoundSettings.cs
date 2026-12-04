@@ -9,9 +9,12 @@ using UnityEngine;
 /// </summary>
 public static class SoundSettings
 {
-    private const string KEY_BGM = "SokoEat.Volume.Bgm";
-    private const string KEY_SFX = "SokoEat.Volume.Sfx";
-    private const int DEFAULT_VOLUME = 70;
+    // v2: 배경음 기본 크기를 낮추며 (UIMusic.BASE_VOLUME 0.6 → 0.12) 칸의 의미가 바뀌어서,
+    //     예전에 저장된 값 대신 새 기본값(가운데)에서 시작하도록 키를 바꿨다
+    private const string KEY_BGM = "SokoEat.Volume.Bgm.v2";
+    private const string KEY_SFX = "SokoEat.Volume.Sfx.v2";
+    // 기본 = 가운데 칸 (배경음 · 효과음 모두). 이 상태에서 배경음이 효과음 뒤에 알맞게 깔리도록 UIMusic 기본 크기를 맞췄다
+    private const int DEFAULT_VOLUME = 50;
 
     /// <summary>음량이 바뀌었을 때 (배경음 재생기 등이 구독)</summary>
     public static event Action Changed;
