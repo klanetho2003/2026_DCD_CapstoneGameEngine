@@ -173,6 +173,7 @@ public class UI_Panel_PlanetSelect : UI_Scene
         gameObject.SetActive(true);
         RefreshPlanets(); // 클리어하고 돌아오면 다음 행성이 열려 있어야 한다
         Select(DEFAULT_PLANET);
+        UIMusic.Play(Bgm.PlanetSelect); // 행성 선택 배경음악 (파일이 없으면 이전 곡만 서서히 꺼짐)
     }
 
     /// <summary>처음 열 때 골라 둔 행성 = 수성 (항상 열려 있음)</summary>

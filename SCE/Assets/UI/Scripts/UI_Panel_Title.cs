@@ -51,6 +51,8 @@ public class UI_Panel_Title : UI_Scene
             quit?.gameObject);
         _menu.BindHover();
 
+        UIMusic.Play(Bgm.Title); // 타이틀 배경음악
+
         // Loading 시작
         StartLoadAssets();
 

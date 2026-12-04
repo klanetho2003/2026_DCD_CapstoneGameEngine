@@ -23,7 +23,7 @@ public class UI_Panel_HUD : UI_Scene
     [SerializeField] private Sprite[] _roundNumSprites;
 
     [Header("왼쪽 아래 타일 목표 (표시만 — 성공/실패 판정은 게임 쪽)")]
-    [Tooltip("스테이지 전체 목표 타일 수. 게임에 목표 값이 생기면 SetGoalTiles 로 넣는다")]
+    [Tooltip("라운드 목표 타일 수 (매 라운드 같다). 게임에 목표 값이 생기면 SetGoalTiles 로 넣는다")]
     [SerializeField] private int _stageGoalTiles = 80;
 
     [Header("시계 아이콘")]
@@ -60,6 +60,7 @@ public class UI_Panel_HUD : UI_Scene
         go = UIPanelInput.FindDeep(gameObject, "Txt_Tiles");      if (go != null) _tiles = go.GetComponent<PixelDigits>();
         go = UIPanelInput.FindDeep(gameObject, "Txt_TilesGoal");  if (go != null) _tilesTotal = go.GetComponent<PixelDigits>(); // 프리팹 이름은 Txt_TilesGoal ("/80")
 
+        TileGoal.PerRound = _stageGoalTiles; // 인스펙터 값을 라운드 정보창과 같이 쓴다
         CreateBackground();
         return true;
     }
@@ -172,6 +173,7 @@ public class UI_Panel_HUD : UI_Scene
     {
         Init();
         SetTileCount(0); // 새 라운드는 0 부터
+        UIMusic.Play(Bgm.InGame); // 인게임 배경음악 (라운드가 바뀌어도 이어서 재생)
         RefreshRoundGoal();
 
         int planet = StagePlanet.IndexOf(info);
@@ -183,23 +185,22 @@ public class UI_Panel_HUD : UI_Scene
         LogPrinter.Log($"[UI_Panel_HUD] SetStage Stage={info?.StageId} 행성={planet} 아이콘={icon} 이름={name} → {(nameImage != null && nameImage.sprite != null ? nameImage.sprite.name : "null")}");
     }
 
-    /// <summary>스테이지 전체 목표 타일 수 (게임 쪽에서 스테이지 데이터로 넣을 때). 바로 "/남은 목표" 를 다시 그린다.</summary>
+    /// <summary>라운드 목표 타일 수 (게임 쪽에서 스테이지 데이터로 넣을 때). 바로 "/목표" 를 다시 그린다.</summary>
     public void SetGoalTiles(int goal)
     {
         _stageGoalTiles = Mathf.Max(0, goal);
+        TileGoal.PerRound = _stageGoalTiles;
         RefreshRoundGoal();
     }
 
     /// <summary>
-    /// "/남은 목표" = 스테이지 목표 − 지난 라운드까지 누적 (0 아래로는 안 내려감).
-    /// 예: 목표 80, 1라운드 20개 → 2라운드는 "0 / 60". 라운드 시작 때 한 번 정한다.
+    /// "/목표" = 라운드 목표 (매 라운드 같다). 라운드마다 왼쪽 숫자는 0 부터 센다.
+    /// 누적 합계는 여기 쓰지 않는다 — 마지막 CLEAR 화면에만.
     /// </summary>
     private void RefreshRoundGoal()
     {
         Init();
-        int earned = Managers.Stage != null ? Managers.Stage.TotalPlayerTiles : 0;
-        int remaining = Mathf.Max(0, _stageGoalTiles - earned);
-        if (_tilesTotal != null) _tilesTotal.Text = "/" + remaining;
+        if (_tilesTotal != null) _tilesTotal.Text = "/" + TileGoal.PerRound;
     }
 
     private int _lastTiles = int.MinValue;
