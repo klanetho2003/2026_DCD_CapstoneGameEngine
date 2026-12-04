@@ -16,7 +16,7 @@ namespace Data
         public List<string> Rows = new();  // [y - MinY][x - MinX], y 오름차순. MAP_AREA_INSIDE = 영역 안. 비어 있으면 영역 없음
     }
 
-    /// <summary>한 라운드의 스폰 데이터. 라운드 루트(RoundAuthoring) 아래 Tilemap_Wave_N이 변환된 것.</summary>
+    /// <summary>한 라운드의 데이터. 라운드 루트(RoundAuthoring) 아래 Tilemap_Terrain · Tilemap_Stage_Object · Tilemap_Wave_N이 변환된 것.</summary>
     [Serializable]
     public class RoundData
     {
@@ -24,6 +24,13 @@ namespace Data
         public List<List<SpawnData>> Waves = new(); // [i] = 이 라운드의 i번 웨이브
 
         public TerrainAreaData Area = new(); // 이 라운드의 Tilemap_Terrain이 정의하는 영역
+
+        /// <summary>이 라운드의 SpawnPoint가 있는지다 (라운드 루트 아래 Tilemap_Stage_Object). 라운드를 쓰는 구역은 라운드마다 있어야 한다.</summary>
+        public bool HasPlayerSpawn;
+        /// <summary>이 라운드를 시작할 때 플레이어를 두는 칸이다.</summary>
+        public SpawnInfo PlayerSpawnInfo;
+        /// <summary>이 라운드 동안만 있는 오브젝트 (라운드 루트 아래 Tilemap_Stage_Object의 NPC 등). 다음 라운드가 시작될 때 교체된다.</summary>
+        public List<SpawnData> AlwaysSpawn = new();
     }
 
     /// <summary>
@@ -94,6 +101,7 @@ namespace Data
         public int Key;
         public StageSettingsData Settings = new();
 
+        // 구역 직속 Tilemap_Stage_Object — 라운드를 쓰지 않는 구역만. 라운드를 쓰는 구역은 RoundData에 라운드마다 기록한다
         public bool HasPlayerSpawn;
         public SpawnInfo PlayerSpawnInfo;
 

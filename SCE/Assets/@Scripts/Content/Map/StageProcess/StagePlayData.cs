@@ -9,21 +9,35 @@ using static Define;
 /// 변환 규칙 (라운드가 어떤 데이터를 쓰는지 정하는 유일한 지점 = TryBuild):
 /// - 맵의 첫 구역(가장 작은 Key)을 Stage의 구역으로 쓴다
 /// - 구역의 Rounds를 Round 값으로 A·B·C 자리에 넣는다. 셋이 정확히 하나씩 있어야 한다
-/// - 상시 오브젝트 = MapObjects + 구역의 AlwaysSpawn. Stage 수명 동안 존속한다
+/// - 라운드마다 SpawnPoint(플레이어 시작 칸)와 오브젝트(라운드 루트 아래 Tilemap_Stage_Object)를 가진다. SpawnPoint는 그 라운드의 영역 안이어야 한다
+/// - 상시 오브젝트 = MapObjects (맵 루트의 Tilemap_Map_Object). Stage 수명 동안 존속한다
 /// </summary>
 public sealed class StagePlayData
 {
     private readonly List<SpawnInfo> _persistent = new();
     private readonly TerrainArea[] _areas = new TerrainArea[ROUND_COUNT]; // 인덱스 = (int)ERound
     private readonly StageSpawnData[] _rounds = new StageSpawnData[ROUND_COUNT]; // 인덱스 = (int)ERound
+    private readonly SpawnInfo[] _playerSpawns = new SpawnInfo[ROUND_COUNT]; // 인덱스 = (int)ERound
+    private readonly List<SpawnInfo>[] _roundObjects = new List<SpawnInfo>[ROUND_COUNT]; // 인덱스 = (int)ERound
 
     public string MapName { get; private set; }
     public int ZoneKey { get; private set; }
     public StageSettingsData Settings { get; private set; }
-    public SpawnInfo PlayerSpawn { get; private set; }
 
     /// <summary>Stage 수명 동안 존속하는 오브젝트.</summary>
     public IReadOnlyList<SpawnInfo> Persistent { get { return _persistent; } }
+
+    /// <summary>그 라운드를 시작할 때 플레이어를 두는 칸 (그 라운드의 SpawnPoint). Stage 진입 때는 Round A의 것으로 플레이어를 스폰한다.</summary>
+    public SpawnInfo GetPlayerSpawn(ERound round)
+    {
+        return _playerSpawns[(int)round];
+    }
+
+    /// <summary>그 라운드 동안만 있는 오브젝트 (라운드 루트 아래 Tilemap_Stage_Object). 다음 라운드가 시작될 때 교체된다.</summary>
+    public IReadOnlyList<SpawnInfo> GetRoundObjects(ERound round)
+    {
+        return _roundObjects[(int)round];
+    }
 
     /// <summary>그 라운드의 영역 (그 라운드의 Tilemap_Terrain에 칠한 셀).</summary>
     public TerrainArea GetArea(ERound round)
@@ -60,11 +74,6 @@ public sealed class StagePlayData
         if (map.Stages.Count > 1)
             LogPrinter.LogWarning($"[StagePlayData] '{map.Name}': 구역 {map.Stages.Count}개 — Key {zone.Key}만 사용");
 
-        if (zone.HasPlayerSpawn == false)
-        {
-            error = $"'{map.Name}': SpawnPoint가 없음 — 플레이어를 스폰할 수 없음";
-            return false;
-        }
         if (zone.Rounds == null || zone.Rounds.Count == 0)
         {
             error = $"'{map.Name}': 라운드 데이터가 없음 — Stage Prefab에 RoundAuthoring을 배치하고 재Export";
@@ -76,7 +85,6 @@ public sealed class StagePlayData
             MapName = map.Name,
             ZoneKey = zone.Key,
             Settings = zone.Settings ?? new StageSettingsData(), // JSON에 "Settings": null이 명시된 경우 방어
-            PlayerSpawn = zone.PlayerSpawnInfo,
         };
 
         // JSON에 적힌 순서가 아니라 Round 값으로 자리를 찾는다
@@ -105,15 +113,25 @@ public sealed class StagePlayData
                 error = $"'{map.Name}': Round {round.Round} 영역 오류 — {areaError}";
                 return false;
             }
-            // 라운드가 바뀌어 플레이어가 영역 밖에 있으면 SpawnPoint로 옮긴다 — 그 보장이 성립하려면 SpawnPoint가 모든 영역 안이어야 한다
-            if (area.Contains(zone.PlayerSpawnInfo.Cell) == false)
+            if (round.HasPlayerSpawn == false)
             {
-                error = $"'{map.Name}': SpawnPoint가 Round {round.Round} 영역 밖";
+                error = $"'{map.Name}': Round {round.Round} SpawnPoint가 없음 — 라운드 루트 아래 Tilemap_Stage_Object에 칠하고 재Export";
+                return false;
+            }
+            // 라운드는 항상 그 라운드의 SpawnPoint에서 시작한다 — 그 칸이 그 라운드의 영역 안이어야 한다
+            if (area.Contains(round.PlayerSpawnInfo.Cell) == false)
+            {
+                error = $"'{map.Name}': Round {round.Round} SpawnPoint가 그 라운드 영역 밖";
                 return false;
             }
 
             result._areas[index] = area;
             result._rounds[index] = ConvertRound(round);
+            result._playerSpawns[index] = round.PlayerSpawnInfo;
+            // objects는 이 라운드 동안만 있는 오브젝트의 스폰 목록이다.
+            var objects = new List<SpawnInfo>(round.AlwaysSpawn != null ? round.AlwaysSpawn.Count : 0);
+            AppendSpawns(objects, round.AlwaysSpawn);
+            result._roundObjects[index] = objects;
         }
 
         for (int i = 0; i < ROUND_COUNT; i++)
@@ -126,7 +144,6 @@ public sealed class StagePlayData
         }
 
         AppendSpawns(result._persistent, map.MapObjects);
-        AppendSpawns(result._persistent, zone.AlwaysSpawn);
 
         data = result;
         error = null;

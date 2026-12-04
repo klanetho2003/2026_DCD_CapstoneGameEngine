@@ -63,6 +63,7 @@ public class StageManager
     #region 내부 상태
     private readonly RoundRunner _roundRunner = new();
     private readonly List<CreatureBase> _persistentSpawns = new(); // Stage 수명 오브젝트 — 재사용
+    private readonly List<CreatureBase> _roundSpawns = new();      // 지금 라운드의 오브젝트 — 다음 라운드 시작 때 교체, 재사용
     private readonly Action<CombatCreature> _onPlayerDied;         // 1회 캐싱
 
     private StagePlayData _playData;
@@ -209,10 +210,10 @@ public class StageManager
         CurrentStageInfo = info;
 
         // 3. 상시 오브젝트 → 4. 플레이어
-        SpawnPersistent();
+        SpawnAll(_playData.Persistent, _persistentSpawns);
         if (SpawnPlayer() == false)
         {
-            LogPrinter.LogError($"[StageManager] Stage {info.StageId} 진입 실패 — 플레이어 스폰 실패 (DataId={playData.PlayerSpawn.DataId})");
+            LogPrinter.LogError($"[StageManager] Stage {info.StageId} 진입 실패 — 플레이어 스폰 실패 (DataId={playData.GetPlayerSpawn(ERound.A).DataId})");
             ExitStage();
             return;
         }
@@ -227,6 +228,7 @@ public class StageManager
     private void ExitStage()
     {
         _roundRunner.Stop();
+        CreatureSpawnHelper.DespawnAll(_roundSpawns);
 
         if (_deathHooked.IsValid())
             _deathHooked.SetDeathListener(null);
@@ -257,6 +259,7 @@ public class StageManager
         _spawnedPlayer = null;
         _deathHooked = null;
         _persistentSpawns.Clear();
+        _roundSpawns.Clear();
 
         CurrentStageInfo = null;
         CurrentRound = ERound.A;
@@ -268,20 +271,23 @@ public class StageManager
         _roundSettled = false;
     }
 
-    private void SpawnPersistent()
+    /// <summary>스폰 목록을 차례로 스폰하고 성공한 개체를 정리 목록에 넣는다 (상시 오브젝트 · 라운드 오브젝트 공용).</summary>
+    /// <param name="infos">스폰할 오브젝트 목록이다.</param>
+    /// <param name="into">스폰한 개체를 모아 나중에 디스폰할 목록이다.</param>
+    private static void SpawnAll(IReadOnlyList<SpawnInfo> infos, List<CreatureBase> into)
     {
-        IReadOnlyList<SpawnInfo> infos = _playData.Persistent;
         for (int i = 0; i < infos.Count; i++)
         {
             CreatureBase creature = CreatureSpawnHelper.Spawn(infos[i], LOG_CONTEXT);
             if (creature != null)
-                _persistentSpawns.Add(creature);
+                into.Add(creature);
         }
     }
 
+    /// <summary>Stage 진입 때 Round A의 SpawnPoint에 플레이어를 한 번 스폰한다. 라운드마다의 시작 칸은 BeginRound가 맞춘다.</summary>
     private bool SpawnPlayer()
     {
-        SpawnInfo info = _playData.PlayerSpawn;
+        SpawnInfo info = _playData.GetPlayerSpawn(ERound.A);
         Vector3 position = Managers.Map.CellCenterToWorld(info.Cell);
 
         Villager player = Managers.Object.Spawn<Villager>(info.DataId, position);
@@ -315,17 +321,25 @@ public class StageManager
         CurrentRound = round;
         _roundSettled = false;
 
-        // 순서 1: 보이는 것과 영역을 이 라운드의 것으로. RoundRunner의 스폰 검사가 이 영역을 본다
+        // 순서 1: 이전 라운드의 오브젝트를 정리한다 — 라운드 오브젝트는 다음 라운드가 시작될 때 교체된다
+        CreatureSpawnHelper.DespawnAll(_roundSpawns);
+
+        // 순서 2: 보이는 것과 영역, 플레이어 시작 칸을 이 라운드의 것으로. RoundRunner의 스폰 검사가 이 영역을 본다
         // area는 이번 라운드에서 이동과 점령이 가능한 바닥 타일 집합이다.
         TerrainArea area = _playData.GetArea(round);
-        Managers.Map.SetRound(round, area);
+        // spawnCell은 이번 라운드를 시작할 때 플레이어를 둘 칸(이 라운드의 SpawnPoint)이다.
+        Vector2Int spawnCell = _playData.GetPlayerSpawn(round).Cell;
+        Managers.Map.SetRound(round, area, spawnCell);
 
-        // 순서 2: 플레이어가 새 영역 밖이거나 박스 초기 배치와 겹치면 SpawnPoint로
-        MovePlayerIntoArea(area);
+        // 순서 3: 플레이어를 이 라운드의 SpawnPoint로 옮긴 뒤, 플레이어 때문에 등록하지 못한 박스를 마저 등록한다
+        MovePlayerToRoundSpawn(spawnCell);
         Managers.Map.RefreshBoxes();
         UpdateDeathHook();
 
-        // 순서 3: 라운드 실행 — 시작 조건은 "호출 즉시"
+        // 순서 4: 이 라운드의 오브젝트 (라운드 루트 아래 Tilemap_Stage_Object)
+        SpawnAll(_playData.GetRoundObjects(round), _roundSpawns);
+
+        // 순서 5: 라운드 실행 — 시작 조건은 "호출 즉시"
         _roundRunner.Begin(_playData.GetRound(round), ROUND_DURATION_SECONDS);
         Managers.Map.BeginTerritoryRound();
 
@@ -356,23 +370,16 @@ public class StageManager
         }
     }
 
-    /// <summary>플레이어가 새 영역 밖이거나 박스 초기 배치와 겹치면 공통 스폰 칸으로 옮긴다.</summary>
-    /// <param name="area">이번 라운드에서 플레이어가 이동할 수 있는 영역이다.</param>
-    private void MovePlayerIntoArea(TerrainArea area)
+    /// <summary>빙의 플레이어를 이 라운드의 SpawnPoint로 옮긴다 — 라운드는 항상 그 라운드의 SpawnPoint에서 시작한다.</summary>
+    /// <param name="cell">이번 라운드를 시작할 때 플레이어를 둘 칸이다.</param>
+    private void MovePlayerToRoundSpawn(Vector2Int cell)
     {
         // villager는 라운드가 바뀌어도 유지할 현재 빙의 플레이어다.
         Villager villager = Managers.Object.PossessedTarget;
         if (villager.IsValid() == false)
             return;
 
-        // cell은 물리 정지 직후 Transform 갱신과 무관하게 확인할 실제 선점 칸이다.
-        Vector2Int cell = villager.Movement != null && villager.Movement.HasCell
-            ? villager.Movement.CurrentCell : Managers.Map.WorldToCell(villager.transform.position);
-        if (area.Contains(cell) && !Managers.Map.IsBoxSpawnCell(cell))
-            return; // 영역 안이고 박스 초기 배치와 겹치지 않으면 위치 유지
-
-        TeleportPossessed(villager, Managers.Map.CellCenterToWorld(_playData.PlayerSpawn.Cell));
-        LogPrinter.Log($"[StageManager] 플레이어가 Round {CurrentRound} 영역 밖 또는 박스 초기 배치 {cell}와 겹침 — SpawnPoint로 이동");
+        TeleportPossessed(villager, Managers.Map.CellCenterToWorld(cell));
     }
 
     /// <summary>순간 이동의 유일한 경로. 프로젝트의 이동 방식에 맞춰 이 한 곳만 고친다.</summary>

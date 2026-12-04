@@ -25,7 +25,7 @@ public sealed class MonsterTileStepper
     /// <summary>몬스터가 지금 선점한 타일이다.</summary>
     public Vector2Int CurrentCell => _owner.Movement.CurrentCell;
 
-    /// <summary>순찰 방향 규칙에 넘길 이 몬스터의 공통 통행 조회이며 생성 시 한 번만 만든다.</summary>
+    /// <summary>순찰 방향 규칙 · 탈출 BFS · 유인 이동에 넘길 이 몬스터의 공통 통행 조회이며 생성 시 한 번만 만든다. 다른 캐릭터가 이미 오는 중인 칸도 막힌 칸으로 본다 (MapManager.CanStartStep).</summary>
     public Func<Vector2Int, bool> CanEnter { get; }
 
     /// <summary>도착 후 Dictionary의 키로 기록할 실제 출발 타일이다.</summary>
@@ -40,7 +40,7 @@ public sealed class MonsterTileStepper
     {
         _owner = owner;
         _onMovementArrived = OnMovementArrived;
-        CanEnter = cell => Managers.Map.CanEnterCell(cell, _owner.Movement);
+        CanEnter = cell => Managers.Map.CanStartStep(cell, _owner.Movement);
     }
 
     /// <summary>새 생애나 배치 변경 시 도착 대기를 비우고 필요하면 초기 방향인 오른쪽으로 되돌린다.</summary>

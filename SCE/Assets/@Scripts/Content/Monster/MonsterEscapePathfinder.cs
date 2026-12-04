@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>기록 타일의 통과를 허용하면서 기록 밖의 가장 가까운 타일까지 BFS 경로를 구한다.</summary>
+/// <summary>
+/// BFS로 시작 칸에서 가장 가까운 목적지 칸을 찾는다 — 탈출은 기록 타일의 통과를 허용하면서 기록 밖의 가장 가까운 타일까지의 경로를,
+/// 스폰은 차 있는 칸을 지나 가장 가까운 빈 칸을 구한다 (CreatureSpawnHelper). 두 탐색이 같은 본체(Search)를 쓴다.
+/// </summary>
 public sealed class MonsterEscapePathfinder
 {
     /// <summary>같은 거리의 경로는 위, 오른쪽, 아래, 왼쪽 순서로 탐색한다.</summary>
@@ -26,6 +29,32 @@ public sealed class MonsterEscapePathfinder
         Func<Vector2Int, bool> canEnter, List<Vector2Int> path)
     {
         path.Clear();
+        if (!Search(start, excluded, null, canEnter, out Vector2Int goal))
+            return false;
+        BuildPath(start, goal, path);
+        return true;
+    }
+
+    /// <summary>통과할 수 있는 칸을 따라 시작 칸에서 가장 가까운, 조건을 만족하는 칸을 찾는다 (시작 칸 자신은 보지 않는다). 같은 거리면 위, 오른쪽, 아래, 왼쪽 순서다. O(칸 수)</summary>
+    /// <param name="start">탐색을 시작할 칸이다.</param>
+    /// <param name="isGoal">목적지로 삼을 칸인지 판정한다.</param>
+    /// <param name="canPass">탐색이 지나갈 수 있는 칸인지 판정한다.</param>
+    /// <param name="goal">찾은 가장 가까운 칸이며 실패하면 시작 칸이다.</param>
+    public bool TryFindNearest(Vector2Int start, Func<Vector2Int, bool> isGoal,
+        Func<Vector2Int, bool> canPass, out Vector2Int goal)
+    {
+        return Search(start, null, isGoal, canPass, out goal);
+    }
+
+    /// <summary>BFS 본체 — 목적지 판정은 isGoal이 있으면 그것으로, 없으면 제외 집합 밖인지로 한다. 대기열과 이전 칸 기록은 재사용하며 할당하지 않는다.</summary>
+    /// <param name="start">탐색을 시작할 칸이다.</param>
+    /// <param name="excluded">isGoal이 없을 때 목적지에서 뺄 칸 집합이다.</param>
+    /// <param name="isGoal">목적지 판정이며 없으면 null이다.</param>
+    /// <param name="canPass">탐색이 지나갈 수 있는 칸인지 판정한다.</param>
+    /// <param name="goal">찾은 목적지이며 실패하면 시작 칸이다.</param>
+    private bool Search(Vector2Int start, ISet<Vector2Int> excluded, Func<Vector2Int, bool> isGoal,
+        Func<Vector2Int, bool> canPass, out Vector2Int goal)
+    {
         _frontier.Clear();
         _parents.Clear();
         _frontier.Enqueue(start);
@@ -40,17 +69,18 @@ public sealed class MonsterEscapePathfinder
             {
                 // 이번 칸에서 한 번의 4방향 이동으로 도달할 이웃 칸이다.
                 Vector2Int next = cell + direction;
-                if (_parents.ContainsKey(next) || !canEnter(next))
+                if (_parents.ContainsKey(next) || !canPass(next))
                     continue;
                 _parents.Add(next, cell);
-                if (!excluded.Contains(next))
+                if (isGoal != null ? isGoal(next) : !excluded.Contains(next))
                 {
-                    BuildPath(start, next, path);
+                    goal = next;
                     return true;
                 }
                 _frontier.Enqueue(next);
             }
         }
+        goal = start;
         return false;
     }
 

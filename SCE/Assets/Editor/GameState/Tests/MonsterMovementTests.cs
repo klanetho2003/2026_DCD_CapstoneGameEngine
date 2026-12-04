@@ -242,7 +242,7 @@ public partial class MonsterMovementIntegrationTests
         Assert.IsTrue(_map.CanEnterCell(new Vector2Int(1, 1), replacement));
     }
 
-    /// <summary>두 이동 주체가 빈 목적지에 동시에 접근해도 도착 선점이 겹치지 않는지 확인한다.</summary>
+    /// <summary>먼저 출발한 이동 주체가 향하는 빈 목적지로는 플레이어가 아닌 다른 주체가 출발하지 못해 도착이 하나뿐인지 확인한다.</summary>
     [Test]
     public void Movement_SameEmptyDestinationHasOnlyOneArrival()
     {
@@ -251,27 +251,8 @@ public partial class MonsterMovementIntegrationTests
         // 반대편에서 같은 목적지로 이동을 요청하는 두 번째 물리 이동 주체다.
         CreatureMovement second = CreateMover(new Vector2Int(2, 1));
         Assert.IsTrue(first.TryMoveToCell(new Vector2Int(1, 1)));
-        Assert.IsTrue(second.TryMoveToCell(new Vector2Int(1, 1)));
+        Assert.IsFalse(second.TryMoveToCell(new Vector2Int(1, 1)));
         Tick(100);
-        Assert.AreNotEqual(first.CurrentCell, second.CurrentCell);
-        Assert.IsTrue(first.CurrentCell == new Vector2Int(1, 1) || second.CurrentCell == new Vector2Int(1, 1));
-        Assert.IsFalse(first.IsMoving);
-        Assert.IsFalse(second.IsMoving);
-    }
-
-    /// <summary>프리팹처럼 한 칸 크기의 실제 충돌체도 동시 목적지에서 선점과 이동을 끝내는지 확인한다.</summary>
-    [Test]
-    public void Movement_FullCellCollidersFinishDestinationConflict()
-    {
-        // 같은 빈 타일을 향해 이동할 두 개의 실제 물리 이동 주체다.
-        CreatureMovement first = CreateMover(new Vector2Int(0, 1));
-        // 반대편에서 같은 목적지로 이동을 요청하는 두 번째 물리 이동 주체다.
-        CreatureMovement second = CreateMover(new Vector2Int(2, 1));
-        first.GetComponent<BoxCollider2D>().size = Vector2.one;
-        second.GetComponent<BoxCollider2D>().size = Vector2.one;
-        Assert.IsTrue(first.TryMoveToCell(new Vector2Int(1, 1)));
-        Assert.IsTrue(second.TryMoveToCell(new Vector2Int(1, 1)));
-        Tick(150);
         Assert.AreNotEqual(first.CurrentCell, second.CurrentCell);
         Assert.IsTrue(first.CurrentCell == new Vector2Int(1, 1) || second.CurrentCell == new Vector2Int(1, 1));
         Assert.IsFalse(first.IsMoving);

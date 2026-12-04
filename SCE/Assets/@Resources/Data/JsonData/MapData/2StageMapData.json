@@ -26,37 +26,18 @@
         "ZoneType": "Village",
         "DisplayName": "temp_11111"
       },
-      "HasPlayerSpawn": true,
+      "HasPlayerSpawn": false,
       "PlayerSpawnInfo": {
         "ObjectType": "Villager",
-        "DataId": 10,
+        "DataId": 0,
         "Cell": {
-          "x": 5,
-          "y": 8,
-          "magnitude": 9.433981,
-          "sqrMagnitude": 89
+          "x": 0,
+          "y": 0,
+          "magnitude": 0.0,
+          "sqrMagnitude": 0
         }
       },
-      "AlwaysSpawn": [
-        {
-          "ObjectType": "NPC",
-          "DataId": 5001,
-          "CellX": 1,
-          "CellY": 4
-        },
-        {
-          "ObjectType": "NPC",
-          "DataId": 5002,
-          "CellX": 5,
-          "CellY": 6
-        },
-        {
-          "ObjectType": "NPC",
-          "DataId": 5000,
-          "CellX": 1,
-          "CellY": 7
-        }
-      ],
+      "AlwaysSpawn": [],
       "Waves": [],
       "Rounds": [
         {
@@ -89,12 +70,49 @@
               "11111",
               "11111"
             ]
-          }
+          },
+          "HasPlayerSpawn": true,
+          "PlayerSpawnInfo": {
+            "ObjectType": "Villager",
+            "DataId": 10,
+            "Cell": {
+              "x": 5,
+              "y": 8,
+              "magnitude": 9.433981,
+              "sqrMagnitude": 89
+            }
+          },
+          "AlwaysSpawn": [
+            {
+              "ObjectType": "NPC",
+              "DataId": 5001,
+              "CellX": 1,
+              "CellY": 4
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5002,
+              "CellX": 5,
+              "CellY": 6
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5000,
+              "CellX": 1,
+              "CellY": 7
+            }
+          ]
         },
         {
           "Round": "B",
           "Waves": [
             [
+              {
+                "ObjectType": "Monster",
+                "DataId": 300,
+                "CellX": 7,
+                "CellY": 4
+              },
               {
                 "ObjectType": "Monster",
                 "DataId": 300,
@@ -152,7 +170,19 @@
               "111011111",
               "111111111"
             ]
-          }
+          },
+          "HasPlayerSpawn": true,
+          "PlayerSpawnInfo": {
+            "ObjectType": "Villager",
+            "DataId": 10,
+            "Cell": {
+              "x": 2,
+              "y": 5,
+              "magnitude": 5.38516474,
+              "sqrMagnitude": 29
+            }
+          },
+          "AlwaysSpawn": []
         },
         {
           "Round": "C",
@@ -241,7 +271,19 @@
               "1111001110111",
               "1111111111111"
             ]
-          }
+          },
+          "HasPlayerSpawn": true,
+          "PlayerSpawnInfo": {
+            "ObjectType": "Villager",
+            "DataId": 10,
+            "Cell": {
+              "x": 4,
+              "y": 5,
+              "magnitude": 6.40312433,
+              "sqrMagnitude": 41
+            }
+          },
+          "AlwaysSpawn": []
         }
       ]
     }

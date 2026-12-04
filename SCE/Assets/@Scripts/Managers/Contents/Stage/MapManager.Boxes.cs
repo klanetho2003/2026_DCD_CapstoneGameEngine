@@ -65,19 +65,11 @@ public partial class MapManager
         return true;
     }
 
-    /// <summary>플레이어가 최초 스폰부터 박스와 겹치지 않도록 저작 스폰 칸을 검사한다.</summary>
+    /// <summary>라운드를 시작할 때 플레이어를 둘 칸(현재 라운드의 SpawnPoint)인지 검사한다 — 박스가 그 칸을 막지 않게 한다. 라운드 전이면 거짓이다.</summary>
     /// <param name="cell">박스를 놓으려는 타일 좌표다.</param>
     private bool IsPlayerSpawnCell(Vector2Int cell)
     {
-        if (CurrentMap.Stages == null)
-            return false;
-        // stage는 현재 맵에 기록된 구역별 플레이어 스폰 정보다.
-        foreach (Data.StageData stage in CurrentMap.Stages)
-        {
-            if (stage != null && stage.HasPlayerSpawn && stage.PlayerSpawnInfo.Cell == cell)
-                return true;
-        }
-        return false;
+        return _roundPlayerSpawn == cell;
     }
 
     /// <summary>새 라운드의 박스 초기 배치와 플레이어의 유지 위치가 겹치는지 조회한다.</summary>
@@ -130,23 +122,6 @@ public partial class MapManager
         // destination은 박스를 한 칸 밀었을 때 차지할 타일이다.
         Vector2Int destination = box.CurrentCell + direction;
         return CanEnterCell(destination, null) && !HasIncomingCreature(destination, pusher);
-    }
-
-    /// <summary>현재 비어 보여도 다른 캐릭터가 이미 향하고 있는 칸인지 확인한다.</summary>
-    /// <param name="cell">박스가 도착할 후보 타일이다.</param>
-    /// <param name="except">자기 밀기 요청을 검사에서 제외할 플레이어다.</param>
-    private bool HasIncomingCreature(Vector2Int cell, CreatureMovement except)
-    {
-        // entry는 실제 칸을 선점하고 있는 모든 캐릭터의 이동 상태다.
-        foreach (KeyValuePair<Vector2Int, CreatureMovement> entry in _occupants)
-        {
-            // movement는 아직 도착하지 않은 목적지가 겹치는지 검사할 주체다.
-            CreatureMovement movement = entry.Value;
-            if (movement != null && movement != except && movement.CanOccupyCell &&
-                movement.IsMoving && !movement.IsReturning && movement.TargetCell == cell)
-                return true;
-        }
-        return false;
     }
 
     /// <summary>검증된 박스 밀기의 목적지를 임시 차단하고 밀기 주체의 진입 권한을 등록한다.</summary>

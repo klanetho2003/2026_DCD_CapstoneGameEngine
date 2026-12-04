@@ -50,7 +50,7 @@ public class CreatureMovement : InitBase
     /// <summary>실제 도착을 완료하여 현재 선점하고 있는 타일이다.</summary>
     private Vector2Int _currentCell;
 
-    /// <summary>이번 한 칸 이동이 향하는 타일이며 출발 시 선점하지 않는다.</summary>
+    /// <summary>이번 한 칸 이동이 향하는 타일이다. 출발 시 선점하지 않지만, 도착 전까지 플레이어가 아닌 다른 캐릭터는 이 칸으로 출발하지 못한다 (MapManager.CanStartStep).</summary>
     private Vector2Int _targetCell;
 
     /// <summary>공격용 트리거를 제외하고 실제 타일 진입을 감지할 이동 충돌체다.</summary>
@@ -188,7 +188,7 @@ public class CreatureMovement : InitBase
             TryMoveToCell(_map.WorldToCell(destination), speedWeight, onComplete);
     }
 
-    /// <summary>인접 타일 이동을 시작할 수 있는지 반환하며 완료 전에는 목적지를 선점하지 않는다.</summary>
+    /// <summary>인접 타일 이동을 시작할 수 있는지 반환하며 완료 전에는 목적지를 선점하지 않는다. 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸으로는 출발하지 않는다.</summary>
     /// <param name="targetCell">이번에 실제로 도착하려는 인접 타일이다.</param>
     /// <param name="speedWeight">이번 이동에 적용할 기본 속도 배율이다.</param>
     /// <param name="onComplete">선점 갱신까지 성공한 실제 도착 후 실행할 콜백이다.</param>
@@ -208,7 +208,7 @@ public class CreatureMovement : InitBase
         // 대각선과 두 칸 이상의 이동을 거절하기 위한 타일 거리다.
         int cellDistance = Mathf.Abs(difference.x) + Mathf.Abs(difference.y);
 
-        if (cellDistance != 1 || !CanEnterCell(targetCell))
+        if (cellDistance != 1 || !CanStartStep(targetCell))
             return false;
 
         // 기본 이동 속도에 이번 요청의 배율을 적용한 실제 속도다.
@@ -338,7 +338,7 @@ public class CreatureMovement : InitBase
 
         // 현재 타일에서 선택한 방향으로 한 칸 떨어진 목적지 타일이다.
         Vector2Int targetCell = currentCell + offset;
-        if (!CanEnterCell(targetCell))
+        if (!CanStartStep(targetCell))
             return;
 
         // 목적지 타일의 중앙에 해당하는 월드 좌표다.
@@ -426,6 +426,13 @@ public class CreatureMovement : InitBase
     private bool CanEnterCell(Vector2Int cell)
     {
         return _map != null && _map.CanEnterCell(cell, this);
+    }
+
+    /// <summary>이 칸으로 한 칸 이동을 시작할 수 있는지 반환한다 — 진입 가능하고, 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸이 아니어야 한다.</summary>
+    /// <param name="cell">출발할 인접 타일의 정수 좌표다.</param>
+    private bool CanStartStep(Vector2Int cell)
+    {
+        return _map != null && _map.CanStartStep(cell, this);
     }
 
     /// <summary>실패한 도착 콜백을 버리고 여전히 자신이 선점한 출발 칸으로 부드럽게 복귀한다.</summary>

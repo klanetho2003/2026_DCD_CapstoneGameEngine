@@ -231,16 +231,11 @@ public partial class MonsterMovementIntegrationTests
         // area는 새 라운드 전체 영역이며 error는 영역 생성에 실패했을 때의 원인이다.
         Assert.IsTrue(TerrainArea.TryBuild(new TerrainAreaData { Rows = new List<string> { "1111", "1111", "1111", "1111" } },
             4, 4, out TerrainArea area, out string error), error);
-        _map.SetRound(ERound.A, area);
+        _map.SetRound(ERound.A, area, new Vector2Int(0, 1));
         Assert.IsFalse(box.HasCell);
         Assert.IsTrue(_map.IsBoxSpawnCell(player.Movement.CurrentCell));
-        // playData는 플레이어 재배치에 필요한 기존 공통 스폰 정보만 가진 실행 데이터다.
-        StagePlayData playData = (StagePlayData)Activator.CreateInstance(typeof(StagePlayData), true);
-        SetField(typeof(StagePlayData), playData, "<PlayerSpawn>k__BackingField",
-            new SpawnInfo(EObjectType.Villager, 10, new Vector2Int(0, 1)));
-        SetField(typeof(StageManager), Managers.Stage, "_playData", playData);
-        typeof(StageManager).GetMethod("MovePlayerIntoArea", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(Managers.Stage, new object[] { area });
+        typeof(StageManager).GetMethod("MovePlayerToRoundSpawn", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(Managers.Stage, new object[] { new Vector2Int(0, 1) });
         _map.RefreshBoxes();
         Assert.AreEqual(new Vector2Int(0, 1), player.Movement.CurrentCell);
         Assert.IsTrue(box.HasCell);

@@ -22,6 +22,7 @@ using static Define;
 /// 
 /// - 스테이지(구역) 루트의 직계 자식 중 RoundAuthoring이 붙은 오브젝트 = 라운드 (이름 무관)
 /// - 라운드 루트의 직계 자식 Tilemap_Wave_N = 그 라운드의 웨이브. 라운드를 쓰는 구역은 A·B·C가 모두 있어야 한다
+/// - 라운드 루트의 직계 자식 Tilemap_Stage_Object = 그 라운드의 SpawnPoint(라운드마다 필수)와 오브젝트. 라운드를 쓰는 구역은 구역 직속 Tilemap_Stage_Object를 쓰지 않는다
 /// </summary>
 public static class MapExporter
 {
@@ -425,20 +426,16 @@ public static class MapExporter
 
             var objectTm = root.Find(OBJECT_STAGE)?.GetComponent<Tilemap>();
             if (objectTm != null)
-                ParseSpawnTilemap(objectTm, cb, rows, stage, waveTarget: null, root.name, report);
+                ParseSpawnTilemap(objectTm, cb, rows, ref stage.HasPlayerSpawn, ref stage.PlayerSpawnInfo, stage.AlwaysSpawn,
+                    waveTarget: null, root.name, report);
 
             // 구역 직속 웨이브(기존 규약)와 라운드(신규) — 웨이브 수집 경로는 CollectWaves 하나
-            CollectWaves(root, cb, rows, stage, stage.Waves, root.name, report);
+            CollectWaves(root, cb, rows, ref stage.HasPlayerSpawn, ref stage.PlayerSpawnInfo, stage.Waves, root.name, report);
             bool usesRounds = CollectRounds(root, cb, rows, stage, report);
 
-            // SpawnPoint 판정은 모든 타일맵을 읽은 뒤 — 최종 상태 기준
-            if (stage.HasPlayerSpawn == false)
-            {
-                if (usesRounds)
-                    report.Error($"'{root.name}': 라운드를 쓰는 구역에 SpawnPoint 타일 없음 — Stage 진입 시 플레이어를 스폰할 수 없음");
-                else
-                    report.Warning($"'{root.name}': SpawnPoint 타일 없음 — 재시작 checkpoint 불가");
-            }
+            // SpawnPoint 판정은 모든 타일맵을 읽은 뒤 — 최종 상태 기준. 라운드를 쓰는 구역은 라운드마다 CollectRounds가 판정한다
+            if (usesRounds == false && stage.HasPlayerSpawn == false)
+                report.Warning($"'{root.name}': SpawnPoint 타일 없음 — 재시작 checkpoint 불가");
 
             // 구역 설정과 배치의 불일치 — 동작은 하지만 의도와 다를 가능성이 높다
             if (stage.Settings.ZoneType == EZoneType.Village && (stage.Waves.Count > 0 || usesRounds))
@@ -451,9 +448,10 @@ public static class MapExporter
 
     /// <summary>
     /// parent의 직계 자식 Tilemap_Wave_N을 번호 순으로 읽어 waves에 추가한다.
-    /// 구역 직속 웨이브와 라운드 웨이브가 공유하는 유일한 수집 경로.
+    /// 구역 직속 웨이브와 라운드 웨이브가 공유하는 유일한 수집 경로. 웨이브에 칠한 SpawnPoint는 웨이브 주인(구역 · 라운드)의 SpawnPoint가 된다.
     /// </summary>
-    private static void CollectWaves(Transform parent, BoundsInt cb, List<string> rows, StageData stage,
+    private static void CollectWaves(Transform parent, BoundsInt cb, List<string> rows,
+        ref bool hasPlayerSpawn, ref SpawnInfo playerSpawn,
         List<List<SpawnData>> waves, string ownerLabel, ExportReport report)
     {
         var waveTms = new SortedList<int, Tilemap>();
@@ -480,14 +478,14 @@ public static class MapExporter
         {
             var wave = new List<SpawnData>();
             waves.Add(wave);
-            ParseSpawnTilemap(wavePair.Value, cb, rows, stage, wave, ownerLabel, report);
+            ParseSpawnTilemap(wavePair.Value, cb, rows, ref hasPlayerSpawn, ref playerSpawn, null, wave, ownerLabel, report);
         }
     }
 
     /// <summary>
     /// 구역 루트의 직계 자식 중 RoundAuthoring이 붙은 오브젝트를 라운드로 수집한다 (이름 무관).
     /// 하나도 없으면 라운드를 쓰지 않는 구역으로 보고 통과. 하나라도 있으면 A·B·C가 정확히 하나씩 있어야 한다.
-    /// 라운드마다: 영역(직계 자식 Tilemap_Terrain) + 웨이브(직계 자식 Tilemap_Wave_N).
+    /// 라운드마다: 영역(직계 자식 Tilemap_Terrain) + SpawnPoint와 오브젝트(직계 자식 Tilemap_Stage_Object) + 웨이브(직계 자식 Tilemap_Wave_N).
     /// </summary>
     /// <returns>이 구역이 라운드를 쓰는가</returns>
     private static bool CollectRounds(Transform stageRoot, BoundsInt cb, List<string> rows, StageData stage, ExportReport report)
@@ -521,7 +519,6 @@ public static class MapExporter
 
         int width = cb.size.x;
         int height = cb.size.y;
-        var roundMasks = new bool[ROUND_COUNT][]; // 라운드별 영역 — 아래 검증에 쓴다
 
         for (int i = 0; i < roundRoots.Length; i++)
         {
@@ -535,6 +532,8 @@ public static class MapExporter
 
             string label = $"{stageRoot.name}/{authoring.name}";
             var data = new RoundData { Round = round };
+            // mask는 이 라운드의 영역이며 Tilemap_Terrain이 없으면 null이다 — 아래 검증에 쓴다.
+            bool[] mask = null;
 
             // 영역: 라운드 루트의 직계 자식 Tilemap_Terrain에 칠한 셀
             var terrain = authoring.transform.Find(TERRAIN_TILEMAP)?.GetComponent<Tilemap>();
@@ -545,48 +544,61 @@ public static class MapExporter
             else
             {
                 WarnIfOffsetFromGrid(terrain, label, report);
-                bool[] mask = ReadPaintedCells(terrain, cb, out int painted);
+                mask = ReadPaintedCells(terrain, cb, out int painted);
                 if (painted == 0)
                     report.Error($"'{label}': {TERRAIN_TILEMAP}에 칠한 셀이 없음 — 영역이 비어 있음");
 
                 data.Area = EncodeArea(mask, width, height);
-                roundMasks[i] = mask;
             }
 
-            CollectWaves(authoring.transform, cb, rows, stage, data.Waves, label, report);
+            // SpawnPoint와 오브젝트: 라운드 루트의 직계 자식 Tilemap_Stage_Object — 이 라운드 동안만 쓰인다
+            var objectTm = authoring.transform.Find(OBJECT_STAGE)?.GetComponent<Tilemap>();
+            if (objectTm != null)
+                ParseSpawnTilemap(objectTm, cb, rows, ref data.HasPlayerSpawn, ref data.PlayerSpawnInfo, data.AlwaysSpawn,
+                    waveTarget: null, label, report);
+
+            CollectWaves(authoring.transform, cb, rows, ref data.HasPlayerSpawn, ref data.PlayerSpawnInfo, data.Waves, label, report);
             if (data.Waves.Count == 0)
                 report.Warning($"'{label}': 웨이브 0개 — 이 라운드는 몬스터 없이 시간만 흐름");
 
+            // SpawnPoint 판정은 이 라운드의 타일맵을 모두 읽은 뒤 — 최종 상태 기준
+            if (data.HasPlayerSpawn == false)
+                report.Error($"'{label}': SpawnPoint 타일 없음 — 라운드 루트 아래 {OBJECT_STAGE}에 이 라운드를 시작할 칸을 칠할 것");
+
             // 이 라운드의 스폰은 이 라운드의 영역 안이어야 한다
-            if (roundMasks[i] != null)
-                CheckWavesInArea(data.Waves, roundMasks[i], width, label, report);
+            if (mask != null)
+            {
+                CheckWavesInArea(data.Waves, mask, width, label, report);
+
+                if (data.HasPlayerSpawn)
+                {
+                    Vector2Int cell = data.PlayerSpawnInfo.Cell;
+                    if (mask[cell.y * width + cell.x] == false)
+                        report.Error($"'{label}': SpawnPoint 셀({cell.x},{cell.y})이 이 라운드의 영역 밖");
+                }
+
+                for (int a = 0; a < data.AlwaysSpawn.Count; a++)
+                {
+                    SpawnData spawn = data.AlwaysSpawn[a];
+                    if (mask[spawn.CellY * width + spawn.CellX] == false)
+                        report.Warning($"'{label}': 오브젝트(DataId={spawn.DataId}) 셀({spawn.CellX},{spawn.CellY})이 이 라운드의 영역 밖 — 바닥 없는 곳에 서 있게 됨");
+                }
+            }
 
             stage.Rounds.Add(data); // A → B → C 순서로 기록
         }
 
-        // SpawnPoint와 상시 오브젝트는 라운드가 바뀌어도 그대로다 — 모든 라운드의 영역과 비교
-        for (int i = 0; i < roundMasks.Length; i++)
+        // 플레이어는 Stage 진입 때 첫 라운드 SpawnPoint의 DataId로 한 번 스폰되고, 이후 라운드의 SpawnPoint는 칸만 쓴다
+        for (int r = 1; r < stage.Rounds.Count; r++)
         {
-            bool[] mask = roundMasks[i];
-            if (mask == null)
-                continue;
-            ERound round = (ERound)i;
-
-            if (stage.HasPlayerSpawn)
-            {
-                Vector2Int cell = stage.PlayerSpawnInfo.Cell;
-                if (mask[cell.y * width + cell.x] == false)
-                    report.Error($"'{stageRoot.name}': SpawnPoint 셀({cell.x},{cell.y})이 Round {round} 영역 밖 — SpawnPoint는 세 라운드의 영역에 모두 들어 있어야 함");
-            }
-
-            for (int a = 0; a < stage.AlwaysSpawn.Count; a++)
-            {
-                SpawnData spawn = stage.AlwaysSpawn[a];
-                if (mask[spawn.CellY * width + spawn.CellX] == false)
-                    report.Warning($"'{stageRoot.name}': 상시 오브젝트(DataId={spawn.DataId}) 셀({spawn.CellX},{spawn.CellY})이 Round {round} 영역 밖 — 그 라운드에서는 바닥 없는 곳에 서 있게 됨");
-            }
+            RoundData first = stage.Rounds[0];
+            RoundData other = stage.Rounds[r];
+            if (first.HasPlayerSpawn && other.HasPlayerSpawn && other.PlayerSpawnInfo.DataId != first.PlayerSpawnInfo.DataId)
+                report.Warning($"'{stageRoot.name}': Round {other.Round} SpawnPoint의 DataId({other.PlayerSpawnInfo.DataId})가 Round {first.Round}({first.PlayerSpawnInfo.DataId})와 다름 — 플레이어는 Round {first.Round}의 DataId로 한 번만 스폰되고 이후 라운드는 칸만 씀");
         }
 
+        if (stageRoot.Find(OBJECT_STAGE) != null)
+            report.Error($"'{stageRoot.name}': 라운드를 쓰는 구역의 구역 직속 {OBJECT_STAGE}는 쓰이지 않음 — SpawnPoint와 오브젝트를 각 라운드 루트 아래 {OBJECT_STAGE}로 옮길 것 (세 라운드 공통 오브젝트는 맵 루트의 {OBJECT_MAP})");
         if (stage.Waves.Count > 0)
             report.Warning($"'{stageRoot.name}': 라운드를 쓰는 구역에 구역 직속 웨이브 {stage.Waves.Count}개 — 라운드 진행에서는 쓰이지 않음. 라운드 루트 아래로 옮길 것");
         if (stageRoot.Find(TERRAIN_TILEMAP) != null)
@@ -675,8 +687,8 @@ public static class MapExporter
     /// <summary>
     /// 라운드 루트의 배치와 그 아래 타일맵 이름을 검사한다.
     /// - 구역 루트의 직계 자식이 아니면 조용히 누락되므로 에러
-    /// - 맵·구역 단위로 이름으로 찾는 타일맵과 이름이 겹치면 엉뚱한 타일맵이 읽히므로 에러
-    /// - Tilemap_Terrain이 라운드 루트의 직계 자식이 아니면 영역으로 읽히지 않으므로 경고
+    /// - 맵 단위로 이름으로 찾는 타일맵(Tilemap_Collision · Tilemap_Map_Object)과 이름이 겹치면 엉뚱한 타일맵이 읽히므로 에러
+    /// - Tilemap_Terrain · Tilemap_Stage_Object가 라운드 루트의 직계 자식이 아니면 읽히지 않으므로 경고
     /// </summary>
     private static void ValidateRoundPlacement(GameObject mapRoot, ExportReport report)
     {
@@ -698,17 +710,21 @@ public static class MapExporter
                 Tilemap tilemap = tilemaps[t];
                 string tilemapName = tilemap.name;
 
-                if (tilemapName == COLLISION_TILEMAP || tilemapName == OBJECT_STAGE || tilemapName == OBJECT_MAP)
-                    report.Error($"'{rounds[i].name}/{tilemapName}' — 라운드 루트 아래에서 쓸 수 없는 이름 (맵·구역 단위 타일맵과 겹침). 다른 이름으로 변경");
-                else if (tilemapName == TERRAIN_TILEMAP && tilemap.transform.parent != roundRoot)
-                    report.Warning($"'{rounds[i].name}': 직계 자식이 아닌 {TERRAIN_TILEMAP} — 영역으로 읽히지 않음. 라운드 루트 바로 아래로 옮길 것");
+                if (tilemapName == COLLISION_TILEMAP || tilemapName == OBJECT_MAP)
+                    report.Error($"'{rounds[i].name}/{tilemapName}' — 라운드 루트 아래에서 쓸 수 없는 이름 (맵 단위 타일맵과 겹침). 다른 이름으로 변경");
+                else if ((tilemapName == TERRAIN_TILEMAP || tilemapName == OBJECT_STAGE) && tilemap.transform.parent != roundRoot)
+                    report.Warning($"'{rounds[i].name}': 직계 자식이 아닌 {tilemapName} — 읽히지 않음. 라운드 루트 바로 아래로 옮길 것");
             }
         }
     }
 
-    /// <param name="waveTarget">null이면 상시 오브젝트 타일맵(AlwaysSpawn + SpawnPoint), 아니면 이 웨이브 목록에 기록</param>
+    /// <param name="hasPlayerSpawn">타일맵 주인(구역 · 라운드)의 SpawnPoint 기록 여부 — SpawnPoint 타일을 읽으면 참이 된다</param>
+    /// <param name="playerSpawn">타일맵 주인의 SpawnPoint — SpawnPoint 타일을 읽으면 그 칸으로 바뀐다</param>
+    /// <param name="alwaysSpawn">waveTarget이 null일 때 오브젝트를 기록할 주인의 목록 (웨이브면 쓰지 않아 null 가능)</param>
+    /// <param name="waveTarget">null이면 오브젝트 타일맵(AlwaysSpawn + SpawnPoint), 아니면 이 웨이브 목록에 기록</param>
     private static void ParseSpawnTilemap(Tilemap tm, BoundsInt cb, List<string> rows,
-        StageData stage, List<SpawnData> waveTarget, string ownerLabel, ExportReport report)
+        ref bool hasPlayerSpawn, ref SpawnInfo playerSpawn, List<SpawnData> alwaysSpawn,
+        List<SpawnData> waveTarget, string ownerLabel, ExportReport report)
     {
         bool isWave = waveTarget != null;
         WarnIfOffsetFromGrid(tm, ownerLabel, report);
@@ -727,11 +743,11 @@ public static class MapExporter
 
             if (tile.TileType == ETileType.SpawnPoint)
             {
-                if (stage.HasPlayerSpawn)
+                if (hasPlayerSpawn)
                     report.Warning($"'{ownerLabel}': SpawnPoint 중복 — 마지막 사용");
 
-                stage.HasPlayerSpawn = true;
-                stage.PlayerSpawnInfo = new SpawnInfo(
+                hasPlayerSpawn = true;
+                playerSpawn = new SpawnInfo(
                     objectType: tile.ObjectType,
                     dataId: tile.DataId,
                     cell: new Vector2Int(cx, cy)
@@ -757,7 +773,7 @@ public static class MapExporter
                 if (isWave)
                     waveTarget.Add(spawn);
                 else
-                    stage.AlwaysSpawn.Add(spawn);
+                    alwaysSpawn.Add(spawn);
             }
         }
     }

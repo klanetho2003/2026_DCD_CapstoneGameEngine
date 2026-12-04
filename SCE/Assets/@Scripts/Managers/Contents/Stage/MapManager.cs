@@ -30,6 +30,9 @@ public partial class MapManager
     /// <summary>도착을 완료하여 각 타일을 선점한 캐릭터의 이동 컴포넌트다.</summary>
     private readonly Dictionary<Vector2Int, CreatureMovement> _occupants = new();
 
+    /// <summary>현재 라운드의 플레이어 시작 칸(SpawnPoint)이며 라운드 전에는 null이다. 박스가 이 칸에 등록되지 않게 한다.</summary>
+    private Vector2Int? _roundPlayerSpawn;
+
     /// <summary>박스의 별도 등록과 무관하게 외부 시스템이 벽으로 지정한 추가 차단 타일이다 (없앤 발판 칸 포함). 라운드가 바뀌면 모두 풀린다.</summary>
     private readonly HashSet<Vector2Int> _blockedCells = new();
 
@@ -157,22 +160,44 @@ public partial class MapManager
         }
     }
 
-    /// <summary>같은 빈 칸으로 동시에 이동할 때 몬스터가 플레이어에게 양보할지 확인한다.</summary>
+    /// <summary>
+    /// 이동 중인 주체가 목적지를 양보해야 하는지 확인한다. 플레이어가 아닌 주체는 같은 칸으로 오는 다른 캐릭터가 있으면 양보하고, 플레이어는 양보하지 않는다.
+    /// 플레이어가 아닌 주체는 다른 캐릭터가 오는 중인 칸으로 출발하지 못하므로(CanStartStep) 나중에 같은 칸으로 출발하는 것은 플레이어뿐이다. O(캐릭터 수)
+    /// </summary>
     /// <param name="requester">현재 목적지 충돌을 검사하는 이동 주체다.</param>
     /// <param name="target">아직 도착 선점하지 않은 이동 목적지다.</param>
     public bool ShouldYieldDestination(CreatureMovement requester, Vector2Int target)
     {
-        // entry는 현재 도착 선점을 등록한 칸과 이동 주체의 쌍이다.
+        return requester != null && !requester.IsPlayerControlled && HasIncomingCreature(target, requester);
+    }
+
+    /// <summary>
+    /// 이 칸으로 한 칸 이동을 시작할 수 있는지 확인한다. 진입 가능(CanEnterCell)해야 하고, 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸이 아니어야 한다 —
+    /// 먼저 출발한 쪽이 우선이고 플레이어는 항상 우선이다. 순찰 · 탈출 BFS · 유인 이동의 통행 판단과 스폰 빈 칸 판단도 이 규칙을 쓴다. O(캐릭터 수)
+    /// </summary>
+    /// <param name="cell">한 칸 이동의 목적지 후보다.</param>
+    /// <param name="requester">출발하려는 이동 주체이며 스폰 판단처럼 주체가 없으면 null이다.</param>
+    public bool CanStartStep(Vector2Int cell, CreatureMovement requester)
+    {
+        return CanEnterCell(cell, requester) &&
+            ((requester != null && requester.IsPlayerControlled) || !HasIncomingCreature(cell, requester));
+    }
+
+    /// <summary>
+    /// 다른 캐릭터가 아직 도착하지 않은 채 이 칸으로 오고 있는지 확인한다 (복귀 중 · 사망은 제외).
+    /// 이동 목적지는 각 이동 주체에만 두고 선점 목록으로 훑는다 — 이동 중에도 출발 칸 선점은 유지되므로 모든 이동 주체가 목록에 있다. O(캐릭터 수)
+    /// </summary>
+    /// <param name="cell">도착 예정 여부를 확인할 칸이다.</param>
+    /// <param name="except">검사에서 뺄 자기 자신이며 없으면 null이다.</param>
+    public bool HasIncomingCreature(Vector2Int cell, CreatureMovement except)
+    {
+        // entry는 실제 칸을 선점하고 있는 모든 캐릭터의 이동 상태다.
         foreach (KeyValuePair<Vector2Int, CreatureMovement> entry in _occupants)
         {
-            // 아직 목적지에 도착하지 않은 다른 이동 주체다.
-            CreatureMovement other = entry.Value;
-            if (other == null || !other.CanOccupyCell || other == requester || !other.IsMoving ||
-                other.IsReturning || other.TargetCell != target)
-                continue;
-            if (other.IsPlayerControlled != requester.IsPlayerControlled)
-                return other.IsPlayerControlled;
-            if (other.GetInstanceID() < requester.GetInstanceID())
+            // movement는 아직 도착하지 않은 목적지가 겹치는지 검사할 주체다.
+            CreatureMovement movement = entry.Value;
+            if (movement != null && movement != except && movement.CanOccupyCell &&
+                movement.IsMoving && !movement.IsReturning && movement.TargetCell == cell)
                 return true;
         }
         return false;
@@ -289,6 +314,7 @@ public partial class MapManager
         _grid = default;
         _playerSpawnPoint = null;
         _area = null;
+        _roundPlayerSpawn = null;
         _occupants.Clear();
         _blockedCells.Clear();
         _boxes.Clear();
@@ -309,10 +335,12 @@ public partial class MapManager
     /// </summary>
     /// <param name="round">보이게 할 라운드 루트의 구분 값이다.</param>
     /// <param name="area">새 라운드에서 이동과 점령을 허용하는 타일 집합이다.</param>
-    public void SetRound(ERound round, TerrainArea area)
+    /// <param name="playerSpawn">새 라운드를 시작할 때 플레이어를 둘 칸이다. 박스는 이 칸에 등록되지 않는다.</param>
+    public void SetRound(ERound round, TerrainArea area, Vector2Int playerSpawn)
     {
         CancelBoxPushes();
         _area = area;
+        _roundPlayerSpawn = playerSpawn;
         _blockedCells.Clear(); // 추가 차단(없앤 발판 칸 등)은 라운드 수명 — 라운드마다 다른 영역을 쓴다
         _view.ShowRound(round);
         _view.ResetBoxes(this);

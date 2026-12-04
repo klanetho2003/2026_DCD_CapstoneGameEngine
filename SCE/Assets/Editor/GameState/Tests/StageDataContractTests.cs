@@ -27,7 +27,14 @@ public class StagePlayDataTests
     /// <param name="waveSizes">웨이브마다 넣을 몬스터 수. 개수가 곧 웨이브 수</param>
     private static RoundData MakeRound(ERound round, params int[] waveSizes)
     {
-        var data = new RoundData { Round = round, Area = MakeArea(MAP_SIZE, MAP_SIZE) };
+        var data = new RoundData
+        {
+            Round = round,
+            Area = MakeArea(MAP_SIZE, MAP_SIZE),
+            HasPlayerSpawn = true,
+            PlayerSpawnInfo = new SpawnInfo(EObjectType.Villager, 100, new Vector2Int(3, 4)),
+        };
+        data.AlwaysSpawn.Add(MakeSpawn(EObjectType.NPC, 300, 1, 1));
         for (int w = 0; w < waveSizes.Length; w++)
         {
             var wave = new List<SpawnData>();
@@ -44,10 +51,7 @@ public class StagePlayDataTests
         {
             Key = 0,
             Settings = new StageSettingsData(),
-            HasPlayerSpawn = true,
-            PlayerSpawnInfo = new SpawnInfo(EObjectType.Villager, 100, new Vector2Int(3, 4)),
         };
-        zone.AlwaysSpawn.Add(MakeSpawn(EObjectType.NPC, 300, 1, 1));
         for (int i = 0; i < rounds.Length; i++)
             zone.Rounds.Add(rounds[i]);
         return zone;
@@ -88,9 +92,10 @@ public class StagePlayDataTests
         Assert.AreEqual(3, data.GetRound(ERound.B).Waves[0].Count);
         Assert.AreEqual(1, data.GetRound(ERound.C).Waves[0].Count);
 
-        Assert.AreEqual(100, data.PlayerSpawn.DataId);
-        Assert.AreEqual(new Vector2Int(3, 4), data.PlayerSpawn.Cell);
-        Assert.AreEqual(2, data.Persistent.Count); // MapObjects 1 + AlwaysSpawn 1
+        Assert.AreEqual(100, data.GetPlayerSpawn(ERound.A).DataId);
+        Assert.AreEqual(new Vector2Int(3, 4), data.GetPlayerSpawn(ERound.A).Cell);
+        Assert.AreEqual(1, data.Persistent.Count); // MapObjects 1
+        Assert.AreEqual(1, data.GetRoundObjects(ERound.A).Count); // 라운드의 AlwaysSpawn 1
     }
 
     [Test]
@@ -121,7 +126,7 @@ public class StagePlayDataTests
     public void TryBuild_NoSpawnPoint_Fails()
     {
         StageData zone = MakeValidZone();
-        zone.HasPlayerSpawn = false;
+        zone.Rounds[1].HasPlayerSpawn = false;
 
         Assert.IsFalse(StagePlayData.TryBuild(MakeMap(zone), out StagePlayData data, out string error));
         Assert.IsNull(data);
@@ -181,19 +186,18 @@ public class StagePlayDataTests
     {
         // Exporter는 enum을 문자열로 기록하고, 런타임은 StringEnumConverter 없이 읽는다 — 그 경로를 그대로 확인
         const string area = "{ 'MinX': 0, 'MinY': 0, 'Rows': ['111111','111111','111111','111111','111111','111111','111111','111111'] }";
+        const string spawn = "{ 'ObjectType': 'Villager', 'DataId': 100, 'Cell': { 'x': 3, 'y': 4 } }";
         string json = @"{
             'Name': 'JsonStage',
             'Grid': { 'Width': 6, 'Height': 8, 'CellSize': 1.0 },
             'Stages': [ {
                 'Key': 0,
-                'HasPlayerSpawn': true,
-                'PlayerSpawnInfo': { 'ObjectType': 'Villager', 'DataId': 100, 'Cell': { 'x': 3, 'y': 4 } },
                 'AlwaysSpawn': [],
                 'Waves': [],
                 'Rounds': [
-                    { 'Round': 'A', 'Area': " + area + @", 'Waves': [ [ { 'ObjectType': 'Monster', 'DataId': 201, 'CellX': 5, 'CellY': 7 } ] ] },
-                    { 'Round': 'B', 'Area': " + area + @", 'Waves': [ [] ] },
-                    { 'Round': 'C', 'Area': " + area + @", 'Waves': [] }
+                    { 'Round': 'A', 'Area': " + area + @", 'HasPlayerSpawn': true, 'PlayerSpawnInfo': " + spawn + @", 'Waves': [ [ { 'ObjectType': 'Monster', 'DataId': 201, 'CellX': 5, 'CellY': 7 } ] ] },
+                    { 'Round': 'B', 'Area': " + area + @", 'HasPlayerSpawn': true, 'PlayerSpawnInfo': " + spawn + @", 'Waves': [ [] ] },
+                    { 'Round': 'C', 'Area': " + area + @", 'HasPlayerSpawn': true, 'PlayerSpawnInfo': " + spawn + @", 'Waves': [] }
                 ]
             } ]
         }";
@@ -208,7 +212,7 @@ public class StagePlayDataTests
 
         Assert.AreEqual(1, data.GetRound(ERound.B).Waves.Count);
         Assert.AreEqual(0, data.GetRound(ERound.C).Waves.Count);
-        Assert.AreEqual(100, data.PlayerSpawn.DataId);
-        Assert.AreEqual(new Vector2Int(3, 4), data.PlayerSpawn.Cell);
+        Assert.AreEqual(100, data.GetPlayerSpawn(ERound.A).DataId);
+        Assert.AreEqual(new Vector2Int(3, 4), data.GetPlayerSpawn(ERound.A).Cell);
     }
 }

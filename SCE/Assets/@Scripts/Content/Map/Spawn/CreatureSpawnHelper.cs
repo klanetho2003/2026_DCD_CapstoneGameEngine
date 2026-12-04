@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using static Define;
@@ -8,6 +9,13 @@ using static Define;
 /// </summary>
 public static class CreatureSpawnHelper
 {
+    /// <summary>스폰 칸이 차 있을 때 가장 가까운 빈 칸을 찾는 재사용 BFS다.</summary>
+    private static readonly MonsterEscapePathfinder s_freeCellSearch = new MonsterEscapePathfinder();
+    /// <summary>빈 칸 탐색이 지나갈 수 있는 칸 — 벽 · 박스 · 라운드 영역만 보고 캐릭터가 있는 칸은 지나간다.</summary>
+    private static readonly Func<Vector2Int, bool> s_canPass = cell => Managers.Map.IsWalkableCell(cell);
+    /// <summary>스폰할 수 있는 빈 칸 — 선점한 캐릭터도, 오는 중인 캐릭터도 없는 칸이다.</summary>
+    private static readonly Func<Vector2Int, bool> s_isFree = cell => Managers.Map.CanStartStep(cell, null);
+
     /// <param name="context">에러 로그용 출처 표기. 호출부에서 1회 만들어 재사용할 것 (스폰마다 문자열 할당 방지).</param>
     public static CreatureBase Spawn(in SpawnInfo info, string context)
     {
@@ -19,11 +27,24 @@ public static class CreatureSpawnHelper
             return null;
         }*/
 
+        // cell은 실제로 스폰할 칸이다 — 칸을 선점하는 캐릭터(Villager · Monster)는 요청 칸이 차 있으면 가장 가까운 빈 칸으로 옮긴다.
+        Vector2Int cell = info.Cell;
+        if ((info.ObjectType == EObjectType.Villager || info.ObjectType == EObjectType.Monster) &&
+            Managers.Map.IsLoaded && s_isFree(cell) == false)
+        {
+            if (s_freeCellSearch.TryFindNearest(info.Cell, s_isFree, s_canPass, out cell) == false)
+            {
+                LogPrinter.LogWarning($"[{context}] 스폰 칸 {info.Cell}과 이어진 빈 칸이 없어 스폰하지 않음 (DataId={info.DataId})");
+                return null;
+            }
+            LogPrinter.Log($"[{context}] 스폰 칸 {info.Cell}이 차 있어 가장 가까운 빈 칸 {cell}에 스폰 (DataId={info.DataId})");
+        }
+
         // info.DataId → dataId
         // 스폰 요청 단계 — Instantiate 전 (프리팹이 CreatureData에서 결정되므로 Spawn 전에 Hook)
-        int dataId = SpawnRequestResolver.Resolve(info.DataId, info.Cell, context);
+        int dataId = SpawnRequestResolver.Resolve(info.DataId, cell, context);
 
-        Vector2 world = Managers.Map.CellCenterToWorld(info.Cell);
+        Vector2 world = Managers.Map.CellCenterToWorld(cell);
         CreatureBase spawned;
         switch (info.ObjectType)
         {
