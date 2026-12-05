@@ -16,6 +16,7 @@ public partial class MapManager
         if (!IsLoaded)
             return;
         SetCellBlocked(cell, true);
+        RemovePatternSnow(cell);
         if (_territory.Remove(cell))
             _view.SetTerritoryOwner(cell, TileOwner.Neutral);
     }

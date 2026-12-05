@@ -23,6 +23,7 @@ public sealed class MapView
     private readonly List<RoundAuthoring> _roundBuffer = new();
 
     private GameObject _root;
+    public Transform RootTransform => _root != null ? _root.transform : null;
 
     /// <summary>현재 스테이지의 스프라이트 설정과 점령 전용 타일맵을 담당한다.</summary>
     private TileTerritoryView _territoryView;

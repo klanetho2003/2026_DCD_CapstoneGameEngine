@@ -46,6 +46,70 @@ public sealed class MonsterEscapePathfinder
         return Search(start, null, isGoal, canPass, out goal);
     }
 
+    /// <summary>가장 가까운 목적지들을 같은 거리에서 모아 그중 한 칸을 균등하게 고른다.</summary>
+    public bool TryFindNearestPath(Vector2Int start, Func<Vector2Int, bool> isGoal,
+        Func<Vector2Int, bool> canPass, List<Vector2Int> path)
+    {
+        path.Clear();
+        BeginSearch(start);
+        while (_frontier.Count > 0)
+        {
+            int layerCount = _frontier.Count;
+            int goalCount = 0;
+            Vector2Int goal = start;
+            for (int i = 0; i < layerCount; i++)
+            {
+                Vector2Int cell = _frontier.Dequeue();
+                if (cell != start && isGoal(cell))
+                {
+                    if (UnityEngine.Random.Range(0, ++goalCount) == 0)
+                        goal = cell;
+                }
+                if (goalCount == 0)
+                    EnqueueNeighbors(cell, canPass);
+            }
+            if (goalCount != 0)
+            {
+                BuildPath(start, goal, path);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>임시 캐릭터 선점을 제외한 통행 그래프가 작은 막힌 영역인지 확인한다.</summary>
+    public bool IsPocket(Vector2Int start, Func<Vector2Int, bool> canPass, int maxCells)
+    {
+        BeginSearch(start);
+        while (_frontier.Count > 0)
+        {
+            EnqueueNeighbors(_frontier.Dequeue(), canPass);
+            if (_parents.Count > maxCells)
+                return false;
+        }
+        return true;
+    }
+
+    private void BeginSearch(Vector2Int start)
+    {
+        _frontier.Clear();
+        _parents.Clear();
+        _frontier.Enqueue(start);
+        _parents.Add(start, start);
+    }
+
+    private void EnqueueNeighbors(Vector2Int cell, Func<Vector2Int, bool> canPass)
+    {
+        foreach (Vector2Int direction in Directions)
+        {
+            Vector2Int next = cell + direction;
+            if (_parents.ContainsKey(next) || !canPass(next))
+                continue;
+            _parents.Add(next, cell);
+            _frontier.Enqueue(next);
+        }
+    }
+
     /// <summary>BFS 본체 — 목적지 판정은 isGoal이 있으면 그것으로, 없으면 제외 집합 밖인지로 한다. 대기열과 이전 칸 기록은 재사용하며 할당하지 않는다.</summary>
     /// <param name="start">탐색을 시작할 칸이다.</param>
     /// <param name="excluded">isGoal이 없을 때 목적지에서 뺄 칸 집합이다.</param>
@@ -55,10 +119,7 @@ public sealed class MonsterEscapePathfinder
     private bool Search(Vector2Int start, ISet<Vector2Int> excluded, Func<Vector2Int, bool> isGoal,
         Func<Vector2Int, bool> canPass, out Vector2Int goal)
     {
-        _frontier.Clear();
-        _parents.Clear();
-        _frontier.Enqueue(start);
-        _parents.Add(start, start);
+        BeginSearch(start);
 
         while (_frontier.Count > 0)
         {

@@ -3,7 +3,7 @@ using System;
 using UnityEngine;
 using static Define;
 
-/// <summary>몬스터의 데이터와 전투 처리를 관리하고 행동 트리로 공통 이동 컴포넌트에 이동을 요청한다. 행동 트리 Id가 비어 있으면 연속 순찰 기본 트리를 쓴다.</summary>
+/// <summary>몬스터 데이터와 전투 처리를 관리하고 행동 트리 또는 라운드 시간표로 칸 이동을 실행한다.</summary>
 public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
 {
     /// <summary>행동 트리가 새 행동을 시작하지 않는 동안의 태그다.</summary>
@@ -48,6 +48,9 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
 
     /// <summary>켜진 유인 객체를 향해 가는 동안 행동 트리 대신 한 칸씩 이동시키며 유인 객체(GridLure)가 대상을 정한다.</summary>
     public MonsterLureFollower Lure { get; private set; }
+    private MonsterPatternController _patterns;
+    public bool CanBeLured => _patterns == null || _patterns.CanBeLured;
+    public bool IsCheckmated => _patterns != null && _patterns.IsCheckmated;
 
     /// <summary>몬스터의 이동 속도 스탯에서 읽은 기본 월드 이동 속도다.</summary>
     public float MoveSpeed { get { return GetStatValue(EStatType.MoveSpeed).Value; } }
@@ -95,9 +98,31 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     /// <summary>초기화한 몬스터의 행동 트리와 예고 타이머를 게임 시간에 맞춰 갱신한다.</summary>
     private void Update()
     {
+        if (_patterns != null && _patterns.IsActive)
+        {
+            if (!IsDead && Managers.Stage.Phase == EStagePhase.Playing)
+                _patterns.Tick(HasTag(ACTION_LOCK_TAGS));
+            return;
+        }
         if (_behaviorTree != null)
             UpdateBehavior();
     }
+
+    public void ConfigurePatterns(MonsterPatternPlan plan)
+    {
+        if (!plan.IsScheduled)
+            return;
+        _patterns ??= new MonsterPatternController(this);
+        _patterns.Configure(plan);
+    }
+
+    internal void ConfigurePatternClone(Vector2Int direction)
+    {
+        _patterns ??= new MonsterPatternController(this);
+        _patterns.ConfigureClone(direction);
+    }
+
+    internal void OnPatternCapture(Vector2Int cell) => _patterns?.OnCapture(cell);
 
     /// <summary>풀 반환 시 이전 생애의 순환 기록과 경로, 카운트다운을 비운다.</summary>
     private void OnDisable()
@@ -108,9 +133,10 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     /// <summary>새 생애나 풀 반환, 사망 시 유인 대상과 탈출 기록, 한 칸 출발 상태를 비우고 시선을 오른쪽으로 되돌린다.</summary>
     private void ResetTileMovement()
     {
-        Lure.Reset();
-        EscapeTracker.Reset();
-        Stepper.Reset(true);
+        _patterns?.Reset();
+        Lure?.Reset();
+        EscapeTracker?.Reset();
+        Stepper?.Reset(true);
     }
 
     #region Combat Creature

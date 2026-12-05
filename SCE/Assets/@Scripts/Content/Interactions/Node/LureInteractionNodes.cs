@@ -97,6 +97,8 @@ public sealed class DeactivateLureEffect : InteractionEffect
     /// <param name="ctx">유인 칸에 도착한 TileEnter 등의 평가 정보다.</param>
     public override void OnActivate(in InteractionContext ctx)
     {
+        if (ctx.Instigator is MonsterBase monster && !monster.CanBeLured)
+            return;
         if (LureNodes.TryGetLure(in ctx, out GridLure lure))
         {
             if (lure.IsActive)

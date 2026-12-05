@@ -9,8 +9,7 @@ using static Define;
 /// 종료 조건: 누적 시간이 duration에 도달 (Tick이 판정).
 /// 종료 처리: 웨이브 중단 → 남은 몬스터 디스폰 → onRoundEnded 통지 1회.
 ///
-/// 이 클래스는 자신이 몇 번째 라운드인지 모른다 (ERound를 참조하지 않는다).
-/// 라운드마다 달라지는 것은 Begin에 넘기는 content뿐이다.
+/// 패턴 테스트 스테이지에서는 Begin에 받은 스테이지와 라운드로 출현 구성과 행동 시간표를 설정한다.
 /// 웨이브 진행(전멸 → 다음 웨이브)은 기존 WaveRunner를 그대로 쓴다.
 /// </summary>
 public sealed class RoundRunner
@@ -27,8 +26,11 @@ public sealed class RoundRunner
     private Action _onRoundEnded;
     private float _duration;
     private double _elapsed; // 수천 프레임에 걸쳐 더하므로 double — float 누적은 반올림 오차가 쌓인다
+    private int _patternStage;
+    private ERound _round;
 
     public bool IsRunning { get; private set; }
+    public float ElapsedSeconds => (float)_elapsed;
 
     /// <summary>남은 시간(초). 실행 중이 아니면 0.</summary>
     public float RemainingSeconds
@@ -50,7 +52,7 @@ public sealed class RoundRunner
 
     #region Begin / Tick / Stop
     /// <summary>라운드 시작. 실행 중에 다시 부르면 이전 라운드를 통지 없이 정리하고 처음부터 시작한다.</summary>
-    public void Begin(StageSpawnData content, float duration)
+    public void Begin(StageSpawnData content, float duration, int stageId = 0, ERound round = ERound.A)
     {
         Stop(); // 방어 — 이전 라운드의 몬스터·리스너 정리
 
@@ -65,6 +67,10 @@ public sealed class RoundRunner
         _elapsed = 0.0;
         IsRunning = true;
 
+        _patternStage = stageId;
+        _round = round;
+        if (MonsterPatternSchedule.HasStage(stageId))
+            content = MonsterPatternSchedule.BuildWave(stageId, content, Managers.Map);
         _waveRunner.SetInfo(content, _spawnWave, _onAllWavesCleared);
         _waveRunner.Begin();
     }
@@ -119,7 +125,11 @@ public sealed class RoundRunner
             }
 
             if (CreatureSpawnHelper.Spawn(info, LOG_CONTEXT) is CombatCreature combat)
+            {
+                if (combat is MonsterBase monster)
+                    monster.ConfigurePatterns(MonsterPatternSchedule.GetPlan(_patternStage, _round, info.DataId));
                 _waveSpawns.Add(combat);
+            }
         }
         return _waveSpawns;
     }

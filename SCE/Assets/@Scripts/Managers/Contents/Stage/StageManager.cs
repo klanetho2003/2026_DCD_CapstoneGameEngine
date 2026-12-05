@@ -40,6 +40,7 @@ public class StageManager
     }
 
     public float RoundRemainingSeconds { get { return _roundRunner.RemainingSeconds; } }
+    public float RoundElapsedSeconds => _roundRunner.ElapsedSeconds;
 
     /// <summary>가장 최근 제한시간 종료 시 확정한 라운드 점령 점수다.</summary>
     public TerritoryScore LastRoundScore { get; private set; }
@@ -340,7 +341,7 @@ public class StageManager
         SpawnAll(_playData.GetRoundObjects(round), _roundSpawns);
 
         // 순서 5: 라운드 실행 — 시작 조건은 "호출 즉시"
-        _roundRunner.Begin(_playData.GetRound(round), ROUND_DURATION_SECONDS);
+        _roundRunner.Begin(_playData.GetRound(round), ROUND_DURATION_SECONDS, CurrentStageInfo.StageId, round);
         Managers.Map.BeginTerritoryRound();
 
         LogPrinter.Log($"[StageManager] Round {round} 시작 — {ROUND_DURATION_SECONDS}s, 영역 {area.CellCount}셀");

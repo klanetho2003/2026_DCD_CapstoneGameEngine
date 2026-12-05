@@ -16,6 +16,8 @@ public sealed class MonsterTileStepper
     /// <summary>정지 중에도 유지되는 논리적인 시선 및 직진 방향이다.</summary>
     public Vector2Int Facing { get; private set; } = Vector2Int.right;
 
+    public void SetFacing(Vector2Int direction) => Facing = direction;
+
     /// <summary>시작한 이동의 성공 콜백을 아직 기다리는지 나타낸다.</summary>
     public bool IsAwaitingArrival { get; private set; }
 
@@ -57,7 +59,7 @@ public sealed class MonsterTileStepper
     /// <summary>한 칸 이동의 기록 후보를 보관하고 플레이어의 실제 속도에 맞춰 이동을 요청한다.</summary>
     /// <param name="direction">현재 칸에서 도착하려는 인접 칸의 방향이다.</param>
     /// <param name="onArrived">선점까지 완료한 실제 도착 뒤 한 번 실행할 통지이며 없으면 null이다.</param>
-    public bool TryStartStep(Vector2Int direction, Action onArrived)
+    public bool TryStartStep(Vector2Int direction, Action onArrived, float speedMultiplier = 1f)
     {
         if (IsAwaitingArrival || _owner.MoveSpeed <= 0f)
             return false;
@@ -72,7 +74,7 @@ public sealed class MonsterTileStepper
         float speedWeight = player != null && player.Movement != null
             ? player.Movement.EffectiveMoveSpeed / _owner.MoveSpeed : 1f;
         IsAwaitingArrival = _owner.Movement.TryMoveToCell(
-            StepOrigin + direction, speedWeight, _onMovementArrived);
+            StepOrigin + direction, speedWeight * speedMultiplier, _onMovementArrived);
         if (IsAwaitingArrival)
             Facing = direction;
         else

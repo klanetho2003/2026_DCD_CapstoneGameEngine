@@ -103,8 +103,14 @@ public partial class MapManager
             (!requester.IsMoving || requester.IsReturning || requester.TargetCell != cell ||
              ShouldYieldDestination(requester, cell)))
             return false;
+        // 이 진입의 점령 판정은 소비한다. 같은 칸에서 다음 물리 틱에 다시 점령하면 안 된다.
+        if (requester.TerritoryOwner == TileOwner.Player && RemovePatternSnow(cell))
+            return true;
         if (_territory.TryCapture(cell, requester.TerritoryOwner))
+        {
             _view.SetTerritoryOwner(cell, requester.TerritoryOwner);
+            requester.Monster?.OnPatternCapture(cell);
+        }
         return true;
     }
 
@@ -308,6 +314,7 @@ public partial class MapManager
     public void UnloadMap()
     {
         CancelBoxPushes();
+        ClearPatternSnow();
         _view.Despawn();
 
         CurrentMap = null;
@@ -339,6 +346,7 @@ public partial class MapManager
     public void SetRound(ERound round, TerrainArea area, Vector2Int playerSpawn)
     {
         CancelBoxPushes();
+        ClearPatternSnow();
         _area = area;
         _roundPlayerSpawn = playerSpawn;
         _blockedCells.Clear(); // 추가 차단(없앤 발판 칸 등)은 라운드 수명 — 라운드마다 다른 영역을 쓴다

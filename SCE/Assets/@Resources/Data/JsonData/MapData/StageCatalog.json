@@ -15,8 +15,8 @@
     {
       "StageId": 3,
       "DisplayName": "3 스테이지",
-      "MapPrefabKey": "Stage_Snow_Map",
-      "MapDataKey": "Stage_Snow"
+      "MapPrefabKey": "2StageMap",
+      "MapDataKey": "2StageMapData"
     }
   ]
 }

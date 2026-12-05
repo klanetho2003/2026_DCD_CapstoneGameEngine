@@ -12,6 +12,44 @@ using static Define;
 /// <summary>순환 기록의 세 바퀴 판정과 기록 칸을 통과하는 BFS 동작을 검증한다.</summary>
 public class MonsterMovementPolicyTests
 {
+    [TestCase(1, ERound.A, 200, 15, "-A-B")]
+    [TestCase(1, ERound.B, 200, 12, "-AB-A")]
+    [TestCase(1, ERound.C, 200, 10, "-B-A-A")]
+    [TestCase(2, ERound.A, 300, 15, "-A-B")]
+    [TestCase(2, ERound.B, 300, 12, "-AB-A")]
+    [TestCase(2, ERound.C, 300, 10, "-B-A-A")]
+    [TestCase(3, ERound.A, 200, 15, "B-AB")]
+    [TestCase(3, ERound.A, 300, 15, "BA-A")]
+    [TestCase(3, ERound.B, 200, 12, "BA-BA")]
+    [TestCase(3, ERound.B, 300, 12, "BA-AB")]
+    [TestCase(3, ERound.C, 200, 10, "BAB-AB")]
+    [TestCase(3, ERound.C, 300, 10, "BAB-AB")]
+    public void PatternPlan_UsesCurrentRoundSlot(int stage, ERound round, int monster, int period, string sequence)
+    {
+        MonsterPatternPlan plan = MonsterPatternSchedule.GetPlan(stage, round, monster);
+        Assert.IsTrue(plan.IsScheduled);
+        for (int i = 0; i < sequence.Length; i++)
+        {
+            MonsterPattern expected = sequence[i] == '-' ? MonsterPattern.Basic :
+                sequence[i] == 'A' ? MonsterPattern.A : MonsterPattern.B;
+            Assert.AreEqual(expected, plan.At(i * period));
+            Assert.AreEqual(expected, plan.At((i + 1) * period - 0.01f));
+        }
+    }
+
+    [Test]
+    public void Checkmate_CountsConnectedPocketRatherThanImmediateNeighbors()
+    {
+        var floor = new HashSet<Vector2Int>
+        {
+            new(0, 0), new(1, 0), new(0, 1), new(1, 1), new(2, 1), new(3, 1)
+        };
+        var search = new MonsterEscapePathfinder();
+        Assert.IsFalse(search.IsPocket(Vector2Int.zero, floor.Contains, 4));
+        floor.Remove(new Vector2Int(2, 1));
+        Assert.IsTrue(search.IsPocket(Vector2Int.zero, floor.Contains, 4));
+    }
+
     /// <summary>우회전 규칙으로 한 바퀴를 구성하는 네 출발 칸이다.</summary>
     private static readonly Vector2Int[] Cells =
         { new(1, 1), new(2, 1), new(2, 0), new(1, 0) };
@@ -304,6 +342,88 @@ public partial class MonsterMovementIntegrationTests
         Assert.IsFalse(_map.CanEnterCell(new Vector2Int(2, 2), null));
         mover.gameObject.SetActive(false);
         Assert.IsTrue(_map.CanEnterCell(new Vector2Int(2, 2), null));
+    }
+
+    [Test]
+    public void SlimeDash_WarnsAndBouncesWithinSevenCellsAtTripleSpeed()
+    {
+        MonsterBase slime = CreateMonster(new Vector2Int(0, 1));
+        slime.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SlimeId));
+        _map.BeginTerritoryRound();
+        UpdatePattern(slime, 0);
+        UpdatePattern(slime, 2.99);
+        Assert.IsFalse(slime.Movement.IsMoving);
+        UpdatePattern(slime, 3);
+        Assert.AreEqual(12f, slime.Movement.EffectiveMoveSpeed);
+
+        Tick(60);
+        Assert.AreEqual(new Vector2Int(1, 1), slime.Movement.CurrentCell, "3 → 3 → 1칸");
+        Assert.AreEqual(Vector2Int.right, slime.Stepper.Facing);
+        Assert.IsFalse(slime.Movement.IsMoving);
+    }
+
+    [Test]
+    public void SnowPath_PlayerFootstepStillBlocksAfterLeaving()
+    {
+        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
+        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(2, ERound.A, MonsterPatternSchedule.SnowmanId));
+        CreatureMovement player = CreatePatternPlayer(new Vector2Int(3, 1));
+        _map.BeginTerritoryRound();
+        Assert.IsTrue(player.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(3, 0))));
+        UpdatePattern(snowman, 15);
+
+        foreach (var cell in new[] { new Vector2Int(2, 0), new Vector2Int(2, 1), new Vector2Int(2, 0) })
+        {
+            Assert.IsTrue(player.TryMoveToCell(cell, 1f));
+            Tick(40);
+        }
+        UpdatePattern(snowman, 18);
+        Assert.IsFalse(snowman.CanBeLured);
+        Tick(60);
+        Assert.AreEqual(new Vector2Int(1, 1), snowman.Movement.CurrentCell);
+        Assert.IsTrue(snowman.CanBeLured);
+        UpdatePattern(snowman, 22.99);
+        Assert.IsFalse(snowman.Movement.IsMoving);
+    }
+
+    [Test]
+    public void Blizzard_PlayerNeedsSecondEntryToCapture()
+    {
+        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
+        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SnowmanId));
+        CreatureMovement player = CreatePatternPlayer(new Vector2Int(1, 0));
+        var snowy = new Vector2Int(1, 1);
+        var start = new Vector2Int(1, 0);
+        _map.BeginTerritoryRound();
+        UpdatePattern(snowman, 0);
+        Tick(40);
+        Assert.IsTrue(snowman.Movement.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(2, 1))));
+        Assert.IsTrue(player.TryMoveToCell(snowy));
+        Tick(40);
+        Assert.AreEqual(TileOwner.Monster, _map.GetTileOwner(snowy));
+        Assert.IsTrue(player.TryMoveToCell(start));
+        Tick(40);
+        Assert.IsTrue(player.TryMoveToCell(snowy));
+        Tick(40);
+        Assert.AreEqual(TileOwner.Player, _map.GetTileOwner(snowy));
+    }
+
+    private CreatureMovement CreatePatternPlayer(Vector2Int cell)
+    {
+        CreatureMovement movement = CreateMover(cell);
+        var player = movement.gameObject.AddComponent<Villager>();
+        ConfigureStats(player);
+        movement.SetInfo(player);
+        return movement;
+    }
+
+    private static void UpdatePattern(MonsterBase monster, double elapsed)
+    {
+        var runner = (RoundRunner)typeof(StageManager).GetField("_roundRunner",
+            BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Managers.Stage);
+        SetField(typeof(RoundRunner), runner, "_elapsed", elapsed);
+        typeof(MonsterBase).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(monster, null);
     }
 
     /// <summary>테스트 맵의 격자와 벽 데이터를 직접 구성하여 리소스 로딩과 분리한다.</summary>

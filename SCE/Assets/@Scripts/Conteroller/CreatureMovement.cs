@@ -86,6 +86,7 @@ public class CreatureMovement : InitBase
     /// <summary>점령에 사용할 진영이며 플레이어와 몬스터가 아닌 이동 주체는 중립이다.</summary>
     public TileOwner TerritoryOwner => _owner is Villager ? TileOwner.Player :
         _owner is MonsterBase ? TileOwner.Monster : TileOwner.Neutral;
+    internal MonsterBase Monster => _owner as MonsterBase;
 
     /// <summary>사망 통지 도중에도 죽은 캐릭터의 이전 선점이 새 스폰을 막지 않도록 생존을 확인한다.</summary>
     public bool CanOccupyCell

@@ -14,6 +14,7 @@ public sealed class MonsterLureFollower
 
     /// <summary>따라가는 유인 객체이며 없으면 null이다.</summary>
     public GridLure Target { get; private set; }
+    public bool IsEngaged => _engaged;
 
     /// <summary>유인 이동을 실행할 몬스터를 연결한다.</summary>
     /// <param name="owner">출발기와 행동 트리 실행기, 탈출 추적기를 가진 몬스터다.</param>
