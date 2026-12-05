@@ -59,6 +59,7 @@ public sealed class MonsterTileStepper
     /// <summary>한 칸 이동의 기록 후보를 보관하고 플레이어의 실제 속도에 맞춰 이동을 요청한다.</summary>
     /// <param name="direction">현재 칸에서 도착하려는 인접 칸의 방향이다.</param>
     /// <param name="onArrived">선점까지 완료한 실제 도착 뒤 한 번 실행할 통지이며 없으면 null이다.</param>
+    /// <param name="speedMultiplier">기본 칸 이동 속도에 적용할 이번 이동의 배율이다.</param>
     public bool TryStartStep(Vector2Int direction, Action onArrived, float speedMultiplier = 1f)
     {
         if (IsAwaitingArrival || _owner.MoveSpeed <= 0f)

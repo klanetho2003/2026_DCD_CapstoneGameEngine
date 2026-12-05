@@ -9,13 +9,17 @@ internal sealed class MonsterPatternController
     private const float DashRecoverySeconds = 1f;
     private const float SnowStunSeconds = 5f;
     private const float SplitCooldownSeconds = 8f;
-    private const float PatrolPauseSeconds = 0.5f;
+    private const float BasicStepPauseSeconds = 0.2f;
+    private const float BlockedStepRetrySeconds = 0.2f;
     private const float SnowRetrySeconds = 0.25f;
+    private const int SnowTargetSquareSize = 8;
+    private const float SnowballSpeedMultiplier = 0.7f;
+    private const int BlizzardTurnInterval = 10;
     private const int DashDistance = 7;
     private const float DashSpeedMultiplier = 3f;
     private const int CheckmateMaxCells = 4;
-    private const int CloneTravelLimit = 15;
-    private const int CloneCollisionLimit = 3;
+    private const int SplitTravelLimit = 15;
+    private const int SplitCollisionLimit = 3;
 
     private enum ActionState
     {
@@ -25,6 +29,7 @@ internal sealed class MonsterPatternController
     private readonly MonsterBase _owner;
     private readonly MapManager _map;
     private readonly MonsterTileStepper _stepper;
+    private readonly MonsterEscapeTracker _escape;
     private readonly MonsterEscapePathfinder _paths = new();
     private readonly Func<Vector2Int, bool> _isPlayerTerritory;
     private readonly List<Vector2Int> _snowPath = new();
@@ -39,13 +44,17 @@ internal sealed class MonsterPatternController
     private MonsterPattern _pattern;
     private ActionState _action;
     private float _readyAt;
+    private float _nextPatrolAt;
+    private float _lastTickAt;
     private float _splitReadyAt;
     private int _pocketTraversalVersion;
     private bool _patrolInProgress;
     private bool _isClone;
+    private bool _isSplitBody;
     private Vector3 _fullScale;
-    private int _cloneCells;
-    private int _cloneCollisions;
+    private int _splitCells;
+    private int _splitCollisions;
+    private int _blizzardCells;
     private Vector2Int _dashDirection;
     private int _dashRemaining;
     private bool _bouncedWithoutArrival;
@@ -53,8 +62,12 @@ internal sealed class MonsterPatternController
 
     public bool IsActive => _isClone || _plan.IsScheduled;
     public bool IsCheckmated { get; private set; }
-    public bool CanBeLured => !_isClone && _action != ActionState.SnowTravel;
+    public bool CanBeLured => !IsSplitForm && _action != ActionState.SnowTravel;
     private float Elapsed => Managers.Stage.RoundElapsedSeconds;
+    private bool IsSplitForm => _isClone || _isSplitBody;
+    private bool IsSnowAttack => _plan.IsSnowman && _pattern == MonsterPattern.A;
+    private bool IsDashPattern => !_plan.IsSnowman && _pattern == MonsterPattern.B;
+    private bool IsBlizzard => _plan.IsSnowman && _pattern == MonsterPattern.B;
     private bool IsAtomic => _action == ActionState.DashWarning || _action == ActionState.DashTravel ||
         _action == ActionState.SnowWarning || _action == ActionState.SnowTravel || _action == ActionState.SnowStun;
 
@@ -63,6 +76,7 @@ internal sealed class MonsterPatternController
         _owner = owner;
         _map = Managers.Map;
         _stepper = owner.Stepper;
+        _escape = owner.EscapeTracker;
         _presentation = new MonsterPatternPresentation(owner, _map);
         _isPlayerTerritory = cell => _map.GetTileOwner(cell) == TileOwner.Player;
         _patrolArrived = OnPatrolArrived;
@@ -79,10 +93,18 @@ internal sealed class MonsterPatternController
     public void ConfigureClone(Vector2Int facing)
     {
         _isClone = true;
-        _cloneCells = 1;
+        EnterSplitForm(facing);
+    }
+
+    private void EnterSplitForm(Vector2Int facing)
+    {
+        _splitCells = 1;
+        _splitCollisions = 0;
         _fullScale = _owner.transform.localScale;
         _owner.transform.localScale = _fullScale * 0.5f;
         _stepper.SetFacing(facing);
+        _nextPatrolAt = Elapsed + BasicStepPauseSeconds;
+        _owner.Lure.Reset();
     }
 
     public void Reset()
@@ -90,21 +112,24 @@ internal sealed class MonsterPatternController
         if (!IsActive)
             return;
         RemoveClones();
-        _map.ClearPatternSnow(_owner);
         ClearSnowPath();
         _presentation.Reset();
-        if (_isClone)
+        if (IsSplitForm)
             _owner.transform.localScale = _fullScale;
 
         _plan = default;
         _pattern = MonsterPattern.Basic;
         _action = ActionState.Idle;
         _readyAt = 0f;
+        _nextPatrolAt = 0f;
+        _lastTickAt = 0f;
         _splitReadyAt = 0f;
         _patrolInProgress = false;
         _isClone = false;
-        _cloneCells = 0;
-        _cloneCollisions = 0;
+        _isSplitBody = false;
+        _splitCells = 0;
+        _splitCollisions = 0;
+        _blizzardCells = 0;
         IsCheckmated = false;
     }
 
@@ -112,7 +137,12 @@ internal sealed class MonsterPatternController
     {
         if (!_owner.Movement.HasCell)
             return;
+        float elapsed = Elapsed;
+        float deltaTime = elapsed - _lastTickAt;
+        _lastTickAt = elapsed;
         UpdateCheckmate();
+        if (!IsSplitForm && _escape.IsTraversalStale)
+            _escape.Reset(keepRecentCycle: !_plan.IsSnowman);
         if (_stepper.TryConsumeCancelled())
             OnStepCancelled();
         if (!IsActive)
@@ -121,11 +151,12 @@ internal sealed class MonsterPatternController
         if (_owner.Lure.IsEngaged && _owner.Lure.Tick(actionLocked))
             return;
 
-        if (!IsAtomic && !_stepper.IsAwaitingArrival)
+        if (!IsSplitForm && !IsAtomic && !_stepper.IsAwaitingArrival)
             ApplyScheduledPattern();
-        if (!IsAtomic && !_isClone && _owner.Lure.Tick(actionLocked))
+        if (!IsSplitForm && !IsAtomic && _owner.Lure.Tick(actionLocked))
             return;
-        if (actionLocked || _stepper.IsAwaitingArrival || Elapsed < _readyAt)
+        _escape.TickPreparation(deltaTime);
+        if (actionLocked || _stepper.IsAwaitingArrival || elapsed < _readyAt)
             return;
 
         switch (_action)
@@ -133,6 +164,8 @@ internal sealed class MonsterPatternController
             case ActionState.DashWarning:
                 _presentation.HideArrows();
                 _action = ActionState.DashTravel;
+                goto case ActionState.DashTravel;
+            case ActionState.DashTravel:
                 StartDashStep();
                 break;
             case ActionState.DashRecovery:
@@ -141,6 +174,8 @@ internal sealed class MonsterPatternController
             case ActionState.SnowWarning:
                 _action = ActionState.SnowTravel;
                 _presentation.SetSnowball(true);
+                goto case ActionState.SnowTravel;
+            case ActionState.SnowTravel:
                 StartSnowStep();
                 break;
             case ActionState.SnowStun:
@@ -156,8 +191,8 @@ internal sealed class MonsterPatternController
 
     public void OnCapture(Vector2Int cell)
     {
-        if (_patrolInProgress && _plan.IsSnowman && _pattern == MonsterPattern.B)
-            _map.LeavePatternSnow(cell, _owner);
+        if (_patrolInProgress && IsBlizzard)
+            _map.LeavePatternSnow(cell);
     }
 
     private void ApplyScheduledPattern()
@@ -165,18 +200,19 @@ internal sealed class MonsterPatternController
         MonsterPattern currentSlot = _plan.At(Elapsed);
         if (_pattern == currentSlot)
             return;
-        if (_plan.IsSnowman && _pattern == MonsterPattern.B)
-            _map.ClearPatternSnow(_owner);
         _pattern = currentSlot;
         _action = ActionState.Idle;
         _readyAt = Elapsed;
+        _blizzardCells = 0;
+        if (IsSnowAttack || IsDashPattern)
+            _escape.Reset();
     }
 
     private void BeginPatternAction()
     {
-        if (_plan.IsSnowman && _pattern == MonsterPattern.A)
+        if (IsSnowAttack)
             BeginSnowWarning();
-        else if (!_plan.IsSnowman && _pattern == MonsterPattern.B)
+        else if (IsDashPattern)
             BeginDashWarning();
         else
             Patrol();
@@ -184,67 +220,158 @@ internal sealed class MonsterPatternController
 
     private void Patrol()
     {
+        if (!IsBlizzard && Elapsed < _nextPatrolAt)
+            return;
+
         Vector2Int cell = _stepper.CurrentCell;
         Vector2Int facing = _stepper.Facing;
-        if (_isClone && _map.IsPatternObstacle(cell + facing) && CountCloneCollision())
+        if (!IsSplitForm && !_plan.IsSnowman && _pattern == MonsterPattern.A && !IsCheckmated &&
+            Elapsed >= _splitReadyAt && _map.TryGetBox(cell + facing, out _) && TrySplit(cell, facing))
             return;
-        if (!TilePatrolRule.TryChooseDirection(cell, facing, _stepper.CanEnter, out Vector2Int direction) ||
-            !_stepper.TryStartStep(direction, _patrolArrived))
+
+        bool turnDuringBlizzard = IsBlizzard && _blizzardCells == BlizzardTurnInterval;
+        if (!IsSplitForm && !turnDuringBlizzard && _escape.IsEscapeDue)
         {
-            _readyAt = Elapsed + PatrolPauseSeconds;
+            EscapeStep(cell);
+            return;
+        }
+
+        if (IsSplitForm && _map.IsPatternObstacle(cell + facing) && CountSplitCollision())
+            return;
+        if (!TilePatrolRule.TryChooseDirection(cell, facing, _stepper.CanEnter, out Vector2Int direction,
+            turnDuringBlizzard))
+        {
+            if (!IsSplitForm)
+                _escape.NotePatrolBlocked(cell);
+            _readyAt = Elapsed + BlockedStepRetrySeconds;
+            return;
+        }
+        if (!_stepper.TryStartStep(direction, _patrolArrived))
+        {
+            _readyAt = Elapsed + BlockedStepRetrySeconds;
             return;
         }
 
         _patrolInProgress = true;
-        if (!_isClone && !_plan.IsSnowman && _pattern == MonsterPattern.A && !IsCheckmated &&
-            Elapsed >= _splitReadyAt && _map.TryGetBox(cell + facing, out _))
-            Split(cell, facing, direction);
+        if (!IsSplitForm)
+        {
+            if (turnDuringBlizzard && _escape.IsEscapeDue)
+                _escape.Reset();
+            _escape.NotePatrolDirection(cell, direction);
+        }
     }
 
-    private void Split(Vector2Int cell, Vector2Int facing, Vector2Int bodyDirection)
+    private void EscapeStep(Vector2Int cell)
     {
+        if (_escape.IsPreparationOver || _escape.IsTrapReleased)
+            _escape.BeginEscape(cell);
+        if (_escape.State == MonsterMovementState.Escaping &&
+            _escape.TryGetEscapeDirection(cell, out Vector2Int direction))
+            _patrolInProgress = _stepper.TryStartStep(direction, _patrolArrived);
+    }
+
+    private bool TrySplit(Vector2Int cell, Vector2Int facing)
+    {
+        Vector2Int right = TilePatrolRule.TurnRight(facing);
+        var directions = new List<Vector2Int>(3);
+        foreach (Vector2Int direction in new[] { right, -right, -facing })
+        {
+            if (_stepper.CanEnter(cell + direction))
+                directions.Add(direction);
+        }
+        if (directions.Count < 2)
+            return false;
+
+        var outsideCycle = new List<Vector2Int>(directions.Count);
+        foreach (Vector2Int direction in directions)
+        {
+            if (_escape.IsOutsideRecentCycle(cell + direction))
+                outsideCycle.Add(direction);
+        }
+        List<Vector2Int> bodyCandidates = outsideCycle.Count > 0 ? outsideCycle : directions;
+        Vector2Int bodyDirection = bodyCandidates[UnityEngine.Random.Range(0, bodyCandidates.Count)];
+        if (!_owner.Movement.TryPlaceAt(_map.CellCenterToWorld(cell + bodyDirection)))
+            return false;
+
         _clones.RemoveAll(entry => entry.Monster == null || entry.Monster.SpawnSerial != entry.Serial ||
             !entry.Monster.isActiveAndEnabled);
-        Vector2Int right = TilePatrolRule.TurnRight(facing);
-        bool appeared = SpawnClone(cell, right, bodyDirection);
-        appeared |= SpawnClone(cell, -right, bodyDirection);
-        appeared |= SpawnClone(cell, -facing, bodyDirection);
-        if (appeared)
+        int firstNewClone = _clones.Count;
+        foreach (Vector2Int direction in directions)
+        {
+            if (direction != bodyDirection)
+                SpawnClone(cell + direction, direction);
+        }
+        if (_clones.Count > firstNewClone)
+        {
+            _isSplitBody = true;
+            EnterSplitForm(bodyDirection);
             _splitReadyAt = Elapsed + SplitCooldownSeconds;
+        }
+        else
+        {
+            _stepper.SetFacing(bodyDirection);
+            _nextPatrolAt = Elapsed + BasicStepPauseSeconds;
+        }
+        _escape.Reset();
+        _owner.Movement.NotifySplitPlacement(cell);
+        for (int i = firstNewClone; i < _clones.Count; i++)
+            _clones[i].Monster.Movement.NotifySplitPlacement();
+        return true;
     }
 
-    private bool SpawnClone(Vector2Int origin, Vector2Int direction, Vector2Int bodyDirection)
+    private void SpawnClone(Vector2Int cell, Vector2Int direction)
     {
-        Vector2Int cell = origin + direction;
-        if (direction == bodyDirection || !_stepper.CanEnter(cell))
-            return false;
         MonsterBase clone = Managers.Object.Spawn<MonsterBase>(_owner.TemplateId, _map.CellCenterToWorld(cell));
         if (clone == null)
-            return false;
+            return;
         if (!clone.Movement.HasCell)
         {
             Managers.Object.Despawn(clone);
-            return false;
+            return;
         }
         clone.ConfigurePatternClone(direction);
         _clones.Add((clone, clone.SpawnSerial));
-        return true;
     }
 
     private void OnPatrolArrived()
     {
         _patrolInProgress = false;
-        _readyAt = Elapsed + PatrolPauseSeconds;
-        if (_isClone && ++_cloneCells >= CloneTravelLimit)
-            Managers.Object.Despawn(_owner);
+        if (IsSplitForm)
+        {
+            if (++_splitCells >= SplitTravelLimit)
+            {
+                FinishSplitForm();
+                if (_isClone || !IsActive)
+                    return;
+            }
+        }
+        else
+            _escape.RecordArrival();
+
+        if (IsBlizzard)
+            _blizzardCells = _blizzardCells == BlizzardTurnInterval ? 1 : _blizzardCells + 1;
+        else
+            _nextPatrolAt = Elapsed + BasicStepPauseSeconds;
+        _owner.UpdatePatterns();
     }
 
-    private bool CountCloneCollision()
+    private bool CountSplitCollision()
     {
-        if (++_cloneCollisions < CloneCollisionLimit)
+        if (++_splitCollisions < SplitCollisionLimit)
             return false;
-        Managers.Object.Despawn(_owner);
+        FinishSplitForm();
         return true;
+    }
+
+    private void FinishSplitForm()
+    {
+        if (_isClone)
+        {
+            Managers.Object.Despawn(_owner);
+            return;
+        }
+        _isSplitBody = false;
+        _owner.transform.localScale = _fullScale;
     }
 
     private void RemoveClones()
@@ -309,7 +436,7 @@ internal sealed class MonsterPatternController
         if (--_dashRemaining == 0)
             EndDash();
         else
-            StartDashStep();
+            _owner.UpdatePatterns();
     }
 
     private void EndDash()
@@ -321,7 +448,8 @@ internal sealed class MonsterPatternController
     private void BeginSnowWarning()
     {
         Vector2Int start = _stepper.CurrentCell;
-        if (!_paths.TryFindNearestPath(start, _isPlayerTerritory, _map.IsWalkableCell, _snowPath))
+        if (!_paths.TryFindPathBeyondSquare(start, SnowTargetSquareSize,
+            _isPlayerTerritory, _map.IsWalkableCell, _snowPath))
         {
             _readyAt = Elapsed + SnowRetrySeconds;
             return;
@@ -349,7 +477,7 @@ internal sealed class MonsterPatternController
     {
         Vector2Int target = _snowPath[_snowIndex];
         if (_blockedSnowCells.Contains(target) ||
-            !_stepper.TryStartStep(target - _stepper.CurrentCell, _snowArrived))
+            !_stepper.TryStartStep(target - _stepper.CurrentCell, _snowArrived, SnowballSpeedMultiplier))
             StunSnowman();
     }
 
@@ -357,7 +485,7 @@ internal sealed class MonsterPatternController
     {
         if (++_snowIndex < _snowPath.Count)
         {
-            StartSnowStep();
+            _owner.UpdatePatterns();
             return;
         }
         _map.CaptureSnowballNeighbors(_stepper.CurrentCell);
@@ -389,10 +517,14 @@ internal sealed class MonsterPatternController
             StunSnowman();
         else if (_action == ActionState.DashTravel)
             Bounce();
-        else if (_isClone && _map.IsPatternObstacle(_stepper.CurrentCell + _stepper.StepDirection))
+        else if (_escape.State == MonsterMovementState.Escaping)
+            _escape.BeginEscape(_stepper.CurrentCell);
+        else if (IsSplitForm)
         {
-            if (!CountCloneCollision())
-                _readyAt = Elapsed + PatrolPauseSeconds;
+            Vector2Int target = _stepper.CurrentCell + _stepper.StepDirection;
+            if ((_map.IsPatternObstacle(target) || _map.ShouldYieldDestination(_owner.Movement, target)) &&
+                !CountSplitCollision())
+                _readyAt = Elapsed + BlockedStepRetrySeconds;
         }
     }
 }

@@ -25,6 +25,8 @@ public sealed class MonsterPatrolHistory
     /// <summary>탈출 준비 취소와 BFS 목적지 제외에 사용하는 기록 타일 집합이다.</summary>
     public ISet<Vector2Int> ExcludedCells => _excluded;
 
+    internal bool IsOutsideRecentCycle(Vector2Int cell) => _cycle.Count > 0 && !_cycle.ContainsKey(cell);
+
     /// <summary>도착을 성공한 이동만 출발 칸을 키, 이동 방향을 값으로 저장한다.</summary>
     /// <param name="origin">방금 이동하기 전에 선점하고 있던 타일이다.</param>
     /// <param name="direction">출발 칸에서 도착 칸으로 향하는 한 칸의 정수 방향이다.</param>
@@ -95,10 +97,11 @@ public sealed class MonsterPatrolHistory
     }
 
     /// <summary>배치 변경과 탈출 완료 시 모든 항목을 비우되 컬렉션 인스턴스와 용량을 유지한다.</summary>
-    public void Clear()
+    public void Clear(bool keepRecentCycle = false)
     {
         _moves.Clear();
-        _cycle.Clear();
+        if (!keepRecentCycle)
+            _cycle.Clear();
         _candidate.Clear();
         _excluded.Clear();
         Repetitions = 0;

@@ -100,12 +100,17 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     {
         if (_patterns != null && _patterns.IsActive)
         {
-            if (!IsDead && Managers.Stage.Phase == EStagePhase.Playing)
-                _patterns.Tick(HasTag(ACTION_LOCK_TAGS));
+            UpdatePatterns();
             return;
         }
         if (_behaviorTree != null)
             UpdateBehavior();
+    }
+
+    internal void UpdatePatterns()
+    {
+        if (!IsDead && Managers.Stage.Phase == EStagePhase.Playing)
+            _patterns.Tick(HasTag(ACTION_LOCK_TAGS));
     }
 
     public void ConfigurePatterns(MonsterPatternPlan plan)

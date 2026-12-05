@@ -43,7 +43,7 @@
           },
           {
             "type": "Wait",
-            "seconds": 0.5,
+            "seconds": 0.0,
             "randomDeviation": 0.0,
             "decorators": [],
             "services": [],

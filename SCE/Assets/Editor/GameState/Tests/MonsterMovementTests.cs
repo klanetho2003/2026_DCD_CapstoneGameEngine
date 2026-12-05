@@ -50,6 +50,31 @@ public class MonsterMovementPolicyTests
         Assert.IsTrue(search.IsPocket(Vector2Int.zero, floor.Contains, 4));
     }
 
+    [TestCase(5, 4, 0, 4)]
+    [TestCase(3, 3, 3, 6)]
+    public void SnowPath_PrefersNearestOutsideAndFallsBackToFarthestReachableInside(
+        int maxX, int targetX, int targetY, int pathLength)
+    {
+        var goals = new HashSet<Vector2Int> { new(1, 0), new(3, 3), new(4, 0), new(5, 0) };
+        var path = new List<Vector2Int>();
+        bool CanPass(Vector2Int cell) => cell.x >= 0 && cell.x <= maxX && cell.y >= 0 && cell.y <= 3;
+
+        Assert.IsTrue(new MonsterEscapePathfinder().TryFindPathBeyondSquare(
+            Vector2Int.zero, 8, goals.Contains, CanPass, path));
+        Assert.AreEqual(pathLength, path.Count);
+        Assert.AreEqual(new Vector2Int(targetX, targetY), path[path.Count - 1]);
+    }
+
+    [Test]
+    public void SnowPath_SquareIncludesFourthCellBelowCenter()
+    {
+        var path = new List<Vector2Int>();
+        Assert.IsTrue(new MonsterEscapePathfinder().TryFindPathBeyondSquare(Vector2Int.zero, 8,
+            cell => cell.y == -4 || cell.y == -5,
+            cell => cell.x == 0 && cell.y >= -5 && cell.y <= 0, path));
+        Assert.AreEqual(new Vector2Int(0, -5), path[path.Count - 1]);
+    }
+
     /// <summary>우회전 규칙으로 한 바퀴를 구성하는 네 출발 칸이다.</summary>
     private static readonly Vector2Int[] Cells =
         { new(1, 1), new(2, 1), new(2, 0), new(1, 0) };
@@ -345,7 +370,7 @@ public partial class MonsterMovementIntegrationTests
     }
 
     [Test]
-    public void SlimeDash_WarnsAndBouncesWithinSevenCellsAtTripleSpeed()
+    public void SlimeDash_WarnsAndBouncesWithinSevenCellsAtTripleSpeedWithoutPausing()
     {
         MonsterBase slime = CreateMonster(new Vector2Int(0, 1));
         slime.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SlimeId));
@@ -356,7 +381,12 @@ public partial class MonsterMovementIntegrationTests
         UpdatePattern(slime, 3);
         Assert.AreEqual(12f, slime.Movement.EffectiveMoveSpeed);
 
-        Tick(60);
+        // 라운드 시계를 진행하지 않아도 한 칸씩 이어서 반동하고 총 7칸을 완료해야 한다.
+        Tick(18);
+        Assert.AreEqual(Vector2Int.left, slime.Stepper.Facing);
+        Assert.IsTrue(slime.Movement.IsMoving);
+        Assert.AreEqual(12f, slime.Movement.EffectiveMoveSpeed);
+        Tick(42);
         Assert.AreEqual(new Vector2Int(1, 1), slime.Movement.CurrentCell, "3 → 3 → 1칸");
         Assert.AreEqual(Vector2Int.right, slime.Stepper.Facing);
         Assert.IsFalse(slime.Movement.IsMoving);
@@ -365,21 +395,24 @@ public partial class MonsterMovementIntegrationTests
     [Test]
     public void SnowPath_PlayerFootstepStillBlocksAfterLeaving()
     {
+        SetMap(6, 4);
         MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
         snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(2, ERound.A, MonsterPatternSchedule.SnowmanId));
-        CreatureMovement player = CreatePatternPlayer(new Vector2Int(3, 1));
+        CreatureMovement player = CreatePatternPlayer(new Vector2Int(4, 1));
         _map.BeginTerritoryRound();
-        Assert.IsTrue(player.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(3, 0))));
+        Assert.IsTrue(player.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(4, 0))));
         UpdatePattern(snowman, 15);
 
-        foreach (var cell in new[] { new Vector2Int(2, 0), new Vector2Int(2, 1), new Vector2Int(2, 0) })
+        foreach (var cell in new[] { new Vector2Int(3, 0), new Vector2Int(2, 0),
+            new Vector2Int(2, 1), new Vector2Int(2, 0) })
         {
             Assert.IsTrue(player.TryMoveToCell(cell, 1f));
             Tick(40);
         }
         UpdatePattern(snowman, 18);
         Assert.IsFalse(snowman.CanBeLured);
-        Tick(60);
+        Assert.AreEqual(snowman.MoveSpeed * 0.7f, snowman.Movement.EffectiveMoveSpeed);
+        Tick(30);
         Assert.AreEqual(new Vector2Int(1, 1), snowman.Movement.CurrentCell);
         Assert.IsTrue(snowman.CanBeLured);
         UpdatePattern(snowman, 22.99);
@@ -387,7 +420,31 @@ public partial class MonsterMovementIntegrationTests
     }
 
     [Test]
-    public void Blizzard_PlayerNeedsSecondEntryToCapture()
+    public void SnowPath_RollsAcrossTheTelegraphedRouteWithoutPausing()
+    {
+        SetMap(6, 4);
+        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
+        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(2, ERound.A, MonsterPatternSchedule.SnowmanId));
+        CreatureMovement player = CreatePatternPlayer(new Vector2Int(4, 1));
+        _map.BeginTerritoryRound();
+        Assert.IsTrue(player.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(4, 0))));
+        UpdatePattern(snowman, 15);
+        UpdatePattern(snowman, 18);
+
+        Tick(24);
+        Assert.AreEqual(new Vector2Int(1, 1), snowman.Movement.CurrentCell);
+        Assert.AreEqual(new Vector2Int(2, 1), snowman.Movement.TargetCell);
+        Assert.IsTrue(snowman.Movement.IsMoving);
+        Assert.AreEqual(snowman.MoveSpeed * 0.7f, snowman.Movement.EffectiveMoveSpeed);
+
+        Tick(65);
+        Assert.AreEqual(new Vector2Int(4, 1), snowman.Movement.CurrentCell);
+        Assert.IsFalse(snowman.Movement.IsMoving);
+        Assert.IsTrue(snowman.CanBeLured);
+    }
+
+    [Test]
+    public void Blizzard_SnowStaysAfterThePatternAndRequiresASecondPlayerEntry()
     {
         MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
         snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SnowmanId));
@@ -398,6 +455,7 @@ public partial class MonsterMovementIntegrationTests
         UpdatePattern(snowman, 0);
         Tick(40);
         Assert.IsTrue(snowman.Movement.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(2, 1))));
+        UpdatePattern(snowman, 15);
         Assert.IsTrue(player.TryMoveToCell(snowy));
         Tick(40);
         Assert.AreEqual(TileOwner.Monster, _map.GetTileOwner(snowy));
@@ -406,6 +464,122 @@ public partial class MonsterMovementIntegrationTests
         Assert.IsTrue(player.TryMoveToCell(snowy));
         Tick(40);
         Assert.AreEqual(TileOwner.Player, _map.GetTileOwner(snowy));
+    }
+
+    [Test]
+    public void Blizzard_PrefersLeftOnTheDepartureAfterEveryTenArrivals()
+    {
+        SetMap(24, 24);
+        MonsterBase snowman = CreateMonster(new Vector2Int(1, 1));
+        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SnowmanId));
+        UpdatePattern(snowman, 0);
+
+        for (int step = 1; step <= 20; step++)
+        {
+            Vector2Int before = snowman.Movement.CurrentCell;
+            for (int frame = 0; frame < 14 && snowman.Movement.CurrentCell == before; frame++)
+                Tick(1);
+
+            Vector2Int expected = step <= 10 ? new Vector2Int(1 + step, 1) : new Vector2Int(11, step - 9);
+            Assert.AreEqual(expected, snowman.Movement.CurrentCell);
+            Assert.IsTrue(snowman.Movement.IsMoving);
+        }
+
+        Assert.AreEqual(new Vector2Int(10, 11), snowman.Movement.TargetCell);
+    }
+
+    [TestCase(1, MonsterPatternSchedule.SlimeId, true)]
+    [TestCase(2, MonsterPatternSchedule.SnowmanId, true)]
+    [TestCase(3, MonsterPatternSchedule.SnowmanId, false)]
+    public void PatrolAndBlizzard_UseNormalStepSpeedWithPauseOnlyInPatrol(int stage, int monsterId, bool waits)
+    {
+        MonsterBase monster = CreateMonster(new Vector2Int(0, 1));
+        monster.ConfigurePatterns(MonsterPatternSchedule.GetPlan(stage, ERound.A, monsterId));
+        _map.BeginTerritoryRound();
+
+        UpdatePattern(monster, 0);
+        Assert.AreEqual(monster.MoveSpeed, monster.Movement.EffectiveMoveSpeed);
+        Tick(14);
+        Assert.AreEqual(new Vector2Int(1, 1), monster.Movement.CurrentCell);
+        Assert.AreEqual(!waits, monster.Movement.IsMoving);
+        if (waits)
+        {
+            UpdatePattern(monster, 0.19);
+            Assert.IsFalse(monster.Movement.IsMoving);
+            UpdatePattern(monster, 0.2);
+        }
+
+        Assert.IsTrue(monster.Movement.IsMoving);
+        Assert.AreEqual(new Vector2Int(2, 1), monster.Movement.TargetCell);
+        Assert.AreEqual(monster.MoveSpeed, monster.Movement.EffectiveMoveSpeed);
+    }
+
+    [Test]
+    public void SlimeSplitPatrol_WaitsBetweenStepsAfterPocketOpens()
+    {
+        var start = new Vector2Int(0, 1);
+        var exit = new Vector2Int(1, 1);
+        MonsterBase slime = CreateMonster(start);
+        slime.ConfigurePatterns(MonsterPatternSchedule.GetPlan(1, ERound.A, MonsterPatternSchedule.SlimeId));
+        _map.SetCellBlocked(start + Vector2Int.up, true);
+        _map.SetCellBlocked(start + Vector2Int.down, true);
+        _map.SetCellBlocked(exit, true);
+
+        UpdatePattern(slime, 14);
+        Assert.IsTrue(slime.IsCheckmated);
+        UpdatePattern(slime, 15);
+        Assert.IsFalse(slime.Movement.IsMoving);
+
+        _map.SetCellBlocked(exit, false);
+        UpdatePattern(slime, 16);
+        Assert.IsFalse(slime.IsCheckmated);
+        Assert.AreEqual(exit, slime.Movement.TargetCell);
+        Tick(14);
+        Assert.AreEqual(exit, slime.Movement.CurrentCell);
+        Assert.IsFalse(slime.Movement.IsMoving);
+
+        UpdatePattern(slime, 16.19);
+        Assert.IsFalse(slime.Movement.IsMoving);
+        UpdatePattern(slime, 16.2);
+        Assert.IsTrue(slime.Movement.IsMoving);
+        Assert.AreEqual(new Vector2Int(2, 1), slime.Movement.TargetCell);
+        Assert.AreEqual(slime.MoveSpeed, slime.Movement.EffectiveMoveSpeed);
+    }
+
+    [Test]
+    public void ScheduledPatrol_EscapesAfterThreeLapsAndFourSecondWarning()
+    {
+        MonsterBase slime = CreateMonster(new Vector2Int(0, 3));
+        slime.ConfigurePatterns(MonsterPatternSchedule.GetPlan(1, ERound.A, MonsterPatternSchedule.SlimeId));
+        UpdatePattern(slime, 0);
+
+        // 4×4 보드의 바깥 테두리는 12칸이며, 가운데 4칸은 순찰로 밟지 않는다.
+        for (int step = 1; step <= 42; step++)
+        {
+            UpdatePattern(slime, step * 0.5 - 0.25);
+            Tick(14);
+            if (step < 42)
+                UpdatePattern(slime, step * 0.5);
+            if (step == 36)
+            {
+                Assert.AreEqual(3, slime.EscapeTracker.LoopRepetitions);
+                Assert.AreEqual(MonsterMovementState.PreparingEscape, slime.EscapeTracker.State);
+                Assert.AreEqual(4f, slime.EscapeTracker.PreparationRemaining);
+            }
+        }
+
+        Assert.AreEqual(new Vector2Int(3, 0), slime.Movement.CurrentCell);
+        Assert.AreEqual(1.25f, slime.EscapeTracker.PreparationRemaining);
+        UpdatePattern(slime, 22);
+        Assert.AreEqual(MonsterMovementState.Escaping, slime.EscapeTracker.State);
+        Assert.AreEqual(new Vector2Int(3, 1), slime.Movement.TargetCell);
+        Tick(14);
+        Assert.IsFalse(slime.Movement.IsMoving);
+        UpdatePattern(slime, 22.25);
+        Assert.AreEqual(new Vector2Int(2, 1), slime.Movement.TargetCell);
+        Tick(14);
+        Assert.AreEqual(new Vector2Int(2, 1), slime.Movement.CurrentCell);
+        Assert.AreEqual(MonsterMovementState.Patrol, slime.EscapeTracker.State);
     }
 
     private CreatureMovement CreatePatternPlayer(Vector2Int cell)

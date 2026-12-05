@@ -388,14 +388,7 @@ public class CreatureMovement : InitBase
 
         // 떠난 칸 · 도착한 칸에 놓인 상호작용 보유자(TileExit → TileEnter)에 차례로 알린다. 이미 새 칸으로 옮긴 뒤라 떠난 칸에는 이 캐릭터가 없다
         if (exited)
-        {
-            // creature는 두 칸 트리거의 촉발 주체이며 enteredCell은 이번 도착으로 선점한 칸이다.
-            CreatureBase creature = _owner as CreatureBase;
-            Vector2Int enteredCell = _currentCell;
-            Managers.Interaction.RaiseCellTrigger(ETriggerType.TileExit, exitedCell, creature);
-            if (_owner != null && isActiveAndEnabled) // 떠난 칸의 효과로 디스폰됐으면 도착은 알리지 않는다
-                Managers.Interaction.RaiseCellTrigger(ETriggerType.TileEnter, enteredCell, creature);
-        }
+            RaiseTileTriggers(exitedCell, _currentCell);
 
         // 재진입하더라도 같은 완료 콜백을 중복 실행하지 않도록 보관한 값이다.
         Action callback = _onComplete;
@@ -498,6 +491,26 @@ public class CreatureMovement : InitBase
         RB2D.position = _map.CellCenterToWorld(cell);
         _map.TryCaptureCell(cell, this);
         return true;
+    }
+
+    // 분열로 인접 칸에 바로 나타난 개체도 그 칸을 밟은 것으로 알린다.
+    internal void NotifySplitPlacement(Vector2Int? exitedCell = null)
+    {
+        if (!HasCell || !isActiveAndEnabled)
+            return;
+        Vector2Int enteredCell = _currentCell;
+        CellEntering?.Invoke(enteredCell, this);
+        if (HasCell && isActiveAndEnabled)
+            RaiseTileTriggers(exitedCell, enteredCell);
+    }
+
+    private void RaiseTileTriggers(Vector2Int? exitedCell, Vector2Int enteredCell)
+    {
+        CreatureBase creature = _owner as CreatureBase;
+        if (exitedCell.HasValue)
+            Managers.Interaction.RaiseCellTrigger(ETriggerType.TileExit, exitedCell.Value, creature);
+        if (_owner != null && isActiveAndEnabled)
+            Managers.Interaction.RaiseCellTrigger(ETriggerType.TileEnter, enteredCell, creature);
     }
 
     /// <summary>맵을 다시 조회하지 않고 자신이 등록한 기존 타일 선점만 해제한다.</summary>

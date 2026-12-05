@@ -54,6 +54,8 @@ public sealed class MonsterEscapeTracker
     /// <summary>현재 확인한 동일 순환의 완주 횟수다.</summary>
     public int LoopRepetitions => _history.Repetitions;
 
+    internal bool IsOutsideRecentCycle(Vector2Int cell) => _history.IsOutsideRecentCycle(cell);
+
     /// <summary>탈출 예고가 끝나 경로를 찾을 차례인지 나타낸다.</summary>
     public bool IsPreparationOver => State == MonsterMovementState.PreparingEscape && PreparationRemaining <= 0f;
 
@@ -82,9 +84,9 @@ public sealed class MonsterEscapeTracker
     }
 
     /// <summary>새 생애나 배치 변경, 탈출 완료 시 기록과 경로, 예고를 비우고 순찰 단계로 돌아간다.</summary>
-    public void Reset()
+    public void Reset(bool keepRecentCycle = false)
     {
-        _history.Clear();
+        _history.Clear(keepRecentCycle);
         _path.Clear();
         _pathIndex = 0;
         PreparationRemaining = 0f;

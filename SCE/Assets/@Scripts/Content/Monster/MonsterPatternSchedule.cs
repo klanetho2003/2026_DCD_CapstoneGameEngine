@@ -42,6 +42,7 @@ public static class MonsterPatternSchedule
 {
     public const int SlimeId = 200;
     public const int SnowmanId = 300;
+    private const int ChangeNoticeSeconds = 5;
 
     private static readonly int[] Periods = { 15, 12, 10 };
     private static readonly string[] Single = { "-A-B", "-AB-A", "-B-A-A" };
@@ -61,6 +62,41 @@ public static class MonsterPatternSchedule
 
         string[] sequence = stageId != 3 ? Single : snowman ? MixedSnowman : MixedSlime;
         return new MonsterPatternPlan(sequence[index], Periods[index], snowman);
+    }
+
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    internal static void LogUpcomingChange(int stageId, ERound round, double previousElapsed,
+        double elapsed, float duration)
+    {
+        int roundIndex = (int)round;
+        if (!HasStage(stageId) || (uint)roundIndex >= Periods.Length)
+            return;
+
+        int period = Periods[roundIndex];
+        int changeAt = (int)((elapsed + ChangeNoticeSeconds) / period) * period;
+        int noticeAt = changeAt - ChangeNoticeSeconds;
+        if (previousElapsed >= noticeAt || elapsed >= changeAt || changeAt >= duration)
+            return;
+
+        string slime = DescribeChange(GetPlan(stageId, round, SlimeId), "슬라임 고양이", changeAt - period, changeAt);
+        string snowman = DescribeChange(GetPlan(stageId, round, SnowmanId), "눈사람 고양이", changeAt - period, changeAt);
+        if (slime == null && snowman == null)
+            return;
+
+        string changes = slime == null || snowman == null ? slime ?? snowman : $"{slime} / {snowman}";
+        LogPrinter.Log($"[몬스터 패턴] 전환 {ChangeNoticeSeconds}초 전 ({changeAt}초 예정) | {changes}");
+    }
+
+    private static string DescribeChange(MonsterPatternPlan plan, string name, int previousSlot, int nextSlot)
+    {
+        MonsterPattern previous = plan.At(previousSlot);
+        MonsterPattern next = plan.At(nextSlot);
+        if (previous == next)
+            return null;
+
+        string from = previous == MonsterPattern.Basic ? "기본" : previous.ToString();
+        string to = next == MonsterPattern.Basic ? "기본" : next.ToString();
+        return $"{name} {from} → {to}";
     }
 
     /// <summary>기획안의 동시 출현 개체를 한 웨이브에 두고 기존 맵의 마커 위치를 우선 사용한다.</summary>

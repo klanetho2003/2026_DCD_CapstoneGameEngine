@@ -81,7 +81,9 @@ public sealed class RoundRunner
         if (IsRunning == false)
             return;
 
+        double previousElapsed = _elapsed;
         _elapsed += deltaTime;
+        MonsterPatternSchedule.LogUpcomingChange(_patternStage, _round, previousElapsed, _elapsed, _duration);
         if (_elapsed < _duration)
             return;
 

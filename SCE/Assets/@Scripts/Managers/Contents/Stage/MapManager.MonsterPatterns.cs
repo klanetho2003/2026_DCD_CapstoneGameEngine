@@ -3,8 +3,7 @@ using UnityEngine;
 
 public partial class MapManager
 {
-    private readonly Dictionary<Vector2Int, (MonsterBase Owner, SpriteRenderer Marker)> _snow = new();
-    private readonly List<Vector2Int> _snowToClear = new();
+    private readonly Dictionary<Vector2Int, SpriteRenderer> _snow = new();
 
     internal Transform PatternVisualRoot => _view.RootTransform;
 
@@ -34,7 +33,7 @@ public partial class MapManager
         }
     }
 
-    internal void LeavePatternSnow(Vector2Int cell, MonsterBase owner)
+    internal void LeavePatternSnow(Vector2Int cell)
     {
         if (_snow.ContainsKey(cell))
             return;
@@ -45,34 +44,32 @@ public partial class MapManager
             marker.transform.position = CellCenterToWorld(cell);
             marker.transform.localScale = Vector3.one * _grid.CellSize;
         }
-        _snow.Add(cell, (owner, marker));
+        _snow.Add(cell, marker);
     }
 
     private bool RemovePatternSnow(Vector2Int cell)
     {
-        if (!_snow.Remove(cell, out var snow))
+        if (!_snow.Remove(cell, out SpriteRenderer marker))
             return false;
-        if (snow.Marker != null)
-        {
-            snow.Marker.enabled = false;
-            if (Application.isPlaying)
-                Object.Destroy(snow.Marker.gameObject);
-            else
-                Object.DestroyImmediate(snow.Marker.gameObject);
-        }
+        DestroySnowMarker(marker);
         return true;
     }
 
-    internal void ClearPatternSnow(MonsterBase owner = null)
+    private void ClearPatternSnow()
     {
-        _snowToClear.Clear();
-        foreach (var entry in _snow)
-        {
-            if (owner == null || entry.Value.Owner == owner)
-                _snowToClear.Add(entry.Key);
-        }
-        foreach (Vector2Int cell in _snowToClear)
-            RemovePatternSnow(cell);
-        _snowToClear.Clear();
+        foreach (SpriteRenderer marker in _snow.Values)
+            DestroySnowMarker(marker);
+        _snow.Clear();
+    }
+
+    private static void DestroySnowMarker(SpriteRenderer marker)
+    {
+        if (marker == null)
+            return;
+        marker.enabled = false;
+        if (Application.isPlaying)
+            Object.Destroy(marker.gameObject);
+        else
+            Object.DestroyImmediate(marker.gameObject);
     }
 }

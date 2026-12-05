@@ -46,35 +46,51 @@ public sealed class MonsterEscapePathfinder
         return Search(start, null, isGoal, canPass, out goal);
     }
 
-    /// <summary>가장 가까운 목적지들을 같은 거리에서 모아 그중 한 칸을 균등하게 고른다.</summary>
-    public bool TryFindNearestPath(Vector2Int start, Func<Vector2Int, bool> isGoal,
+    /// <summary>정사각형 밖의 가장 가까운 목적지를 우선하며, 없으면 안쪽에서 경로가 가장 긴 목적지를 찾는다.</summary>
+    public bool TryFindPathBeyondSquare(Vector2Int start, int squareSize, Func<Vector2Int, bool> isGoal,
         Func<Vector2Int, bool> canPass, List<Vector2Int> path)
     {
         path.Clear();
         BeginSearch(start);
+        int halfSize = squareSize / 2;
+        // 짝수 크기는 좌표가 작은 방향에 한 칸 더 둬 정확히 squareSize칸을 포함한다.
+        var nearby = new RectInt(start.x - halfSize, start.y - halfSize, squareSize, squareSize);
+        Vector2Int fallback = start;
         while (_frontier.Count > 0)
         {
             int layerCount = _frontier.Count;
-            int goalCount = 0;
+            int outsideGoals = 0;
+            int insideGoals = 0;
             Vector2Int goal = start;
             for (int i = 0; i < layerCount; i++)
             {
                 Vector2Int cell = _frontier.Dequeue();
                 if (cell != start && isGoal(cell))
                 {
-                    if (UnityEngine.Random.Range(0, ++goalCount) == 0)
-                        goal = cell;
+                    if (!nearby.Contains(cell))
+                    {
+                        if (++outsideGoals == 1 || UnityEngine.Random.Range(0, outsideGoals) == 0)
+                            goal = cell;
+                    }
+                    else if (++insideGoals == 1 || UnityEngine.Random.Range(0, insideGoals) == 0)
+                    {
+                        // 거리가 더 먼 층에 안쪽 후보가 있으면 이전 층의 후보를 교체한다.
+                        fallback = cell;
+                    }
                 }
-                if (goalCount == 0)
+                if (outsideGoals == 0)
                     EnqueueNeighbors(cell, canPass);
             }
-            if (goalCount != 0)
+            if (outsideGoals != 0)
             {
                 BuildPath(start, goal, path);
                 return true;
             }
         }
-        return false;
+        if (fallback == start)
+            return false;
+        BuildPath(start, fallback, path);
+        return true;
     }
 
     /// <summary>임시 캐릭터 선점을 제외한 통행 그래프가 작은 막힌 영역인지 확인한다.</summary>
