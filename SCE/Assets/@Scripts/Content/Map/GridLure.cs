@@ -5,8 +5,9 @@ using UnityEngine;
 /// 유인 객체의 활성 상태와 그림, 몬스터가 따라갈 거리 지도. 상호작용 보유자(유인 NPC)에 붙인다 — 짝 버튼의 Set(유인 켜기)이 Activate를, 자기 Set(유인 끄기)이 Deactivate를 부른다.
 /// 켜지는 순간 있던 모든 몬스터가 이 칸으로 한 칸씩 걸어오고 (MonsterLureFollower), 꺼지면 이 객체로 오던 몬스터는 모두 원래 행동 트리로 돌아간다.
 /// 라운드가 바뀌면 꺼진 상태로 돌아간다.
+/// 그림(SpriteRenderer)과 등장 · 소멸 연출(BoxAppearFx)은 자식 Visual에 둔다 — 연출이 그림만 움직여 칸 계산 · 충돌체는 흔들리지 않는다.
 /// </summary>
-[DisallowMultipleComponent, RequireComponent(typeof(SpriteRenderer))]
+[DisallowMultipleComponent]
 public sealed class GridLure : MonoBehaviour
 {
     /// <summary>활성 상태 그림이다. 비어 있으면 SpriteRenderer의 처음 그림을 유지한다.</summary>
@@ -17,8 +18,10 @@ public sealed class GridLure : MonoBehaviour
     private MapManager _map;
     /// <summary>몬스터 목록을 제공하며 비활성화 중 전역 매니저를 다시 만들지 않도록 보관한다.</summary>
     private ObjectManager _objects;
-    /// <summary>상태 그림을 보여 주는 렌더러다.</summary>
+    /// <summary>상태 그림을 보여 주는 렌더러다 (자기 또는 자식 Visual).</summary>
     private SpriteRenderer _renderer;
+    /// <summary>켜질 때 등장 · 적이 도착한 뒤 소멸을 맡는 선택 연출이며 없을 수 있다.</summary>
+    private BoxAppearFx _fx;
     /// <summary>비활성 상태에 보여 줄 저작 그림이다.</summary>
     private Sprite _inactiveSprite;
     /// <summary>라운드 알림 구독 · 해제에 같은 인스턴스를 쓰도록 1회 만든 처리기다.</summary>
@@ -46,9 +49,16 @@ public sealed class GridLure : MonoBehaviour
     /// <summary>컴포넌트와 저작 그림을 한 번 캐시한다.</summary>
     private void Awake()
     {
-        _renderer = GetComponent<SpriteRenderer>();
+        _renderer = GetComponentInChildren<SpriteRenderer>(true);
+        if (_renderer == null)
+        {
+            LogPrinter.LogError($"[GridLure] '{name}' — SpriteRenderer 없음 (자기 또는 자식 Visual에 필요)");
+            enabled = false;
+            return;
+        }
+        _fx = GetComponentInChildren<BoxAppearFx>(true);
         _inactiveSprite = _renderer.sprite;
-        _onRoundChanged = Deactivate;
+        _onRoundChanged = ResetToInactive;
     }
 
     /// <summary>스폰(풀에서 꺼냄 포함)될 때 꺼진 상태로 시작하고 라운드 전환을 구독한다.</summary>
@@ -58,13 +68,13 @@ public sealed class GridLure : MonoBehaviour
         _objects = Managers.Object;
         _map.RoundChanged += _onRoundChanged;
         IsActive = false;
-        ApplySprite();
+        ResetVisual();
     }
 
-    /// <summary>디스폰 시 따라오던 몬스터를 놓아주고 구독을 해제한다. 보관한 매니저만 쓴다.</summary>
+    /// <summary>디스폰 시 따라오던 몬스터를 놓아주고 연출 없이 꺼진 모습으로 돌린 뒤 구독을 해제한다. 보관한 매니저만 쓴다.</summary>
     private void OnDisable()
     {
-        Deactivate();
+        ResetToInactive();
         if (_map != null)
             _map.RoundChanged -= _onRoundChanged;
     }
@@ -79,6 +89,9 @@ public sealed class GridLure : MonoBehaviour
             LogPrinter.LogWarning($"[GridLure] '{name}' — 유인 칸 {Cell}에 갈 수 없어 몬스터가 오지 않음 (벽 · 박스 · 라운드 영역 확인)");
         IsActive = true;
         ApplySprite();
+        // 그림: 문양 → 박스로 바꾼 뒤 아래 변을 고정한 채 솟아오르는 등장 연출
+        if (_fx != null)
+            _fx.PlayAppear();
         // 소리: 박스 등장 → (처음 켜진 박스면) 적이 오는 동안 츄르 테마 반복
         UISound.Play(Sfx.ChuruActivate);
         if (s_activeCount++ == 0)
@@ -91,25 +104,46 @@ public sealed class GridLure : MonoBehaviour
         }
     }
 
-    /// <summary>끈다 — 이 객체로 오던 몬스터는 모두 원래 행동 트리로 돌아간다. 이미 꺼졌으면 아무 일도 없다. O(몬스터 수)</summary>
+    /// <summary>
+    /// 끈다 (적이 유인 칸에 도착) — 이 객체로 오던 몬스터는 모두 원래 행동 트리로 돌아간다. 이미 꺼졌으면 아무 일도 없다. O(몬스터 수)
+    /// 박스는 소멸 지연(BoxAppearFx의 최솟값~최댓값) 뒤 사라지고, 라운드가 바뀌거나 다시 켜질 때까지 숨겨진다.
+    /// </summary>
     public void Deactivate()
     {
-        if (!IsActive)
+        if (!TurnOff())
             return;
+        if (_fx != null)
+            _fx.PlayVanishAfter(_fx.RandomVanishDelay);
+        else
+            ApplySprite();
+    }
+
+    /// <summary>라운드 전환 · 디스폰 때 연출 없이 바로 꺼진 모습(문양)으로 돌린다. 이미 꺼졌어도 기다리던 소멸은 정리한다.</summary>
+    private void ResetToInactive()
+    {
+        TurnOff();
+        ResetVisual();
+    }
+
+    /// <summary>켜진 상태를 끄고 테마와 따라오던 몬스터를 정리한다. 이미 꺼져 있었으면 거짓이다. O(몬스터 수)</summary>
+    private bool TurnOff()
+    {
+        if (!IsActive)
+            return false;
         IsActive = false;
-        ApplySprite();
         // 마지막 박스가 꺼지면 테마를 짧게 줄이며 끈다 (적이 밟은 소리는 DeactivateLure 효과가 낸다)
         s_activeCount = Mathf.Max(0, s_activeCount - 1);
         if (s_activeCount == 0)
             UIMusic.StopTheme();
         if (_objects == null)
-            return;
+            return true;
         // monster는 이 객체를 따라오던 몬스터일 수 있으며 다른 유인을 따라가는 몬스터는 그대로 둔다.
         foreach (MonsterBase monster in _objects.Monsters)
         {
             if (monster != null)
                 monster.Lure.Release(this);
         }
+        return true;
     }
 
     /// <summary>칸에서 이 객체까지의 걸음 수를 읽는다. 닿을 수 없으면 거짓이다.</summary>
@@ -127,6 +161,14 @@ public sealed class GridLure : MonoBehaviour
     public bool TryGetStep(Vector2Int cell, Func<Vector2Int, bool> canEnter, out Vector2Int direction)
     {
         return _field.TryGetStep(_map, cell, canEnter, out direction);
+    }
+
+    /// <summary>진행 중인 등장 · 소멸 연출을 멈추고 지금 상태의 그림을 원래 모양으로 보인다.</summary>
+    private void ResetVisual()
+    {
+        if (_fx != null)
+            _fx.ResetVisual(true);
+        ApplySprite();
     }
 
     /// <summary>활성 상태에 맞는 그림을 적용한다.</summary>

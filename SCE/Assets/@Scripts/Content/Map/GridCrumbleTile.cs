@@ -4,8 +4,9 @@ using UnityEngine;
 /// 부서지는 발판의 상태와 그림. 상호작용 보유자(발판 NPC)에 붙인다 — 보유자의 Set(TileExit + 발판 조건 · 효과)이 Step · Break를 부른다.
 /// 밟을 때마다 밟은 횟수의 그림으로 바뀐다. 부서지면 그 칸은 바로 이번 라운드의 타일 데이터에서 빠지고(아무도 들어올 수 없고 점령도 지워짐),
 /// 그림은 Animator에 Break 상태가 있으면 그 재생이 끝난 뒤, 없으면 바로 바닥 타일과 함께 사라진다. 라운드가 바뀌면 처음 상태로 돌아간다.
+/// 그림(SpriteRenderer)과 연출(CrackOverlayFx)은 자식 Visual에 둔다 — 흔들림이 그림만 움직여 칸 계산 · 충돌체는 흔들리지 않는다.
 /// </summary>
-[DisallowMultipleComponent, RequireComponent(typeof(SpriteRenderer))]
+[DisallowMultipleComponent]
 public sealed class GridCrumbleTile : MonoBehaviour
 {
     /// <summary>부서지는 애니메이션 상태 이름이다. Animator에 이 상태가 없으면 애니메이션 없이 바로 사라진다.</summary>
@@ -17,7 +18,7 @@ public sealed class GridCrumbleTile : MonoBehaviour
 
     /// <summary>타일 데이터 제거와 라운드 알림을 받는 맵이며 비활성화 중 전역 매니저를 다시 만들지 않도록 보관한다.</summary>
     private MapManager _map;
-    /// <summary>밟은 횟수의 그림을 보여 주는 렌더러다.</summary>
+    /// <summary>밟은 횟수의 그림을 보여 주는 렌더러다 (자기 또는 자식 Visual).</summary>
     private SpriteRenderer _renderer;
     /// <summary>부서지는 애니메이션을 재생할 선택 컴포넌트이며 없을 수 있다.</summary>
     private Animator _animator;
@@ -40,10 +41,16 @@ public sealed class GridCrumbleTile : MonoBehaviour
     /// <summary>컴포넌트와 저작 그림을 한 번 캐시한다.</summary>
     private void Awake()
     {
-        _renderer = GetComponent<SpriteRenderer>();
+        _renderer = GetComponentInChildren<SpriteRenderer>(true);
+        if (_renderer == null)
+        {
+            LogPrinter.LogError($"[GridCrumbleTile] '{name}' — SpriteRenderer 없음 (자기 또는 자식 Visual에 필요)");
+            enabled = false;
+            return;
+        }
         _authoredSprite = _renderer.sprite;
         _animator = GetComponent<Animator>();
-        _fx = GetComponent<CrackOverlayFx>();
+        _fx = GetComponentInChildren<CrackOverlayFx>(true);
         _onRoundChanged = ResetState;
         _onCellEntering = OnCellEntering;
     }
