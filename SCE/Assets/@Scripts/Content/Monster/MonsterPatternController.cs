@@ -14,7 +14,6 @@ internal sealed class MonsterPatternController
     private const float SnowRetrySeconds = 0.25f;
     private const int SnowTargetSquareSize = 8;
     private const float SnowballSpeedMultiplier = 0.7f;
-    private const int BlizzardTurnInterval = 10;
     private const int DashDistance = 7;
     private const float DashSpeedMultiplier = 3f;
     private const int CheckmateMaxCells = 4;
@@ -54,7 +53,6 @@ internal sealed class MonsterPatternController
     private Vector3 _fullScale;
     private int _splitCells;
     private int _splitCollisions;
-    private int _blizzardCells;
     private Vector2Int _dashDirection;
     private int _dashRemaining;
     private bool _bouncedWithoutArrival;
@@ -129,7 +127,6 @@ internal sealed class MonsterPatternController
         _isSplitBody = false;
         _splitCells = 0;
         _splitCollisions = 0;
-        _blizzardCells = 0;
         IsCheckmated = false;
     }
 
@@ -203,7 +200,6 @@ internal sealed class MonsterPatternController
         _pattern = currentSlot;
         _action = ActionState.Idle;
         _readyAt = Elapsed;
-        _blizzardCells = 0;
         if (IsSnowAttack || IsDashPattern)
             _escape.Reset();
     }
@@ -229,8 +225,7 @@ internal sealed class MonsterPatternController
             Elapsed >= _splitReadyAt && _map.TryGetBox(cell + facing, out _) && TrySplit(cell, facing))
             return;
 
-        bool turnDuringBlizzard = IsBlizzard && _blizzardCells == BlizzardTurnInterval;
-        if (!IsSplitForm && !turnDuringBlizzard && _escape.IsEscapeDue)
+        if (!IsSplitForm && _escape.IsEscapeDue)
         {
             EscapeStep(cell);
             return;
@@ -238,8 +233,7 @@ internal sealed class MonsterPatternController
 
         if (IsSplitForm && _map.IsPatternObstacle(cell + facing) && CountSplitCollision())
             return;
-        if (!TilePatrolRule.TryChooseDirection(cell, facing, _stepper.CanEnter, out Vector2Int direction,
-            turnDuringBlizzard))
+        if (!TilePatrolRule.TryChooseDirection(cell, facing, _stepper.CanEnter, out Vector2Int direction))
         {
             if (!IsSplitForm)
                 _escape.NotePatrolBlocked(cell);
@@ -254,11 +248,7 @@ internal sealed class MonsterPatternController
 
         _patrolInProgress = true;
         if (!IsSplitForm)
-        {
-            if (turnDuringBlizzard && _escape.IsEscapeDue)
-                _escape.Reset();
             _escape.NotePatrolDirection(cell, direction);
-        }
     }
 
     private void EscapeStep(Vector2Int cell)
@@ -348,9 +338,7 @@ internal sealed class MonsterPatternController
         else
             _escape.RecordArrival();
 
-        if (IsBlizzard)
-            _blizzardCells = _blizzardCells == BlizzardTurnInterval ? 1 : _blizzardCells + 1;
-        else
+        if (!IsBlizzard)
             _nextPatrolAt = Elapsed + BasicStepPauseSeconds;
         _owner.UpdatePatterns();
     }

@@ -63,6 +63,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9672a82fea14660419785f9b1f1a98f4
+    m_Address: 3StageMap
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 98926778da72b87458279f99817dd859
     m_Address: NPC_Button
     m_ReadOnly: 0

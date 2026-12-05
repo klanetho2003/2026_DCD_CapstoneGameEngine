@@ -467,9 +467,10 @@ public partial class MonsterMovementIntegrationTests
     }
 
     [Test]
-    public void Blizzard_PrefersLeftOnTheDepartureAfterEveryTenArrivals()
+    public void Blizzard_MovesStraightUntilBlockedThenTurnsRight()
     {
         SetMap(24, 24);
+        _map.SetCellBlocked(new Vector2Int(22, 1), true);
         MonsterBase snowman = CreateMonster(new Vector2Int(1, 1));
         snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SnowmanId));
         UpdatePattern(snowman, 0);
@@ -480,12 +481,11 @@ public partial class MonsterMovementIntegrationTests
             for (int frame = 0; frame < 14 && snowman.Movement.CurrentCell == before; frame++)
                 Tick(1);
 
-            Vector2Int expected = step <= 10 ? new Vector2Int(1 + step, 1) : new Vector2Int(11, step - 9);
-            Assert.AreEqual(expected, snowman.Movement.CurrentCell);
+            Assert.AreEqual(new Vector2Int(1 + step, 1), snowman.Movement.CurrentCell);
             Assert.IsTrue(snowman.Movement.IsMoving);
         }
 
-        Assert.AreEqual(new Vector2Int(10, 11), snowman.Movement.TargetCell);
+        Assert.AreEqual(new Vector2Int(21, 0), snowman.Movement.TargetCell);
     }
 
     [TestCase(1, MonsterPatternSchedule.SlimeId, true)]

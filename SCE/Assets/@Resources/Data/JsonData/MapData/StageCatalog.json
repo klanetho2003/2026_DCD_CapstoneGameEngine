@@ -9,8 +9,8 @@
     {
       "StageId": 2,
       "DisplayName": "2 스테이지",
-      "MapPrefabKey": "2StageMap",
-      "MapDataKey": "2StageMapData"
+      "MapPrefabKey": "3StageMap",
+      "MapDataKey": "3StageMapData"
     },
     {
       "StageId": 3,
