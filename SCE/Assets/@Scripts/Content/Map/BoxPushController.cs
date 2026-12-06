@@ -50,7 +50,7 @@ public sealed class BoxPushController : MonoBehaviour
     public bool CanPush()
     {
         if (IsPushing || _owner == null || !_owner.IsPossessed || _owner.IsDead ||
-            _movement == null || !_movement.HasCell || _movement.IsMoving || _movement.IsRoundStunned ||
+            _movement == null || !_movement.HasCell || _movement.IsMoving ||
             _map == null || !_map.IsLoaded || Managers.Stage.Phase != EStagePhase.Playing ||
             _owner.HasTag(ECreatureTag.UsingSkill | ECreatureTag.Stunned | ECreatureTag.ForceMoving))
             return false;

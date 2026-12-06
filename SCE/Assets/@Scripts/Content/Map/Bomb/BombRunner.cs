@@ -6,6 +6,7 @@ using UnityEngine;
 /// 한 라운드의 폭탄 — 빈 칸에 폭탄을 놓고, 폭탄 칸에 진입한 크리처가 소유하게 하고, 도화선이 다 타면 폭탄 칸 중심 3x3에 선 크리처를 기절시킨 뒤 폭탄을 없앤다.
 /// 폭탄 칸은 바닥에 있으면 놓인 칸, 소유 중이면 소유한 크리처가 선 칸이다. 조종 캐릭터는 내려놓기 입력으로 소유를 풀어 지금 칸에 놓는다.
 /// StageManager가 라운드 시작에 Begin, Playing 동안 매 프레임 Tick, 라운드가 끝나거나 Stage를 나가면 Stop을 부른다 — 도화선 · 기절 · 놓는 간격은 모두 라운드 진행 시간(StageManager.RoundElapsedSeconds)으로 잰다.
+/// 기절은 StageManager가 넘긴 라운드의 기절 추적기(StunTracker)에 맡긴다 — 끝난 기절을 풀고 라운드가 끝나면 모두 푸는 일은 StageManager가 한다.
 /// </summary>
 public sealed class BombRunner
 {
@@ -27,8 +28,8 @@ public sealed class BombRunner
 
     /// <summary>이번 라운드에 놓은 폭탄이며 소유 중인 폭탄도 포함한다.</summary>
     private readonly List<GridBomb> _bombs = new List<GridBomb>();
-    /// <summary>폭발로 기절한 크리처의 기절 시간이다.</summary>
-    private readonly StunTracker _stuns = new StunTracker();
+    /// <summary>폭발로 기절시킨 크리처를 맡길 라운드의 기절 추적기이며 StageManager가 넘긴다.</summary>
+    private readonly StunTracker _stuns;
     /// <summary>칸 진입 알림 구독 · 해제에 같은 인스턴스를 쓰도록 1회 만든 처리기다.</summary>
     private readonly Action<Vector2Int, CreatureMovement> _onCellEntering;
 
@@ -40,14 +41,16 @@ public sealed class BombRunner
     /// <summary>라운드가 진행 중이라 폭탄을 놓고 태우는지 나타낸다.</summary>
     public bool IsRunning => _isRunning;
 
-    /// <summary>칸 진입 처리기를 한 번 만든다.</summary>
-    public BombRunner()
+    /// <summary>기절 추적기를 받고 칸 진입 처리기를 한 번 만든다.</summary>
+    /// <param name="stuns">폭발로 기절시킨 크리처를 맡길 라운드의 기절 추적기다.</param>
+    public BombRunner(StunTracker stuns)
     {
+        _stuns = stuns;
         _onCellEntering = OnCellEntering;
     }
 
     #region Begin / Tick / Stop
-    /// <summary>라운드 시작 — 이전 라운드의 폭탄과 기절을 정리하고 칸 진입 알림을 구독한다.</summary>
+    /// <summary>라운드 시작 — 이전 라운드의 폭탄을 정리하고 칸 진입 알림을 구독한다.</summary>
     /// <param name="now">라운드 진행 시간(초)이다.</param>
     public void Begin(float now)
     {
@@ -57,14 +60,12 @@ public sealed class BombRunner
         CreatureMovement.CellEntering += _onCellEntering;
     }
 
-    /// <summary>끝난 기절을 풀고, 소유 중인 폭탄을 소유한 크리처의 칸에 맞추고, 터질 시각이 된 폭탄을 터뜨리고, 차례가 되면 새 폭탄을 놓는다. O(폭탄 수 + 기절 중인 수)</summary>
+    /// <summary>소유 중인 폭탄을 소유한 크리처의 칸에 맞추고, 터질 시각이 된 폭탄을 터뜨리고, 차례가 되면 새 폭탄을 놓는다. O(폭탄 수)</summary>
     /// <param name="now">라운드 진행 시간(초)이다.</param>
     public void Tick(float now)
     {
         if (!_isRunning)
             return;
-
-        _stuns.Tick(now);
 
         // map은 칸 좌표 변환과 빈 칸 판단을 맡는 현재 맵이다.
         MapManager map = Managers.Map;
@@ -90,7 +91,7 @@ public sealed class BombRunner
             Spawn(map, now);
     }
 
-    /// <summary>정지 — 라운드 끝 · 실패 · Stage 이탈. 폭탄을 모두 없애고 기절을 모두 풀고 칸 진입 알림 구독을 해제한다. 여러 번 불러도 안전하다.</summary>
+    /// <summary>정지 — 라운드 끝 · 실패 · Stage 이탈. 폭탄을 모두 없애고 칸 진입 알림 구독을 해제한다 (기절은 StageManager가 푼다). 여러 번 불러도 안전하다.</summary>
     public void Stop()
     {
         CreatureMovement.CellEntering -= _onCellEntering;
@@ -101,7 +102,6 @@ public sealed class BombRunner
                 Managers.Resource.Destroy(_bombs[i].gameObject);
         }
         _bombs.Clear();
-        _stuns.Clear();
     }
     #endregion
 

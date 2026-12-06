@@ -66,7 +66,8 @@ public class StageManager
 
     #region 내부 상태
     private readonly RoundRunner _roundRunner = new();
-    private readonly BombRunner _bombRunner = new();               // 라운드 동안의 폭탄 — BeginRound가 시작하고 라운드가 끝나면 멈춘다
+    private readonly StunTracker _stuns = new();                   // 라운드 동안의 기절 — 폭탄 · 유성이 함께 쓰고, 라운드 시작 · 끝 · 실패 · 이탈에 모두 푼다
+    private readonly BombRunner _bombRunner;                       // 라운드 동안의 폭탄 — BeginRound가 시작하고 라운드가 끝나면 멈춘다
     private readonly List<CreatureBase> _persistentSpawns = new(); // Stage 수명 오브젝트 — 재사용
     private readonly List<CreatureBase> _roundSpawns = new();      // 지금 라운드의 오브젝트 — 다음 라운드 시작 때 교체, 재사용
     private readonly Action<CombatCreature> _onPlayerDied;         // 1회 캐싱
@@ -87,7 +88,8 @@ public class StageManager
     public StageManager()
     {
         _onPlayerDied = OnPlayerDied;
-        _roundRunner.SetInfo(OnRoundEnded);
+        _bombRunner = new BombRunner(_stuns);
+        _roundRunner.SetInfo(OnRoundEnded, OnRoundTick);
     }
 
     #region 요청 (외부 진입점)
@@ -162,7 +164,8 @@ public class StageManager
                     break;
                 }
                 UpdateDeathHook();
-                _roundRunner.Tick(Time.deltaTime); // 시간이 다 되면 이 안에서 OnRoundEnded가 불린다
+                _roundRunner.Tick(Time.deltaTime); // 라운드 이벤트는 이 안에서 OnRoundTick으로 갱신되고, 시간이 다 되면 OnRoundEnded가 불린다
+                _stuns.Tick(RoundElapsedSeconds); // 끝난 기절을 푼다 — 라운드가 끝났으면 이미 비어 있다
                 _bombRunner.Tick(RoundElapsedSeconds); // 라운드가 끝났으면 이미 멈춰 아무 일도 없다
                 break;
 
@@ -235,6 +238,7 @@ public class StageManager
     {
         _roundRunner.Stop();
         _bombRunner.Stop();
+        _stuns.Clear();
         CreatureSpawnHelper.DespawnAll(_roundSpawns);
 
         if (_deathHooked.IsValid())
@@ -349,10 +353,19 @@ public class StageManager
         // 순서 5: 라운드 실행 — 시작 조건은 "호출 즉시"
         _roundRunner.Begin(_playData.GetRound(round), ROUND_DURATION_SECONDS, CurrentStageInfo.StageId, round);
         Managers.Map.BeginTerritoryRound();
+        _stuns.Clear();
+        Managers.Map.RoundEvents.Begin(ROUND_DURATION_SECONDS, _stuns);
         _bombRunner.Begin(RoundElapsedSeconds);
 
         LogPrinter.Log($"[StageManager] Round {round} 시작 — {ROUND_DURATION_SECONDS}s, 영역 {area.CellCount}셀");
         ChangePhase(EStagePhase.Playing);
+    }
+
+    /// <summary>RoundRunner가 Playing 동안 매 프레임 호출 (Tick 안, 종료 통지보다 먼저). 라운드 이벤트(털실 · 유성)를 갱신한다.</summary>
+    /// <param name="elapsed">라운드 진행 시간(초)이며 라운드 길이를 넘지 않는다.</param>
+    private void OnRoundTick(float elapsed)
+    {
+        Managers.Map.RoundEvents.Tick(elapsed);
     }
 
     /// <summary>RoundRunner가 시간 종료 시 호출 (Tick 안). 몬스터 정리는 RoundRunner가 이미 끝낸 뒤다.</summary>
@@ -362,6 +375,7 @@ public class StageManager
             return;
         _roundSettled = true;
         _bombRunner.Stop();
+        _stuns.Clear();
         LastRoundScore = Managers.Map.FinishTerritoryRound();
         TotalPlayerTiles += LastRoundScore.PlayerTiles;
         TotalMonsterTiles += LastRoundScore.MonsterTiles;
@@ -433,6 +447,7 @@ public class StageManager
 
         _roundRunner.Stop(); // 통지 없이 정리 — 실패는 "라운드가 끝났다"가 아니다
         _bombRunner.Stop();
+        _stuns.Clear();
         Managers.Map.FinishTerritoryRound();
         Result = EStageResult.Failed;
 

@@ -30,6 +30,8 @@ public partial class MapManager
         private readonly List<SpriteRenderer> _meteorMarkers = new();
         private readonly List<(SpriteRenderer Marker, Vector3 Target)> _meteorDrops = new();
         private readonly List<CreatureMovement> _hitMovers = new();
+        /// <summary>유성에 맞은 크리처를 맡길 라운드의 기절 추적기이며 Begin에서 StageManager가 넘긴다.</summary>
+        private StunTracker _stuns;
 
         private bool _active;
         private int _playerSteps;
@@ -42,9 +44,13 @@ public partial class MapManager
 
         public RoundEventGimmicks(MapManager map) => _map = map;
 
-        public void Begin(float duration)
+        /// <summary>라운드 시작 — 털실 · 유성을 켠다. 유성에 맞은 크리처는 stuns에 맡겨 기절시킨다.</summary>
+        /// <param name="duration">라운드 길이(초)이며 이 시각을 넘는 유성은 예고하지 않는다.</param>
+        /// <param name="stuns">StageManager가 라운드마다 두는 기절 추적기다.</param>
+        public void Begin(float duration, StunTracker stuns)
         {
             Stop();
+            _stuns = stuns;
             _duration = duration;
             _nextMeteorAt = MeteorInterval;
             _active = true;
@@ -59,11 +65,6 @@ public partial class MapManager
             _meteorWarned = false;
             RemoveYarn();
             ClearMeteorMarkers();
-            foreach (CreatureMovement mover in _map._occupants.Values)
-            {
-                if (mover != null)
-                    mover.ClearRoundStun();
-            }
         }
 
         public void OnArrival(CreatureMovement mover)
@@ -265,7 +266,11 @@ public partial class MapManager
                     _hitMovers.Add(mover);
             }
             foreach (CreatureMovement mover in _hitMovers)
-                mover.ApplyRoundStun(MeteorStunSeconds);
+            {
+                // creature는 기절시킬 조종 캐릭터 · 몬스터이며 이동과 같은 오브젝트에 있다.
+                if (mover.TryGetComponent(out CreatureBase creature))
+                    _stuns.Stun(creature, MeteorStunSeconds, elapsed);
+            }
             _hitMovers.Clear();
 
             foreach (SpriteRenderer marker in _meteorMarkers)

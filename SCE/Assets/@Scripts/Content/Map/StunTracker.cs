@@ -4,7 +4,7 @@ using static Define;
 
 /// <summary>
 /// 크리처의 기절 시간 — 기절 태그(ECreatureTag.Stunned)를 붙이고 끝나는 시각이 되면 뗀다. 겹친 기절은 더 늦게 끝나는 쪽까지 이어진다.
-/// 태그에는 붙인 횟수가 없으므로 기절 태그는 이 추적기만 붙이고 뗀다. 시각은 소유자(BombRunner)가 넘기는 라운드 진행 시간(초)이다.
+/// 태그에는 붙인 횟수가 없으므로 기절 태그는 이 추적기만 붙이고 뗀다. StageManager가 하나를 두고 라운드 기믹(폭탄 BombRunner · 유성 MapManager.RoundEvents)에 넘기며, 시각은 라운드 진행 시간(초)이다.
 /// </summary>
 public sealed class StunTracker
 {
@@ -71,7 +71,7 @@ public sealed class StunTracker
         }
     }
 
-    /// <summary>모든 기절을 푼다 (라운드 끝 · Stage 이탈). O(기절 중인 수)</summary>
+    /// <summary>모든 기절을 푼다 (라운드 시작 · 끝 · 실패 · Stage 이탈). O(기절 중인 수)</summary>
     public void Clear()
     {
         for (int i = 0; i < _entries.Count; i++)

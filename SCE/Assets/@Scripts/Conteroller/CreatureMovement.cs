@@ -87,8 +87,6 @@ public class CreatureMovement : InitBase
     public TileOwner TerritoryOwner => _owner is Villager ? TileOwner.Player :
         _owner is MonsterBase ? TileOwner.Monster : TileOwner.Neutral;
     internal MonsterBase Monster => _owner as MonsterBase;
-    internal bool IsRoundStunned => _roundStunUntil > Time.timeAsDouble;
-    private double _roundStunUntil;
 
     /// <summary>사망 통지 도중에도 죽은 캐릭터의 이전 선점이 새 스폰을 막지 않도록 생존을 확인한다.</summary>
     public bool CanOccupyCell
@@ -148,7 +146,6 @@ public class CreatureMovement : InitBase
     /// <param name="owner">이동 속도와 이동 방향을 공유할 소유 캐릭터다.</param>
     public void SetInfo(IMovable owner)
     {
-        ClearRoundStun();
         _boxPushController?.CancelPush(false);
         ReleaseClaim();
         ClearMovement();
@@ -211,7 +208,7 @@ public class CreatureMovement : InitBase
     public bool TryMoveToCell(Vector2Int targetCell, float speedWeight = 1f, Action onComplete = null)
     {
         if (_owner == null || RB2D == null || !isActiveAndEnabled ||
-            !HasCell || IsMoving || IsRoundStunned || _map == null || !_map.IsLoaded)
+            !HasCell || IsMoving || _map == null || !_map.IsLoaded)
             return false;
         if (_map.HasTerritoryRound && !_map.IsTerritoryOpen)
             return false;
@@ -283,12 +280,6 @@ public class CreatureMovement : InitBase
             return;
         }
 
-        if (IsRoundStunned)
-        {
-            RB2D.linearVelocity = Vector2.zero;
-            return;
-        }
-
         if (IsMoving && !IsReturning &&
             (!CanEnterCell(_targetCell) || _map.ShouldYieldDestination(this, _targetCell)))
             BeginReturn();
@@ -346,7 +337,7 @@ public class CreatureMovement : InitBase
     /// <summary>저장된 입력으로 다음 타일을 계산하고 진입 가능한 경우 한 칸 이동을 시작한다.</summary>
     private void TryStartNextStep()
     {
-        if (IsMoving || IsRoundStunned || _inputDirection == Vector2.zero ||
+        if (IsMoving || _inputDirection == Vector2.zero ||
             (_boxPushController != null && _boxPushController.IsPushing))
             return;
 
@@ -582,20 +573,9 @@ public class CreatureMovement : InitBase
         _isInputDriven = true;
     }
 
-    internal void ApplyRoundStun(float duration)
-    {
-        _roundStunUntil = System.Math.Max(_roundStunUntil, Time.timeAsDouble + duration);
-        _boxPushController?.CancelPush();
-        if (RB2D != null)
-            RB2D.linearVelocity = Vector2.zero;
-    }
-
-    internal void ClearRoundStun() => _roundStunUntil = 0;
-
     /// <summary>비활성화 또는 풀 반환 시 이전 이동과 콜백을 정리하고 소유자 연결을 해제한다.</summary>
     private void OnDisable()
     {
-        ClearRoundStun();
         _boxPushController?.CancelPush(false);
         ReleaseClaim();
         ClearMovement();
