@@ -89,6 +89,18 @@ public class RoundRunnerTests
     }
 
     [Test]
+    public void Tick_ReportsTheRoundClockBeforeTheEndCallback()
+    {
+        float observedElapsed = -1f;
+        _runner.SetInfo(() => Assert.AreEqual(DURATION, observedElapsed), elapsed => observedElapsed = elapsed);
+        _runner.Begin(_emptyContent, DURATION);
+        _runner.Tick(DURATION + 1f);
+
+        Assert.AreEqual(DURATION, observedElapsed);
+        Assert.IsFalse(_runner.IsRunning);
+    }
+
+    [Test]
     public void EndCallback_CanBeginNextRound()
     {
         int ended = 0;

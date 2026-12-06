@@ -51,6 +51,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     private MonsterPatternController _patterns;
     public bool CanBeLured => _patterns == null || _patterns.CanBeLured;
     public bool IsCheckmated => _patterns != null && _patterns.IsCheckmated;
+    private bool IsActionLocked => HasTag(ACTION_LOCK_TAGS) || Movement?.IsRoundStunned == true;
 
     /// <summary>몬스터의 이동 속도 스탯에서 읽은 기본 월드 이동 속도다.</summary>
     public float MoveSpeed { get { return GetStatValue(EStatType.MoveSpeed).Value; } }
@@ -110,7 +111,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     internal void UpdatePatterns()
     {
         if (!IsDead && Managers.Stage.Phase == EStagePhase.Playing)
-            _patterns.Tick(HasTag(ACTION_LOCK_TAGS));
+            _patterns.Tick(IsActionLocked);
     }
 
     public void ConfigurePatterns(MonsterPatternPlan plan)
@@ -236,7 +237,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
             _lifeSerial = SpawnSerial;
             BehaviorRunner.Bind(_behaviorTree);
         }
-        if (Lure.Tick(HasTag(ACTION_LOCK_TAGS)))
+        if (Managers.Map.TryFollowRoundYarn(this, IsActionLocked) || Lure.Tick(IsActionLocked))
             return; // 유인 이동 중 — 행동 트리 시계 · 탈출 예고 시간은 멈춘다
         EscapeTracker.TickPreparation(Time.deltaTime);
         _behaviorClock += Time.deltaTime;
@@ -247,7 +248,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     Vector2 IBehaviorAgent.Position => transform.position;
 
     /// <summary>스킬, 기절, 강제 이동 중에는 행동 트리가 새 행동을 시작하지 않는다.</summary>
-    bool IBehaviorAgent.IsActionLocked => HasTag(ACTION_LOCK_TAGS);
+    bool IBehaviorAgent.IsActionLocked => IsActionLocked;
 
     /// <summary>행동 트리가 이동을 멈출 때 진행 중인 한 칸을 취소하고 선점한 칸 중앙에 정렬한다.</summary>
     void IBehaviorAgent.StopMoving()

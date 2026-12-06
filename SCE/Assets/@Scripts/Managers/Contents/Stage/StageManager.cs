@@ -83,7 +83,7 @@ public class StageManager
     public StageManager()
     {
         _onPlayerDied = OnPlayerDied;
-        _roundRunner.SetInfo(OnRoundEnded);
+        _roundRunner.SetInfo(OnRoundEnded, elapsed => Managers.Map.RoundEvents.Tick(elapsed));
     }
 
     #region 요청 (외부 진입점)
@@ -343,6 +343,7 @@ public class StageManager
         // 순서 5: 라운드 실행 — 시작 조건은 "호출 즉시"
         _roundRunner.Begin(_playData.GetRound(round), ROUND_DURATION_SECONDS, CurrentStageInfo.StageId, round);
         Managers.Map.BeginTerritoryRound();
+        Managers.Map.RoundEvents.Begin(ROUND_DURATION_SECONDS);
 
         LogPrinter.Log($"[StageManager] Round {round} 시작 — {ROUND_DURATION_SECONDS}s, 영역 {area.CellCount}셀");
         ChangePhase(EStagePhase.Playing);

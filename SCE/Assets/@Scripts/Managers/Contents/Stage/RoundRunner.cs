@@ -24,6 +24,7 @@ public sealed class RoundRunner
     private readonly Action _onAllWavesCleared;
 
     private Action _onRoundEnded;
+    private Action<float> _onRoundTick;
     private float _duration;
     private double _elapsed; // 수천 프레임에 걸쳐 더하므로 double — float 누적은 반올림 오차가 쌓인다
     private int _patternStage;
@@ -45,9 +46,10 @@ public sealed class RoundRunner
     }
 
     /// <param name="onRoundEnded">시간 종료로 라운드가 끝났을 때 1회. Stop으로 중단한 경우에는 부르지 않는다.</param>
-    public void SetInfo(Action onRoundEnded)
+    public void SetInfo(Action onRoundEnded, Action<float> onRoundTick = null)
     {
         _onRoundEnded = onRoundEnded;
+        _onRoundTick = onRoundTick;
     }
 
     #region Begin / Tick / Stop
@@ -84,6 +86,7 @@ public sealed class RoundRunner
         double previousElapsed = _elapsed;
         _elapsed += deltaTime;
         MonsterPatternSchedule.LogUpcomingChange(_patternStage, _round, previousElapsed, _elapsed, _duration);
+        _onRoundTick?.Invoke((float)Math.Min(_elapsed, _duration));
         if (_elapsed < _duration)
             return;
 

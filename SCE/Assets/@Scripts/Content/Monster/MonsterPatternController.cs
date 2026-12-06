@@ -145,6 +145,9 @@ internal sealed class MonsterPatternController
         if (!IsActive)
             return;
 
+        if (!IsSplitForm && !IsAtomic && _map.TryFollowRoundYarn(_owner, actionLocked))
+            return;
+
         if (_owner.Lure.IsEngaged && _owner.Lure.Tick(actionLocked))
             return;
 

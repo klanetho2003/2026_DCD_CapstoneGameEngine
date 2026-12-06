@@ -73,6 +73,7 @@ public partial class MapManager
     /// <summary>추가 점령과 이동을 잠그고 정산 순간의 소유 수를 반환한다.</summary>
     public TerritoryScore FinishTerritoryRound()
     {
+        _roundEvents?.Stop();
         // entry는 마지막 물리 진행부터 정산 사이에 발생한 실제 진입을 먼저 반영할 주체다.
         foreach (KeyValuePair<Vector2Int, CreatureMovement> entry in _occupants)
         {
@@ -313,6 +314,7 @@ public partial class MapManager
     /// <summary>맵 표시와 좌표, 선점 및 점령 상태를 정리하여 다음 맵으로 이전 기록이 넘어가지 않게 한다.</summary>
     public void UnloadMap()
     {
+        _roundEvents?.Stop();
         CancelBoxPushes();
         ClearPatternSnow();
         _view.Despawn();
@@ -345,6 +347,7 @@ public partial class MapManager
     /// <param name="playerSpawn">새 라운드를 시작할 때 플레이어를 둘 칸이다. 박스는 이 칸에 등록되지 않는다.</param>
     public void SetRound(ERound round, TerrainArea area, Vector2Int playerSpawn)
     {
+        _roundEvents?.Stop();
         CancelBoxPushes();
         ClearPatternSnow();
         _area = area;
