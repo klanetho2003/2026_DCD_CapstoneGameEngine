@@ -40,6 +40,7 @@ public abstract class BaseInputHandler
     // 입력 — 빙의 중인 Villager의 StateMachine만 호출 (InputManager가 보장)
     public virtual void OnMoveInput(Villager owner, Vector2 direction) { }
     public virtual void OnInteractInput(Villager owner) { }
+    public virtual void OnDropInput(Villager owner) { }
     public virtual void OnSkillEventInvoke(IAnimationEventInvoker invoker, ESkillSlot slot) { }
 
     // 외부 이벤트
@@ -73,6 +74,11 @@ public class MovementHandler : BaseInputHandler
     public override void OnInteractInput(Villager owner)
     {
         Managers.Interaction.RaiseInput(owner); // 어느 NPC와 상호작용할지는 각 NPC의 조건이 결정
+    }
+
+    public override void OnDropInput(Villager owner)
+    {
+        Managers.Stage.Bombs.DropCarried(owner); // 소유한 폭탄을 지금 칸에 내려놓는다
     }
 }
 #endregion
@@ -110,6 +116,11 @@ public class CombatHandler : BaseInputHandler
     public override void OnInteractInput(Villager owner)
     {
         Managers.Interaction.RaiseInput(owner); // 어느 NPC와 상호작용할지는 각 NPC의 조건이 결정
+    }
+
+    public override void OnDropInput(Villager owner)
+    {
+        Managers.Stage.Bombs.DropCarried(owner); // 소유한 폭탄을 지금 칸에 내려놓는다
     }
 
     public override void OnSkillEventInvoke(IAnimationEventInvoker invoker, ESkillSlot slot)

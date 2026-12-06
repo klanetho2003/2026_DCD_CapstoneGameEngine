@@ -1,38 +1,73 @@
 {
   "rootCard": {
-    "x": 157.500031,
+    "x": 997.5,
     "y": 0.0
   },
   "cards": [
     {
       "id": "Selector1",
-      "x": 157.500015,
+      "x": 997.5,
       "y": 132.666656
     },
     {
-      "id": "Sequence1",
-      "x": 0.0,
+      "id": "Selector2",
+      "x": 525.0,
       "y": 292.0
     },
     {
-      "id": "TileEscapeStep1",
+      "id": "PatternSplitPatrol1",
       "x": 0.0,
       "y": 492.0
     },
     {
-      "id": "Sequence2",
-      "x": 315.000031,
-      "y": 292.0
-    },
-    {
-      "id": "TilePatrolStep1",
+      "id": "PatternPatrol2",
       "x": 210.000015,
       "y": 492.0
     },
     {
-      "id": "Wait1",
-      "x": 420.000031,
+      "id": "PatternDash1",
+      "x": 420.0,
       "y": 492.0
+    },
+    {
+      "id": "PatternSnowball1",
+      "x": 630.0,
+      "y": 492.0
+    },
+    {
+      "id": "PatternPatrol1",
+      "x": 840.0,
+      "y": 492.0
+    },
+    {
+      "id": "PatternPatrol3",
+      "x": 1050.0,
+      "y": 492.0
+    },
+    {
+      "id": "Sequence1",
+      "x": 1260.0,
+      "y": 292.0
+    },
+    {
+      "id": "TileEscapeStep1",
+      "x": 1260.0,
+      "y": 492.0
+    },
+    {
+      "id": "Sequence2",
+      "x": 1470.0,
+      "y": 292.0
+    },
+    {
+      "id": "TilePatrolStep1",
+      "x": 1470.0,
+      "y": 492.0
+    },
+    {
+      "id": "TileEscapeStep2",
+      "x": 1654.66675,
+      "y": 487.333344
     }
   ],
   "memos": [],

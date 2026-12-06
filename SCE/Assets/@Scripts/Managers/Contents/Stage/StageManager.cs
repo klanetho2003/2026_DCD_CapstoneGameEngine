@@ -42,6 +42,9 @@ public class StageManager
     public float RoundRemainingSeconds { get { return _roundRunner.RemainingSeconds; } }
     public float RoundElapsedSeconds => _roundRunner.ElapsedSeconds;
 
+    /// <summary>지금 라운드의 폭탄. 조종 캐릭터의 내려놓기 입력이 쓴다.</summary>
+    public BombRunner Bombs => _bombRunner;
+
     /// <summary>가장 최근 제한시간 종료 시 확정한 라운드 점령 점수다.</summary>
     public TerritoryScore LastRoundScore { get; private set; }
     /// <summary>정산을 마친 모든 라운드의 플레이어 소유 타일 수를 더한 점수다.</summary>
@@ -63,6 +66,7 @@ public class StageManager
 
     #region 내부 상태
     private readonly RoundRunner _roundRunner = new();
+    private readonly BombRunner _bombRunner = new();               // 라운드 동안의 폭탄 — BeginRound가 시작하고 라운드가 끝나면 멈춘다
     private readonly List<CreatureBase> _persistentSpawns = new(); // Stage 수명 오브젝트 — 재사용
     private readonly List<CreatureBase> _roundSpawns = new();      // 지금 라운드의 오브젝트 — 다음 라운드 시작 때 교체, 재사용
     private readonly Action<CombatCreature> _onPlayerDied;         // 1회 캐싱
@@ -159,6 +163,7 @@ public class StageManager
                 }
                 UpdateDeathHook();
                 _roundRunner.Tick(Time.deltaTime); // 시간이 다 되면 이 안에서 OnRoundEnded가 불린다
+                _bombRunner.Tick(RoundElapsedSeconds); // 라운드가 끝났으면 이미 멈춰 아무 일도 없다
                 break;
 
             case EStagePhase.RoundResult:
@@ -229,6 +234,7 @@ public class StageManager
     private void ExitStage()
     {
         _roundRunner.Stop();
+        _bombRunner.Stop();
         CreatureSpawnHelper.DespawnAll(_roundSpawns);
 
         if (_deathHooked.IsValid())
@@ -343,6 +349,7 @@ public class StageManager
         // 순서 5: 라운드 실행 — 시작 조건은 "호출 즉시"
         _roundRunner.Begin(_playData.GetRound(round), ROUND_DURATION_SECONDS, CurrentStageInfo.StageId, round);
         Managers.Map.BeginTerritoryRound();
+        _bombRunner.Begin(RoundElapsedSeconds);
 
         LogPrinter.Log($"[StageManager] Round {round} 시작 — {ROUND_DURATION_SECONDS}s, 영역 {area.CellCount}셀");
         ChangePhase(EStagePhase.Playing);
@@ -354,6 +361,7 @@ public class StageManager
         if (Phase != EStagePhase.Playing || _roundSettled)
             return;
         _roundSettled = true;
+        _bombRunner.Stop();
         LastRoundScore = Managers.Map.FinishTerritoryRound();
         TotalPlayerTiles += LastRoundScore.PlayerTiles;
         TotalMonsterTiles += LastRoundScore.MonsterTiles;
@@ -424,6 +432,7 @@ public class StageManager
         _pendingProceed = false;
 
         _roundRunner.Stop(); // 통지 없이 정리 — 실패는 "라운드가 끝났다"가 아니다
+        _bombRunner.Stop();
         Managers.Map.FinishTerritoryRound();
         Result = EStageResult.Failed;
 

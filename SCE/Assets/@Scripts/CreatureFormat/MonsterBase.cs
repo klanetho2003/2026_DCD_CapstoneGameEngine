@@ -3,11 +3,14 @@ using System;
 using UnityEngine;
 using static Define;
 
-/// <summary>몬스터 데이터와 전투 처리를 관리하고 행동 트리 또는 라운드 시간표로 칸 이동을 실행한다.</summary>
-public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
+/// <summary>몬스터 데이터와 전투 처리를 관리하고 행동 트리로 칸 이동과 라운드 패턴을 실행한다.</summary>
+public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
 {
     /// <summary>행동 트리가 새 행동을 시작하지 않는 동안의 태그다.</summary>
     private const ECreatureTag ACTION_LOCK_TAGS = ECreatureTag.UsingSkill | ECreatureTag.Stunned | ECreatureTag.ForceMoving;
+
+    /// <summary>패턴 몬스터가 체크메이트로 보는 막힌 주머니의 최대 칸 수다.</summary>
+    private const int CHECKMATE_POCKET_CELLS = 4;
 
     /// <summary>MonsterData.BehaviorTreeId가 비어 있을 때 쓰는 연속 순찰과 탈출의 기본 트리 Id(트리 JSON의 Addressable 주소)다.</summary>
     public const string DEFAULT_BEHAVIOR_TREE_ID = "Monster_TileDefault";
@@ -34,8 +37,11 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     /// <summary>실행기를 묶은 생애의 스폰 번호이며 다르면 새 생애로 다시 묶는다.</summary>
     private int _lifeSerial;
 
-    /// <summary>라운드 진행 중에만 흐르는 행동 트리 시계(초)이며 라운드 정지 중에는 기다리기도 멈춘다.</summary>
+    /// <summary>라운드 진행 중에만 흐르는 행동 트리 시계(초)이며 라운드 정지 중에는 기다리기도 멈춘다. 패턴 몬스터는 라운드 경과 시간을 쓴다.</summary>
     private float _behaviorClock;
+
+    /// <summary>패턴 몬스터의 트리를 갱신하는 중인지 나타내며 갱신 안에서 다시 갱신하지 않게 한다.</summary>
+    private bool _updatingBehavior;
 
     /// <summary>타일 중앙 사이의 실제 이동을 담당하는 공통 컴포넌트다.</summary>
     public CreatureMovement Movement { get; private set; }
@@ -48,9 +54,25 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
 
     /// <summary>켜진 유인 객체를 향해 가는 동안 행동 트리 대신 한 칸씩 이동시키며 유인 객체(GridLure)가 대상을 정한다.</summary>
     public MonsterLureFollower Lure { get; private set; }
-    private MonsterPatternController _patterns;
-    public bool CanBeLured => _patterns == null || _patterns.CanBeLured;
-    public bool IsCheckmated => _patterns != null && _patterns.IsCheckmated;
+
+    /// <summary>시간표 구간 반영 · 순찰 · 분열 · 돌진 · 눈덩이 · 체크메이트를 실행하는 이 몬스터의 패턴 동작이며 처음 쓸 때 만든다.</summary>
+    public MonsterPatternActions PatternActions => _patternActions ??= new MonsterPatternActions(this);
+    private MonsterPatternActions _patternActions;
+
+    /// <summary>스폰 때 받은 라운드 패턴 시간표이며 없으면 기본값(늘 기본 구간)이다.</summary>
+    public MonsterPatternPlan PatternPlan { get; private set; }
+
+    /// <summary>라운드 패턴 시간표를 받았거나 분열체라 행동 트리의 패턴 가지를 따르는지 나타낸다.</summary>
+    public bool UsesPatterns => PatternPlan.IsScheduled || (_patternActions != null && _patternActions.IsClone);
+
+    /// <summary>유인 객체를 밟아 끌 수 있는지 나타낸다 — 분열 상태 · 눈덩이로 구르는 중에는 끄지 못한다.</summary>
+    public bool CanBeLured => _patternActions == null || _patternActions.CanBeLured;
+
+    /// <summary>패턴 몬스터가 작은 막힌 주머니에 갇혔는지 나타낸다.</summary>
+    public bool IsCheckmated => _patternActions != null && _patternActions.IsCheckmated;
+
+    /// <summary>스킬 · 기절 · 강제 이동 중이라 새 행동을 시작하지 않는지 나타내며 유인 이동과 패턴 동작이 읽는다.</summary>
+    internal bool HasActionLock => HasTag(ACTION_LOCK_TAGS);
 
     /// <summary>몬스터의 이동 속도 스탯에서 읽은 기본 월드 이동 속도다.</summary>
     public float MoveSpeed { get { return GetStatValue(EStatType.MoveSpeed).Value; } }
@@ -98,36 +120,29 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     /// <summary>초기화한 몬스터의 행동 트리와 예고 타이머를 게임 시간에 맞춰 갱신한다.</summary>
     private void Update()
     {
-        if (_patterns != null && _patterns.IsActive)
-        {
-            UpdatePatterns();
-            return;
-        }
         if (_behaviorTree != null)
             UpdateBehavior();
     }
 
-    internal void UpdatePatterns()
+    /// <summary>패턴 동작의 한 칸이 도착했을 때 같은 프레임에 다음 칸을 정하도록 행동을 한 번 더 갱신한다. 트리 갱신 중이면 하지 않는다.</summary>
+    internal void ContinueBehavior()
     {
-        if (!IsDead && Managers.Stage.Phase == EStagePhase.Playing)
-            _patterns.Tick(HasTag(ACTION_LOCK_TAGS));
+        if (_behaviorTree != null && UsesPatterns && !_updatingBehavior)
+            UpdateBehavior();
     }
 
+    /// <summary>스폰 때 라운드 패턴 시간표를 받는다 — 시간표가 있으면 패턴 몬스터가 되고 다음 갱신에서 체크메이트를 다시 본다.</summary>
+    /// <param name="plan">이번 스테이지 · 라운드 · 종류의 시간표이며 없으면 기본값이다.</param>
     public void ConfigurePatterns(MonsterPatternPlan plan)
     {
-        if (!plan.IsScheduled)
-            return;
-        _patterns ??= new MonsterPatternController(this);
-        _patterns.Configure(plan);
+        PatternPlan = plan;
+        if (plan.IsScheduled)
+            PatternActions.InvalidateCheckmate();
     }
 
-    internal void ConfigurePatternClone(Vector2Int direction)
-    {
-        _patterns ??= new MonsterPatternController(this);
-        _patterns.ConfigureClone(direction);
-    }
-
-    internal void OnPatternCapture(Vector2Int cell) => _patterns?.OnCapture(cell);
+    /// <summary>이 몬스터가 칸을 점령했을 때 눈보라 순찰 중이면 그 칸에 눈을 남긴다.</summary>
+    /// <param name="cell">점령한 칸이다.</param>
+    internal void OnPatternCapture(Vector2Int cell) => _patternActions?.OnCapture(cell);
 
     /// <summary>풀 반환 시 이전 생애의 순환 기록과 경로, 카운트다운을 비운다.</summary>
     private void OnDisable()
@@ -138,7 +153,8 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     /// <summary>새 생애나 풀 반환, 사망 시 유인 대상과 탈출 기록, 한 칸 출발 상태를 비우고 시선을 오른쪽으로 되돌린다.</summary>
     private void ResetTileMovement()
     {
-        _patterns?.Reset();
+        PatternPlan = default;
+        _patternActions?.Reset();
         Lure?.Reset();
         EscapeTracker?.Reset();
         Stepper?.Reset(true);
@@ -216,12 +232,26 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
     #endregion
 
     #region 행동 트리 (IBehaviorTileAgent)
-    /// <summary>사망이나 라운드 정지 중에는 진행 중인 한 칸을 칸 중앙으로 되돌리고 트리 시계와 예고 시간을 멈추며, 맵 배치가 바뀌면 탈출 기록을 비우고, 새 생애면 실행기를 묶은 뒤, 켜진 유인 객체를 따라가는 중이면 트리 대신 유인 이동을, 아니면 예고 시간과 트리를 갱신한다.</summary>
+    /// <summary>
+    /// 사망이나 라운드 정지 중에는 진행 중인 한 칸을 칸 중앙으로 되돌리고 트리 시계와 예고 시간을 멈춘다. 새 생애면 실행기를 묶는다.
+    /// 패턴 몬스터는 패턴 갱신 (UpdatePatternBehavior)을 하고, 그 밖은 맵 배치가 바뀌면 탈출 기록을 비운 뒤, 켜진 유인 객체를 따라가는 중이면 트리 대신 유인 이동을, 아니면 예고 시간과 트리를 갱신한다.
+    /// </summary>
     private void UpdateBehavior()
     {
         if (IsDead || Managers.Stage.Phase != EStagePhase.Playing)
         {
             Stepper.Cancel();
+            return;
+        }
+        if (_lifeSerial != SpawnSerial)
+        {
+            // 스폰 번호는 SetInfo 뒤에 매겨지므로 첫 갱신에서 이 생애의 처음 상태로 묶는다.
+            _lifeSerial = SpawnSerial;
+            BehaviorRunner.Bind(_behaviorTree);
+        }
+        if (UsesPatterns)
+        {
+            UpdatePatternBehavior();
             return;
         }
         if (EscapeTracker.IsTraversalStale)
@@ -230,24 +260,55 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorTileAgent
             Stepper.Cancel();
             EscapeTracker.Reset();
         }
-        if (_lifeSerial != SpawnSerial)
-        {
-            // 스폰 번호는 SetInfo 뒤에 매겨지므로 첫 갱신에서 이 생애의 처음 상태로 묶는다.
-            _lifeSerial = SpawnSerial;
-            BehaviorRunner.Bind(_behaviorTree);
-        }
-        if (Lure.Tick(HasTag(ACTION_LOCK_TAGS)))
+        if (Lure.Tick(HasActionLock))
             return; // 유인 이동 중 — 행동 트리 시계 · 탈출 예고 시간은 멈춘다
         EscapeTracker.TickPreparation(Time.deltaTime);
         _behaviorClock += Time.deltaTime;
         BehaviorRunner.Tick(_behaviorClock);
     }
 
+    /// <summary>
+    /// 패턴 몬스터의 갱신 — 칸이 없으면 쉰다. 체크메이트를 다시 보고, 분열 상태가 아니면 맵 배치가 바뀐 탈출 기록을 비우며 (슬라임은 최근 순환을 남긴다), 도착 없이 끝난 한 칸을 처리한다.
+    /// 유인 이동 중이면 트리 대신 유인 이동을 한다. 분열 · 돌진 · 눈덩이 중이 아니면 (한 칸을 기다리지 않을 때) 시간표의 지금 구간을 따르고 켜진 유인을 맡을지 본 뒤,
+    /// 탈출 예고 시간을 줄이고 트리를 라운드 시계로 갱신한다.
+    /// </summary>
+    private void UpdatePatternBehavior()
+    {
+        if (!Movement.HasCell)
+            return;
+        MonsterPatternActions patterns = PatternActions;
+        float deltaTime = patterns.BeginTick();
+        patterns.UpdateCheckmate(CHECKMATE_POCKET_CELLS);
+        if (!patterns.IsSplitForm && EscapeTracker.IsTraversalStale)
+            EscapeTracker.Reset(keepRecentCycle: !PatternPlan.IsSnowman);
+        if (Stepper.TryConsumeCancelled())
+            patterns.OnStepCancelled();
+        if (!UsesPatterns)
+            return; // 분열체가 충돌 한도에 닿아 사라졌다
+
+        bool actionLocked = HasActionLock;
+        if (Lure.IsEngaged && Lure.Tick(actionLocked))
+            return; // 유인 이동 중 — 트리 · 탈출 예고 시간은 멈춘다
+        bool canChange = !patterns.IsSplitForm && !patterns.IsAtomic;
+        if (canChange && !Stepper.IsAwaitingArrival)
+            patterns.ApplySchedule();
+        if (canChange && Lure.Tick(actionLocked))
+            return;
+        EscapeTracker.TickPreparation(deltaTime);
+        // 트리 갱신 안에서 출발한 한 칸이 곧바로 도착을 알려도 실행기를 다시 부르지 않는다 (ContinueBehavior).
+        _updatingBehavior = true;
+        BehaviorRunner.Tick(Managers.Stage.RoundElapsedSeconds);
+        _updatingBehavior = false;
+    }
+
     /// <summary>행동 트리 노드가 읽는 몬스터의 월드 위치다.</summary>
     Vector2 IBehaviorAgent.Position => transform.position;
 
-    /// <summary>스킬, 기절, 강제 이동 중에는 행동 트리가 새 행동을 시작하지 않는다.</summary>
-    bool IBehaviorAgent.IsActionLocked => HasTag(ACTION_LOCK_TAGS);
+    /// <summary>
+    /// 스킬, 기절, 강제 이동 중에는 행동 트리가 새 행동을 시작하지 않는다.
+    /// 패턴 몬스터는 잠금을 패턴 동작이 처리해 실행기는 잠금을 보지 않는다 — 잠금 중에도 구간과 가지는 바뀌고, 새 한 칸만 출발하지 않으며, 진행 중인 한 칸은 끝까지 간다.
+    /// </summary>
+    bool IBehaviorAgent.IsActionLocked => !UsesPatterns && HasActionLock;
 
     /// <summary>행동 트리가 이동을 멈출 때 진행 중인 한 칸을 취소하고 선점한 칸 중앙에 정렬한다.</summary>
     void IBehaviorAgent.StopMoving()

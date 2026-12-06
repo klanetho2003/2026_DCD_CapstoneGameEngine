@@ -98,6 +98,9 @@ public class CreatureMovement : InitBase
         }
     }
 
+    /// <summary>소유 캐릭터가 기절(ECreatureTag.Stunned) 중인지 나타낸다. 기절 중에는 새 한 칸 이동을 시작하지 않고 진행 중인 한 칸은 끝까지 간다.</summary>
+    private bool IsStunned => _owner is CreatureBase creature && creature.HasTag(ECreatureTag.Stunned);
+
     /// <summary>물리 장애물 때문에 실제 위치가 움직이지 않은 누적 시간이다.</summary>
     private float _stalledSeconds;
 
@@ -198,7 +201,7 @@ public class CreatureMovement : InitBase
             TryMoveToCell(_map.WorldToCell(destination), speedWeight, onComplete);
     }
 
-    /// <summary>인접 타일 이동을 시작할 수 있는지 반환하며 완료 전에는 목적지를 선점하지 않는다. 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸으로는 출발하지 않는다.</summary>
+    /// <summary>인접 타일 이동을 시작할 수 있는지 반환하며 완료 전에는 목적지를 선점하지 않는다. 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸으로는 출발하지 않고, 기절 중이면 출발하지 않는다.</summary>
     /// <param name="targetCell">이번에 실제로 도착하려는 인접 타일이다.</param>
     /// <param name="speedWeight">이번 이동에 적용할 기본 속도 배율이다.</param>
     /// <param name="onComplete">선점 갱신까지 성공한 실제 도착 후 실행할 콜백이다.</param>
@@ -210,6 +213,8 @@ public class CreatureMovement : InitBase
         if (_map.HasTerritoryRound && !_map.IsTerritoryOpen)
             return false;
         if (_boxPushController != null && _boxPushController.IsPushing && !_boxPushController.IsStartingPushStep)
+            return false;
+        if (IsStunned)
             return false;
 
         // 현재 타일과 목적지 타일 사이의 좌표 차이다.

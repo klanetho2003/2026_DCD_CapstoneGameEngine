@@ -27,6 +27,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 639c5772c305425e8fbc84c0b97b5233
+    m_Address: GridBomb
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 650803e618909a54590da2aa037e5d03
     m_Address: 2StageMap
     m_ReadOnly: 0

@@ -19,6 +19,8 @@ public interface IMovementInputReceiver : IInputReceiver
     /// <param name="direction">performed: 현재 입력 값 / canceled: Vector2.zero (정지 신호)</param>
     void OnMoveInput(Vector2 direction);
     void OnInteractInput();
+    /// <summary>내려놓기 — 눌린 순간(performed) 1회.</summary>
+    void OnDropInput();
 }
 
 /// <summary>
@@ -30,6 +32,8 @@ public interface ICombatInputReceiver : IInputReceiver
     /// <param name="direction">performed: 현재 입력 값 / canceled: Vector2.zero (정지 신호)</param>
     void OnMoveInput(Vector2 direction);
     void OnInteractInput();
+    /// <summary>내려놓기 — 눌린 순간(performed) 1회.</summary>
+    void OnDropInput();
     void OnSkillInput(ESkillSlot slot);
 }
 

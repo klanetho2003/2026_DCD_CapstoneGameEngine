@@ -111,6 +111,16 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
                     ""interactions"": ""Hold"",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""Drop"",
+                    ""type"": ""Button"",
+                    ""id"": ""98178fb6-4ba9-4198-9ac9-68fad2f8ff78"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -265,6 +275,17 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""groups"": ""Gamepad"",
                     ""action"": ""Interact"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""ce85d3a7-5de7-490d-9197-8619286fefb2"",
+                    ""path"": ""<Keyboard>/space"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""Keyboard&Mouse"",
+                    ""action"": ""Drop"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -637,6 +658,16 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""Drop"",
+                    ""type"": ""Button"",
+                    ""id"": ""2eebacf3-1b83-41f8-b26c-dd6cfcde5c8c"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -815,6 +846,17 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
                     ""action"": ""Interact"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""670ee602-724b-4994-92e7-a7364286c745"",
+                    ""path"": ""<Keyboard>/space"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""Keyboard&Mouse"",
+                    ""action"": ""Drop"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         },
@@ -892,6 +934,7 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
         m_MAmovement = asset.FindActionMap("MAmovement", throwIfNotFound: true);
         m_MAmovement_Movement = m_MAmovement.FindAction("Movement", throwIfNotFound: true);
         m_MAmovement_Interact = m_MAmovement.FindAction("Interact", throwIfNotFound: true);
+        m_MAmovement_Drop = m_MAmovement.FindAction("Drop", throwIfNotFound: true);
         // MAui
         m_MAui = asset.FindActionMap("MAui", throwIfNotFound: true);
         m_MAui_Navigate = m_MAui.FindAction("Navigate", throwIfNotFound: true);
@@ -903,6 +946,7 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
         m_MAcombat_Interact = m_MAcombat.FindAction("Interact", throwIfNotFound: true);
         m_MAcombat_Skill_A = m_MAcombat.FindAction("Skill_A", throwIfNotFound: true);
         m_MAcombat_Skill_B = m_MAcombat.FindAction("Skill_B", throwIfNotFound: true);
+        m_MAcombat_Drop = m_MAcombat.FindAction("Drop", throwIfNotFound: true);
         // MAnone
         m_MAnone = asset.FindActionMap("MAnone", throwIfNotFound: true);
     }
@@ -990,6 +1034,7 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
     private List<IMAmovementActions> m_MAmovementActionsCallbackInterfaces = new List<IMAmovementActions>();
     private readonly InputAction m_MAmovement_Movement;
     private readonly InputAction m_MAmovement_Interact;
+    private readonly InputAction m_MAmovement_Drop;
     /// <summary>
     /// Provides access to input actions defined in input action map "MAmovement".
     /// </summary>
@@ -1009,6 +1054,10 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "MAmovement/Interact".
         /// </summary>
         public InputAction @Interact => m_Wrapper.m_MAmovement_Interact;
+        /// <summary>
+        /// Provides access to the underlying input action "MAmovement/Drop".
+        /// </summary>
+        public InputAction @Drop => m_Wrapper.m_MAmovement_Drop;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -1041,6 +1090,9 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
             @Interact.started += instance.OnInteract;
             @Interact.performed += instance.OnInteract;
             @Interact.canceled += instance.OnInteract;
+            @Drop.started += instance.OnDrop;
+            @Drop.performed += instance.OnDrop;
+            @Drop.canceled += instance.OnDrop;
         }
 
         /// <summary>
@@ -1058,6 +1110,9 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
             @Interact.started -= instance.OnInteract;
             @Interact.performed -= instance.OnInteract;
             @Interact.canceled -= instance.OnInteract;
+            @Drop.started -= instance.OnDrop;
+            @Drop.performed -= instance.OnDrop;
+            @Drop.canceled -= instance.OnDrop;
         }
 
         /// <summary>
@@ -1217,6 +1272,7 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
     private readonly InputAction m_MAcombat_Interact;
     private readonly InputAction m_MAcombat_Skill_A;
     private readonly InputAction m_MAcombat_Skill_B;
+    private readonly InputAction m_MAcombat_Drop;
     /// <summary>
     /// Provides access to input actions defined in input action map "MAcombat".
     /// </summary>
@@ -1244,6 +1300,10 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "MAcombat/Skill_B".
         /// </summary>
         public InputAction @Skill_B => m_Wrapper.m_MAcombat_Skill_B;
+        /// <summary>
+        /// Provides access to the underlying input action "MAcombat/Drop".
+        /// </summary>
+        public InputAction @Drop => m_Wrapper.m_MAcombat_Drop;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -1282,6 +1342,9 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
             @Skill_B.started += instance.OnSkill_B;
             @Skill_B.performed += instance.OnSkill_B;
             @Skill_B.canceled += instance.OnSkill_B;
+            @Drop.started += instance.OnDrop;
+            @Drop.performed += instance.OnDrop;
+            @Drop.canceled += instance.OnDrop;
         }
 
         /// <summary>
@@ -1305,6 +1368,9 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
             @Skill_B.started -= instance.OnSkill_B;
             @Skill_B.performed -= instance.OnSkill_B;
             @Skill_B.canceled -= instance.OnSkill_B;
+            @Drop.started -= instance.OnDrop;
+            @Drop.performed -= instance.OnDrop;
+            @Drop.canceled -= instance.OnDrop;
         }
 
         /// <summary>
@@ -1509,6 +1575,13 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnInteract(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Drop" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnDrop(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "MAui" which allows adding and removing callbacks.
@@ -1574,6 +1647,13 @@ public partial class @ManagerActionAsset: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnSkill_B(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Drop" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnDrop(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "MAnone" which allows adding and removing callbacks.

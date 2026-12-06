@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static Define;
+
+/// <summary>
+/// 크리처의 기절 시간 — 기절 태그(ECreatureTag.Stunned)를 붙이고 끝나는 시각이 되면 뗀다. 겹친 기절은 더 늦게 끝나는 쪽까지 이어진다.
+/// 태그에는 붙인 횟수가 없으므로 기절 태그는 이 추적기만 붙이고 뗀다. 시각은 소유자(BombRunner)가 넘기는 라운드 진행 시간(초)이다.
+/// </summary>
+public sealed class StunTracker
+{
+    /// <summary>기절한 크리처 하나 — 스폰 번호로 같은 생애인지 가린다 (풀에서 다시 쓰인 개체에 이전 생애의 기절이 남지 않게).</summary>
+    private struct Entry
+    {
+        /// <summary>기절 태그를 붙인 크리처다.</summary>
+        public CreatureBase Target;
+        /// <summary>기절시킨 생애의 스폰 번호다.</summary>
+        public int SpawnSerial;
+        /// <summary>기절이 끝나는 시각(초)이다.</summary>
+        public float EndsAt;
+    }
+
+    /// <summary>기절 중인 크리처 목록이다.</summary>
+    private readonly List<Entry> _entries = new List<Entry>();
+
+    /// <summary>기절 중인 크리처 수다.</summary>
+    public int Count => _entries.Count;
+
+    /// <summary>target을 now부터 seconds초 동안 기절시킨다. 같은 생애에 이미 기절 중이면 더 늦게 끝나는 쪽을 따른다. O(기절 중인 수)</summary>
+    /// <param name="target">기절시킬 크리처다.</param>
+    /// <param name="seconds">기절 시간(초)이다.</param>
+    /// <param name="now">지금 시각(초)이다.</param>
+    public void Stun(CreatureBase target, float seconds, float now)
+    {
+        if (target == null || seconds <= 0f)
+            return;
+        // endsAt은 이번 기절이 끝나는 시각이다.
+        float endsAt = now + seconds;
+        target.AddTag(ECreatureTag.Stunned);
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            // entry는 같은 크리처의 기존 기절이다.
+            Entry entry = _entries[i];
+            if (!ReferenceEquals(entry.Target, target))
+                continue;
+            entry.EndsAt = entry.SpawnSerial == target.SpawnSerial ? Mathf.Max(entry.EndsAt, endsAt) : endsAt;
+            entry.SpawnSerial = target.SpawnSerial;
+            _entries[i] = entry;
+            return;
+        }
+        _entries.Add(new Entry { Target = target, SpawnSerial = target.SpawnSerial, EndsAt = endsAt });
+    }
+
+    /// <summary>
+    /// 끝난 기절을 푼다 — 끝나는 시각이 됐거나, 크리처가 디스폰 · 파괴됐거나, 풀에서 새 생애로 다시 쓰였으면 태그를 떼고 목록에서 뺀다. O(기절 중인 수)
+    /// </summary>
+    /// <param name="now">지금 시각(초)이다.</param>
+    public void Tick(float now)
+    {
+        for (int i = _entries.Count - 1; i >= 0; i--)
+        {
+            // entry는 끝났는지 볼 기절이다.
+            Entry entry = _entries[i];
+            if (entry.Target.IsValid() && entry.Target.SpawnSerial == entry.SpawnSerial && now < entry.EndsAt)
+                continue;
+            if (entry.Target != null)
+                entry.Target.RemoveTag(ECreatureTag.Stunned);
+            // last는 빈자리를 채울 맨 뒤 기절이며 이미 확인을 마쳤다.
+            int last = _entries.Count - 1;
+            _entries[i] = _entries[last];
+            _entries.RemoveAt(last);
+        }
+    }
+
+    /// <summary>모든 기절을 푼다 (라운드 끝 · Stage 이탈). O(기절 중인 수)</summary>
+    public void Clear()
+    {
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            // target은 태그를 뗄 크리처이며 파괴됐으면 건너뛴다.
+            CreatureBase target = _entries[i].Target;
+            if (target != null)
+                target.RemoveTag(ECreatureTag.Stunned);
+        }
+        _entries.Clear();
+    }
+}

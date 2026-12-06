@@ -51,6 +51,11 @@ public class VillagerStateMachine : InitBase, IMovementInputReceiver, ICombatInp
     {
         CurrentInputHandler?.OnInteractInput(_owner);
     }
+
+    void IMovementInputReceiver.OnDropInput()
+    {
+        CurrentInputHandler?.OnDropInput(_owner);
+    }
     #endregion
 
     #region IComabtInputReceiver — InputManager가 빙의 중일 때만 호출한다
@@ -67,6 +72,11 @@ public class VillagerStateMachine : InitBase, IMovementInputReceiver, ICombatInp
     void ICombatInputReceiver.OnSkillInput(ESkillSlot slot)
     {   
         CurrentInputHandler?.OnSkillEventInvoke(_owner.Anim, slot);
+    }
+
+    void ICombatInputReceiver.OnDropInput()
+    {
+        CurrentInputHandler?.OnDropInput(_owner);
     }
     #endregion
 

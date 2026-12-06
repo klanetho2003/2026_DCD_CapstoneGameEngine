@@ -68,6 +68,14 @@ public class MovementInputReader : IInputControlContext, IMAmovementActions
 
         _receiver?.OnInteractInput();
     }
+
+    public void OnDrop(InputAction.CallbackContext context)
+    {
+        if (context.performed == false)
+            return;
+
+        _receiver?.OnDropInput();
+    }
     #endregion
 }
 #endregion
@@ -136,6 +144,14 @@ public class ComabtInputReader : IInputControlContext, IMAcombatActions
             return;
 
         _receiver?.OnSkillInput(ESkillSlot.SlotB);
+    }
+
+    public void OnDrop(InputAction.CallbackContext context)
+    {
+        if (context.performed == false)
+            return;
+
+        _receiver?.OnDropInput();
     }
     #endregion
 }

@@ -11,6 +11,152 @@
     "type": "Selector",
     "children": [
       {
+        "type": "Selector",
+        "children": [
+          {
+            "type": "PatternSplitPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "travelCells": 15,
+            "collisionLimit": 3,
+            "decorators": [
+              {
+                "type": "PatternSplitForm",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSplitForm1"
+              }
+            ],
+            "services": [],
+            "id": "PatternSplitPatrol1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "leaveSnow": false,
+            "split": true,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [
+              {
+                "type": "PatternKind",
+                "kind": "Slime",
+                "abort": "None",
+                "inverse": false,
+                "id": "PatternKind4"
+              },
+              {
+                "type": "PatternSlot",
+                "slot": "A",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot4"
+              }
+            ],
+            "services": [],
+            "id": "PatternPatrol2"
+          },
+          {
+            "type": "PatternDash",
+            "cells": 7,
+            "telegraphSeconds": 3.0,
+            "speedMultiplier": 3.0,
+            "recoverySeconds": 1.0,
+            "decorators": [
+              {
+                "type": "PatternKind",
+                "kind": "Slime",
+                "abort": "None",
+                "inverse": false,
+                "id": "PatternKind2"
+              },
+              {
+                "type": "PatternSlot",
+                "slot": "B",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot2"
+              }
+            ],
+            "services": [],
+            "id": "PatternDash1"
+          },
+          {
+            "type": "PatternSnowball",
+            "squareSize": 8,
+            "telegraphSeconds": 3.0,
+            "speedMultiplier": 0.7,
+            "stunSeconds": 5.0,
+            "retrySeconds": 0.25,
+            "decorators": [
+              {
+                "type": "PatternKind",
+                "kind": "Snowman",
+                "abort": "None",
+                "inverse": false,
+                "id": "PatternKind1"
+              },
+              {
+                "type": "PatternSlot",
+                "slot": "A",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot1"
+              }
+            ],
+            "services": [],
+            "id": "PatternSnowball1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.0,
+            "retrySeconds": 0.2,
+            "leaveSnow": true,
+            "split": false,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [
+              {
+                "type": "PatternKind",
+                "kind": "Snowman",
+                "abort": "None",
+                "inverse": false,
+                "id": "PatternKind3"
+              },
+              {
+                "type": "PatternSlot",
+                "slot": "B",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot3"
+              }
+            ],
+            "services": [],
+            "id": "PatternPatrol1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "leaveSnow": false,
+            "split": false,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [],
+            "services": [],
+            "id": "PatternPatrol3"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "PatternActive",
+            "abort": "None",
+            "inverse": false,
+            "id": "PatternActive1"
+          }
+        ],
+        "services": [],
+        "id": "Selector2"
+      },
+      {
         "type": "Sequence",
         "children": [
           {
@@ -42,12 +188,10 @@
             "id": "TilePatrolStep1"
           },
           {
-            "type": "Wait",
-            "seconds": 0.0,
-            "randomDeviation": 0.0,
+            "type": "TileEscapeStep",
             "decorators": [],
             "services": [],
-            "id": "Wait1"
+            "id": "TileEscapeStep2"
           }
         ],
         "decorators": [],

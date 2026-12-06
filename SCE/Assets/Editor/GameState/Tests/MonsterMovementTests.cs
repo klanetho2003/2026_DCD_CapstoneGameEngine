@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using Data;
 using NUnit.Framework;
@@ -190,6 +191,8 @@ public partial class MonsterMovementIntegrationTests
 {
     /// <summary>테스트가 사용하는 공통 물리 갱신 간격이다.</summary>
     private const float STEP = 0.02f;
+    /// <summary>패턴 몬스터(슬라임 · 눈사람)가 쓰는 행동 트리 파일이다.</summary>
+    private const string PATTERN_TREE_PATH = "Assets/@Resources/Data/JsonData/BehaviorTrees/Monster_TilePatrol.json";
     /// <summary>테스트가 끝나면 복원할 원래 전역 매니저다.</summary>
     private Managers _previousManager;
     /// <summary>테스트용 매니저를 보관하는 임시 오브젝트다.</summary>
@@ -591,13 +594,30 @@ public partial class MonsterMovementIntegrationTests
         return movement;
     }
 
+    /// <summary>라운드 경과 시간을 elapsed로 맞추고 몬스터를 한 번 갱신한다. 처음 부를 때 패턴 트리를 묶는다.</summary>
+    /// <param name="monster">패턴 시간표를 받은 테스트 몬스터다.</param>
+    /// <param name="elapsed">이번 갱신의 라운드 경과 시간(초)이다.</param>
     private static void UpdatePattern(MonsterBase monster, double elapsed)
     {
+        if (monster.BehaviorRunner.Definition == null)
+            BindPatternTree(monster);
         var runner = (RoundRunner)typeof(StageManager).GetField("_roundRunner",
             BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Managers.Stage);
         SetField(typeof(RoundRunner), runner, "_elapsed", elapsed);
         typeof(MonsterBase).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)
             .Invoke(monster, null);
+    }
+
+    /// <summary>패턴 트리를 파일에서 읽어 몬스터에 묶는다 — 테스트 몬스터는 SetInfo · Addressables를 거치지 않는다.</summary>
+    /// <param name="monster">패턴 시간표를 받은 테스트 몬스터다.</param>
+    private static void BindPatternTree(MonsterBase monster)
+    {
+        var messages = new List<BehaviorCompileMessage>();
+        BehaviorTreeDefinition tree = BehaviorTreeLoader.Load(File.ReadAllText(PATTERN_TREE_PATH),
+            BehaviorNodeRegistry.Default, messages);
+        Assert.IsNotNull(tree, string.Join("\n", messages));
+        SetField(typeof(MonsterBase), monster, "_behaviorTree", tree);
+        monster.BehaviorRunner.Bind(tree);
     }
 
     /// <summary>테스트 맵의 격자와 벽 데이터를 직접 구성하여 리소스 로딩과 분리한다.</summary>

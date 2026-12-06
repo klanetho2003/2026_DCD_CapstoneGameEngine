@@ -11,32 +11,10 @@
     "type": "Selector",
     "children": [
       {
-        "type": "Sequence",
-        "children": [
-          {
-            "type": "TileEscapeStep",
-            "decorators": [],
-            "services": [],
-            "id": "TileEscapeStep1"
-          }
-        ],
-        "decorators": [
-          {
-            "type": "TileEscapeDue",
-            "abort": "LowerPriority",
-            "inverse": false,
-            "id": "TileEscapeDue1"
-          }
-        ],
-        "services": [],
-        "id": "Sequence1"
-      },
-      {
-        "type": "TilePatrolStep",
-        "trackLoops": true,
+        "type": "TileEscapeStep",
         "decorators": [],
         "services": [],
-        "id": "TilePatrolStep1"
+        "id": "TileEscapeStep1"
       }
     ],
     "decorators": [],

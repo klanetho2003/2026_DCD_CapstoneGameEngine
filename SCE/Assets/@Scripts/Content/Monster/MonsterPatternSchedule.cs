@@ -99,54 +99,91 @@ public static class MonsterPatternSchedule
         return $"{name} {from} → {to}";
     }
 
-    /// <summary>기획안의 동시 출현 개체를 한 웨이브에 두고 기존 맵의 마커 위치를 우선 사용한다.</summary>
+    /// <summary>
+    /// 기획안의 동시 출현 구성을 한 웨이브에 두고, 라운드 시작 배치(맵에서 마커가 있는 첫 웨이브)의 몬스터 마커 하나에 한 마리씩 놓는다.
+    /// 1) 구성 종류마다 마커를 하나씩 고른다 — 그 종류로 칠한 마커, 없으면 남은 첫 마커. 남은 마커가 없는 종류는 다른 몬스터와 가장 먼 빈 칸에 둔다.
+    /// 2) 남은 마커에도 한 마리씩 둔다 — 마커의 종류가 구성에 있으면 그 종류, 없으면 구성의 첫 종류.
+    /// 마커 칸이 차 있으면 스폰할 때 CreatureSpawnHelper가 가장 가까운 빈 칸으로 옮긴다. O(마커 수 × 구성 종류 수 + 영역 칸 수)
+    /// </summary>
     public static StageSpawnData BuildWave(int stageId, StageSpawnData authored, MapManager map)
     {
         var content = new StageSpawnData();
-        var wave = new List<SpawnInfo>(2);
+        List<SpawnInfo> markers = FirstMarkers(authored);
+        var wave = new List<SpawnInfo>(Mathf.Max(markers != null ? markers.Count : 0, 2));
         content.Waves.Add(wave);
-        if (stageId != 2)
-            AppendSpawn(wave, SlimeId, authored, map);
-        if (stageId != 1)
-            AppendSpawn(wave, SnowmanId, authored, map);
+        if (map.Area == null)
+            return content;
+
+        // taken[i]는 i번 마커에 이미 한 마리를 놓았는지다.
+        bool[] taken = markers != null ? new bool[markers.Count] : null;
+        if (IsInComposition(stageId, SlimeId))
+            AppendSpawn(wave, SlimeId, markers, taken, map);
+        if (IsInComposition(stageId, SnowmanId))
+            AppendSpawn(wave, SnowmanId, markers, taken, map);
+        if (markers == null)
+            return content;
+
+        // firstKind는 구성에 없는 종류로 칠한 마커에 줄 종류다.
+        int firstKind = IsInComposition(stageId, SlimeId) ? SlimeId : SnowmanId;
+        for (int i = 0; i < markers.Count; i++)
+        {
+            SpawnInfo marker = markers[i];
+            if (taken[i] || marker.ObjectType != EObjectType.Monster)
+                continue;
+            int kind = IsInComposition(stageId, marker.DataId) ? marker.DataId : firstKind;
+            wave.Add(new SpawnInfo(EObjectType.Monster, kind, marker.Cell));
+        }
         return content;
     }
 
-    private static void AppendSpawn(List<SpawnInfo> wave, int id, StageSpawnData authored, MapManager map)
+    /// <summary>그 스테이지의 기획안 출현 구성에 있는 종류인지 나타낸다 — 1: 슬라임, 2: 눈사람, 3: 슬라임 · 눈사람.</summary>
+    private static bool IsInComposition(int stageId, int monsterId)
     {
-        if (map.Area == null)
-            return;
-        Vector2Int? used = wave.Count > 0 ? wave[0].Cell : (Vector2Int?)null;
-        Vector2Int? firstMarker = null;
-        // 웨이브가 여러 개여도 라운드 시작 배치를 기준으로 삼는다.
+        return (monsterId == SlimeId && stageId != 2) || (monsterId == SnowmanId && stageId != 1);
+    }
+
+    /// <summary>라운드 시작 배치 — 맵에 저장된 웨이브 가운데 마커가 있는 첫 웨이브다. 없으면 null이다.</summary>
+    private static List<SpawnInfo> FirstMarkers(StageSpawnData authored)
+    {
         for (int i = 0; i < authored.Waves.Count; i++)
         {
-            List<SpawnInfo> markers = authored.Waves[i];
-            if (markers.Count == 0)
+            if (authored.Waves[i].Count > 0)
+                return authored.Waves[i];
+        }
+        return null;
+    }
+
+    /// <summary>한 종류를 한 마리 놓는다 — 그 종류로 칠한 마커, 없으면 남은 첫 마커. 남은 마커가 없으면 다른 몬스터와 가장 먼 빈 칸이다.</summary>
+    /// <param name="markers">라운드 시작 배치의 마커이며 null일 수 있다.</param>
+    /// <param name="taken">마커마다 이미 한 마리를 놓았는지이며 고른 마커를 표시한다.</param>
+    private static void AppendSpawn(List<SpawnInfo> wave, int id, List<SpawnInfo> markers, bool[] taken, MapManager map)
+    {
+        // pick은 고른 마커의 번호이며 -1이면 남은 마커가 없다.
+        int pick = -1;
+        for (int i = 0; markers != null && i < markers.Count; i++)
+        {
+            if (taken[i] || markers[i].ObjectType != EObjectType.Monster)
                 continue;
-            foreach (SpawnInfo marker in markers)
-            {
-                if (marker.ObjectType != EObjectType.Monster || marker.Cell == used)
-                    continue;
-                if (!firstMarker.HasValue || marker.DataId == id)
-                    firstMarker = marker.Cell;
-                if (marker.DataId == id)
-                    break;
-            }
-            break;
+            if (pick < 0 || markers[i].DataId == id)
+                pick = i;
+            if (markers[i].DataId == id)
+                break;
+        }
+        if (pick >= 0)
+        {
+            taken[pick] = true;
+            wave.Add(new SpawnInfo(EObjectType.Monster, id, markers[pick].Cell));
+            return;
         }
 
+        Vector2Int? used = wave.Count > 0 ? wave[0].Cell : (Vector2Int?)null;
         Vector2Int? best = null;
         int bestScore = int.MinValue;
         foreach (Vector2Int cell in map.Area.Bounds.allPositionsWithin)
         {
             if (used == cell || !map.CanStartStep(cell, null))
                 continue;
-            int score = 0;
-            if (firstMarker.HasValue)
-                score = -Distance(cell, firstMarker.Value);
-            else if (used.HasValue)
-                score = Distance(cell, used.Value);
+            int score = used.HasValue ? Distance(cell, used.Value) : 0;
             if (score <= bestScore)
                 continue;
             best = cell;
