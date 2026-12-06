@@ -2,14 +2,33 @@ using UnityEngine;
 
 internal enum MonsterPatternMark
 {
-    Arrow, Snow, Snowball
+    Arrow, Snow, Snowball, Yarn, MeteorTile, Meteor
 }
 
 /// <summary>패턴 테스트의 방향, 눈, 눈덩이를 그리는 공유 스프라이트다.</summary>
 internal static class MonsterPatternVisuals
 {
     private const int Size = 16;
-    private static readonly Sprite[] Sprites = new Sprite[3];
+    private static readonly Sprite[] Sprites = new Sprite[(int)MonsterPatternMark.Meteor + 1];
+    private static readonly string[] YarnPixels =
+    {
+        "................",
+        ".....dddddd.....",
+        "...ddrrrrrrdd...",
+        "..drrhhrrrrrrd..",
+        ".drrhrrddhhhrrd.",
+        ".drhrddrrrddhrd.",
+        ".drhdrrrrdrrhrd.",
+        ".drrdrrhhdrrhrd.",
+        ".drdrrhddrrhrrd.",
+        ".drrdhrrrdhrrrd.",
+        ".drrhrddhrrrrrd.",
+        "..drrhrrrhhrrd..",
+        "...ddrhhhrrdd...",
+        "..drrdddddd.....",
+        ".dhdd...........",
+        "..dd............",
+    };
 
     public static SpriteRenderer Create(Transform parent, MonsterPatternMark mark, int sortingOrder)
     {
@@ -50,6 +69,33 @@ internal static class MonsterPatternVisuals
 
     private static Color32 Pixel(MonsterPatternMark mark, int x, int y)
     {
+        if (mark == MonsterPatternMark.Yarn)
+        {
+            return YarnPixels[Size - 1 - y][x] switch
+            {
+                'd' => new Color32(91, 22, 30, 255),
+                'r' => new Color32(192, 38, 43, 255),
+                'h' => new Color32(255, 105, 88, 255),
+                _ => default,
+            };
+        }
+        if (mark == MonsterPatternMark.MeteorTile)
+        {
+            int edge = Mathf.Min(Mathf.Min(x, y), Mathf.Min(Size - 1 - x, Size - 1 - y));
+            return edge >= 1 ? new Color32(255, 255, 255, edge == 1 ? (byte)255 : (byte)104) : default;
+        }
+        if (mark == MonsterPatternMark.Meteor)
+        {
+            int headX = x - 6;
+            int headY = y - 4;
+            int headDistance = headX * headX + headY * headY;
+            if (headDistance <= 12)
+                return headDistance <= 4 ? new Color32(255, 248, 199, 255) : new Color32(255, 177, 45, 255);
+            int tailWidth = 3 - (y - 4) / 4;
+            return y >= 5 && Mathf.Abs(x - 6 - (y - 4) / 2) <= tailWidth
+                ? new Color32(255, 99, 28, 210) : default;
+        }
+
         int dy = Mathf.Abs(y * 2 - 15);
         if (mark == MonsterPatternMark.Arrow)
         {
