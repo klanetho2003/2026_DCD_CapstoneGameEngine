@@ -27,6 +27,18 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5e8243f6678b45c4b897da8010c09b1f
+    m_Address: Monster_Snowman
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d43c9d08363d4e5299b9eaf7d652e60f
+    m_Address: Monster_Slime
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 79c27a5f841556e4d9d950512bacf633, type: 2}
   m_SchemaSet:

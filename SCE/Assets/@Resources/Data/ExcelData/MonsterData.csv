@@ -17,7 +17,7 @@ templateID,creatureType,prefabName,InteractionSetId,StatDatas.sType,StatDatas.sV
 ,,,,,,,,,,,
 ,,,,,,,,,,,
 ,,,,,,,,,,,
-200,Monster,DEV_Mare_200,,MaxHp,100,MaxHp,CurrentHp,-1,DEV_temp_hurtbox,,Monster_TilePatrol
+200,Monster,DEV_Mare_200,,MaxHp,100,MaxHp,CurrentHp,-1,DEV_temp_hurtbox,,Monster_Slime
 ,,,,MaxMp,10,,,,,,
 ,,,,Atk,888,,,,,,
 ,,,,Def,0,,,,,,
@@ -35,7 +35,7 @@ templateID,creatureType,prefabName,InteractionSetId,StatDatas.sType,StatDatas.sV
 ,,,,CritDamage,1.5,,,,,,
 ,,,,,,,,,,,
 ,,,,,,,,,,,
-300,Monster,DEV_Elian,,MaxHp,100,MaxHp,CurrentHp,-1,DEV_temp_hurtbox,,Monster_TilePatrol
+300,Monster,DEV_Elian,,MaxHp,100,MaxHp,CurrentHp,-1,DEV_temp_hurtbox,,Monster_Snowman
 ,,,,MaxMp,10,,,,,,
 ,,,,Atk,888,,,,,,
 ,,,,Def,0,,,,,,

@@ -83,6 +83,7 @@ public sealed partial class InteractionEditorWindow
                 AddEntry(asset, _warningScratch[w], false, ParseCardIndex(_warningScratch[w], id));
 
             AddStateLinkEntries(asset); // 없는 상태 키(에러), 받는 규칙 없는 신호(경고)
+            AddStageLinkEntries(asset); // Stage 목록에 없는 StageId(경고)
         }
 
         _setList?.RefreshItems(); // Set별 배지

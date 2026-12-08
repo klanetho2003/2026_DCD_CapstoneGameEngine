@@ -47,6 +47,8 @@ public partial class MapManager
     public int PlayerTerritoryCount => _territory.PlayerTiles;
     /// <summary>현재 몬스터가 소유한 타일 수다.</summary>
     public int MonsterTerritoryCount => _territory.MonsterTiles;
+    /// <summary>타일 소유권이 바뀔 때마다 커지며 줄지 않는 번호다 (TileTerritory.Version).</summary>
+    public int TerritoryVersion => _territory.Version;
 
     /// <summary>현재 타일의 소유권을 선점 주체와 독립적으로 조회한다.</summary>
     /// <param name="cell">소유권을 조회할 타일의 정수 좌표다.</param>

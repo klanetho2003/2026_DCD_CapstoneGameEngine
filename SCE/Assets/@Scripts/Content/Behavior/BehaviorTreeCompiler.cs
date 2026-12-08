@@ -57,6 +57,7 @@ public sealed class BehaviorCompileContext
     private readonly List<BehaviorCompileMessage> _messages;
     private string _path = "";
     private BehaviorNode _node;
+    private Dictionary<Type, string> _singleNodes; // 트리에 하나만 둘 수 있는 노드 형식 → 먼저 밝힌 노드의 자리 (TryClaimSingle이 처음 쓸 때 만든다)
 #if UNITY_EDITOR
     internal List<BehaviorKeyFieldInfo> KeyFields; // 편집기 — ResolveKey가 밝힌 키 칸을 모은다 (CollectKeyFields만 둔다, 게임 컴파일은 null)
 #endif
@@ -92,6 +93,21 @@ public sealed class BehaviorCompileContext
     public void Warning(string field, string message)
     {
         Add(EBehaviorMessageSeverity.Warning, _path, _node, field, message);
+    }
+
+    /// <summary>
+    /// 트리에 하나만 둘 수 있는 노드가 Compile에서 부른다 — 이 컴파일에서 그 형식을 처음 밝히면 true,
+    /// 이미 밝힌 노드가 있으면 false와 그 노드의 자리 (firstPath). O(1)
+    /// </summary>
+    public bool TryClaimSingle(BehaviorNode node, out string firstPath)
+    {
+        _singleNodes ??= new Dictionary<Type, string>();
+        Type type = node.GetType();
+        if (_singleNodes.TryGetValue(type, out firstPath))
+            return false;
+        _singleNodes.Add(type, _path);
+        firstPath = null;
+        return true;
     }
 
     /// <summary>

@@ -2,13 +2,6 @@ using System;
 using System.Text;
 using Newtonsoft.Json;
 
-/// <summary>패턴 몬스터의 종류 — 라운드 패턴 시간표 (MonsterPatternSchedule)가 종류마다 다르다</summary>
-public enum MonsterPatternKind : byte
-{
-    Slime,
-    Snowman,
-}
-
 /// <summary>
 /// 패턴 몬스터 — 몸이 라운드 패턴 시간표를 받았거나 분열체다 (IBehaviorPatternAgent.UsesPatterns). 패턴 몸이 아니면 거짓.
 /// 한 생애 동안 바뀌지 않아 지켜볼 필요가 없다. O(1)
@@ -20,28 +13,6 @@ public sealed class BehaviorPatternActiveDecorator : BehaviorDecorator
     protected override bool CalculateRawConditionValue(BehaviorTreeRunner runner)
     {
         return runner.Agent is IBehaviorPatternAgent agent && agent.UsesPatterns;
-    }
-}
-
-/// <summary>패턴 종류 — 몸이 받은 시간표가 kind의 것이다 (분열체는 슬라임). 패턴 몬스터가 아니면 거짓. 한 생애 동안 바뀌지 않는다. O(1)</summary>
-[Serializable]
-[BehaviorNode("PatternKind", "패턴 종류", "라운드 패턴 시간표가 kind (Slime · Snowman)의 것이다", Category = "Pattern")]
-public sealed class BehaviorPatternKindDecorator : BehaviorDecorator
-{
-    /// <summary>참이 되는 종류</summary>
-    [JsonProperty("kind")] public MonsterPatternKind Kind = MonsterPatternKind.Slime;
-
-    public override void Compile(BehaviorCompileContext context)
-    {
-        if (Enum.IsDefined(typeof(MonsterPatternKind), Kind) == false)
-            context.Error("kind", $"모르는 값 {(int)Kind}");
-    }
-
-    protected override bool CalculateRawConditionValue(BehaviorTreeRunner runner)
-    {
-        if (runner.Agent is IBehaviorPatternAgent agent && agent.UsesPatterns)
-            return (agent.PatternPlan.IsSnowman ? MonsterPatternKind.Snowman : MonsterPatternKind.Slime) == Kind;
-        return false;
     }
 }
 

@@ -9,4 +9,7 @@ public interface IBehaviorTileAgent : IBehaviorAgent
 
     /// <summary>도착 기록 · 세 바퀴 순환 · 탈출 예고 · BFS 이탈 · 봉쇄 대기 (몬스터마다 하나)</summary>
     MonsterEscapeTracker EscapeTracker { get; }
+
+    /// <summary>둘레 몬스터 땅 판정 · 가장 가까운 몬스터 땅 밖 칸까지의 길 (몬스터마다 하나)</summary>
+    MonsterTerritorySeeker TerritorySeeker { get; }
 }

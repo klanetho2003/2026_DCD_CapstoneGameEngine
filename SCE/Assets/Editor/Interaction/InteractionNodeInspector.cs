@@ -7,11 +7,19 @@ using UnityEngine.UIElements;
 /// <summary>
 /// 선택된 노드의 파라미터 뷰를 SerializedProperty에서 자동 생성한다.
 /// 노드에 필드를 추가하면 툴 수정 없이 UI가 따라온다 (확장성의 핵심).
-/// 중첩 SerializeReference 필드(NotCondition.Inner)는 타입 선택 버튼을 함께 그린다.
+/// 중첩 SerializeReference 필드(NotCondition.Inner · 라운드 기믹 효과의 Period)는 타입 선택 버튼을 함께 그린다 — 필드의 선언 형식으로 조건 · 효과 · 주기 부품 목록을 고른다.
 /// 특정 필드만 전용 칸이 필요하면 fieldOverride로 바꾼다 — 나머지 필드는 여전히 자동 생성된다.
 /// </summary>
 public static class InteractionNodeInspector
 {
+    /// <summary>중첩 SerializeReference 필드가 받는 종류 — 필드의 선언 형식으로 정한다.</summary>
+    private enum ENestedKind
+    {
+        Condition,
+        Effect,
+        Period, // 효과 안에 끼우는 주기 부품 — 꼭 있어야 해서 비우기 단추가 없다
+    }
+
     /// <param name="fieldOverride">
     /// [8-C] (필드를 가진 노드, 필드) → 전용 UI. null을 돌려주면 기본 칸(PropertyField)을 쓴다.
     /// 이 클래스는 어떤 필드가 특별한지 모른다 — 그 지식은 넘기는 쪽(창)에 있다.
@@ -105,7 +113,7 @@ public static class InteractionNodeInspector
                                                             Func<object, SerializedProperty, VisualElement> fieldOverride)
     {
         string path = prop.propertyPath;
-        bool isCondition = IsConditionField(prop);
+        ENestedKind kind = KindOf(prop);
         object current = prop.managedReferenceValue;
         string currentKey = current != null && InteractionNodeRegistry.TryGetKey(current.GetType(), out string registeredKey)
             ? registeredKey
@@ -129,7 +137,7 @@ public static class InteractionNodeInspector
         pick = new Button(() =>
         {
             Rect rect = GUIUtility.GUIToScreenRect(pick.worldBound);
-            InteractionNodePicker.Show(rect, isCondition, currentKey, key =>
+            ShowPicker(rect, kind, currentKey, key =>
             {
                 // 패널이 다시 그려졌으면 무시. 지금과 같은 종류를 고른 경우도 무시 — 새 노드로 바꾸면 파라미터만 초기화된다
                 if (pick.panel == null || key == currentKey)
@@ -140,7 +148,7 @@ public static class InteractionNodeInspector
                 if (target == null)
                     return;
 
-                target.managedReferenceValue = CreateNode(key, isCondition);
+                target.managedReferenceValue = CreateNode(key, kind);
                 so.ApplyModifiedProperties();
                 onStructureChanged?.Invoke();
             });
@@ -148,7 +156,7 @@ public static class InteractionNodeInspector
         { text = current != null ? DescribeShort(current) : "(비어 있음) 선택…" };
         row.Add(pick);
 
-        if (current != null)
+        if (current != null && kind != ENestedKind.Period)
         {
             row.Add(new Button(() =>
             {
@@ -168,19 +176,39 @@ public static class InteractionNodeInspector
         return box;
     }
 
-    private static object CreateNode(string key, bool isCondition)
+    private static object CreateNode(string key, ENestedKind kind)
     {
-        if (isCondition)
-            return InteractionNodeRegistry.TryCreateCondition(key, out InteractionCondition c) ? c : null;
-        return InteractionNodeRegistry.TryCreateEffect(key, out InteractionEffect e) ? e : null;
+        switch (kind)
+        {
+            case ENestedKind.Condition:
+                return InteractionNodeRegistry.TryCreateCondition(key, out InteractionCondition c) ? c : null;
+            case ENestedKind.Period:
+                return InteractionNodeRegistry.TryCreatePeriod(key, out RoundEventPeriod p) ? p : null;
+            default:
+                return InteractionNodeRegistry.TryCreateEffect(key, out InteractionEffect e) ? e : null;
+        }
     }
 
-    /// <summary>필드 선언 타입으로 조건/효과를 구분한다. 값이 null이어도 판정 가능.</summary>
-    private static bool IsConditionField(SerializedProperty prop)
+    /// <summary>종류에 맞는 등록소 목록으로 고르기 팝업을 연다.</summary>
+    private static void ShowPicker(Rect rect, ENestedKind kind, string currentKey, Action<string> onPick)
+    {
+        if (kind == ENestedKind.Period)
+            InteractionNodePicker.Show(rect, InteractionNodeRegistry.PeriodInfos, "주기 부품 — 이름·키·설명으로 검색", currentKey, onPick);
+        else
+            InteractionNodePicker.Show(rect, kind == ENestedKind.Condition, currentKey, onPick);
+    }
+
+    /// <summary>필드 선언 타입으로 조건 · 효과 · 주기 부품을 구분한다. 값이 null이어도 판정 가능.</summary>
+    private static ENestedKind KindOf(SerializedProperty prop)
     {
         string typeName = prop.managedReferenceFieldTypename; // "<assembly> <type>"
-        return string.IsNullOrEmpty(typeName) == false
-            && typeName.EndsWith(nameof(InteractionCondition), StringComparison.Ordinal);
+        if (string.IsNullOrEmpty(typeName))
+            return ENestedKind.Effect;
+        if (typeName.EndsWith(nameof(InteractionCondition), StringComparison.Ordinal))
+            return ENestedKind.Condition;
+        if (typeName.EndsWith(nameof(RoundEventPeriod), StringComparison.Ordinal))
+            return ENestedKind.Period;
+        return ENestedKind.Effect;
     }
 
     private static string DescribeShort(object node)

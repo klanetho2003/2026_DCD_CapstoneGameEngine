@@ -54,6 +54,32 @@ public readonly struct InteractionSignalRaise
     }
 }
 
+/// <summary>상호작용이 Stage를 지정하는 위치 1곳 (스테이지 · 라운드 조건). 받는 쪽은 Stage 목록(StageCatalog)의 StageId.</summary>
+public readonly struct InteractionStageRead
+{
+    public readonly string FilePath;
+    public readonly string SetId;
+    public readonly int InteractionIndex;
+    public readonly string InteractionId;
+    public readonly int ConditionIndex;  // Conditions 배열의 순번 (묶음 조건 안쪽이면 그 묶음의 순번)
+    public readonly bool IsNested;       // Not 같은 묶음 조건 안쪽에 있는가
+    public readonly int StageId;
+    public readonly ERound Round;
+
+    public InteractionStageRead(string filePath, string setId, int interactionIndex, string interactionId,
+                                int conditionIndex, bool isNested, int stageId, ERound round)
+    {
+        FilePath = filePath;
+        SetId = setId;
+        InteractionIndex = interactionIndex;
+        InteractionId = interactionId;
+        ConditionIndex = conditionIndex;
+        IsNested = isNested;
+        StageId = stageId;
+        Round = round;
+    }
+}
+
 /// <summary>상호작용 폴더를 훑은 결과.</summary>
 public sealed class InteractionReferenceScan
 {
@@ -61,6 +87,7 @@ public sealed class InteractionReferenceScan
     public bool FolderExists;
     public readonly List<InteractionKeyRead> KeyReads = new List<InteractionKeyRead>();
     public readonly List<InteractionSignalRaise> SignalRaises = new List<InteractionSignalRaise>();
+    public readonly List<InteractionStageRead> StageReads = new List<InteractionStageRead>();
     public readonly List<string> UnreadableFiles = new List<string>(); // "파일 이름: 사유" — 이 파일들의 참조는 알 수 없다
 
     public void Clear()
@@ -69,12 +96,13 @@ public sealed class InteractionReferenceScan
         FolderExists = false;
         KeyReads.Clear();
         SignalRaises.Clear();
+        StageReads.Clear();
         UnreadableFiles.Clear();
     }
 }
 
 /// <summary>
-/// 상호작용 JSON에서 상태 시스템과 닿는 지점을 수집한다 — 읽기 전용, 상호작용 파일은 절대 쓰지 않는다.
+/// 상호작용 JSON에서 상태 시스템 · Stage 목록과 닿는 지점을 수집한다 — 읽기 전용, 상호작용 파일은 절대 쓰지 않는다.
 /// 묶음 노드(Not 등) 안쪽은 필드 타입을 보고 내려가므로, 새 묶음 노드(And/Or 등)가 생겨도 이 코드를 고치지 않아도 된다.
 /// </summary>
 public static class InteractionReferenceScanner
@@ -171,6 +199,11 @@ public static class InteractionReferenceScanner
         {
             result.SignalRaises.Add(new InteractionSignalRaise(owner.FilePath, owner.SetId, owner.InteractionIndex, owner.InteractionId,
                 topIndex, raiseSignal.SignalId));
+        }
+        else if (node is StageRoundCondition stageRound)
+        {
+            result.StageReads.Add(new InteractionStageRead(owner.FilePath, owner.SetId, owner.InteractionIndex, owner.InteractionId,
+                topIndex, depth > 0, stageRound.StageId, stageRound.Round));
         }
 
         // 안쪽에 노드를 품은 필드(단일 또는 배열·목록)를 따라 내려간다

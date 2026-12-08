@@ -57,6 +57,8 @@ public static class InteractionValidator
             {
                 if (def.EffectPrototypes[e] == null)
                     errors.Add($"{where}: Effects[{e}] null");
+                else if (def.Mode != EActivationMode.Latched && def.EffectPrototypes[e].RequiresLatched)
+                    errors.Add($"{where}: Effects[{e}] {def.EffectPrototypes[e].GetType().Name}은 Latched 전용 — Fire는 끄는 때가 없어 되돌아가지 않음");
             }
                 
 

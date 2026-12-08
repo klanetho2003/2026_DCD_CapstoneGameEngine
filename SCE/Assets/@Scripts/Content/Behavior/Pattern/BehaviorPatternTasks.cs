@@ -1,5 +1,6 @@
 using System;
 using Newtonsoft.Json;
+using UnityEngine;
 
 /// <summary>
 /// 패턴 순찰 — 이 가지가 이어지는 동안 한 칸씩 순찰한다 (끝나지 않는다 — 조건이 바뀌어 끊길 때까지).
@@ -130,25 +131,33 @@ public sealed class BehaviorPatternSplitPatrolTask : BehaviorTask
 }
 
 /// <summary>
-/// 돌진 — 이 가지가 이어지는 동안 돌진을 되풀이한다 (끝나지 않는다). 시선 방향에 telegraphSeconds초 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 가고,
-/// 막히면 한 번 반대로 튕긴다 (튕긴 뒤에도 막히면 끝). 끝나면 recoverySeconds 쉬고 다시 돌진한다. 시작할 때 순찰 순환 · 탈출 기록을 비운다.
-/// 돌진 중에는 구간이 바뀌지 않는다 (패턴 구간은 돌진이 끝난 뒤 바뀐다). 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 미룬다
+/// 돌진 — 시간표 구간 하나에서 count번까지 돌진한다. 시선 방향에 telegraphSeconds초 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 가고,
+/// 막히면 오른쪽 → 뒤 → 왼쪽 가운데 처음 갈 수 있는 방향으로 남은 칸을 이어 간다 (꺾은 뒤 한 칸도 못 가고 또 막히면 끝). 끝나면 recoverySeconds 쉬고 다음 돌진을 한다.
+/// 이번 구간의 count번째 돌진이 끝나면 성공하고, 이번 구간에 이미 count번 했으면 들어오자마자 실패한다 (Selector는 다음 가지로 넘어간다). count가 0이면 끝나지 않는다.
+/// 돌진 수는 몸이 구간마다 센다 (MonsterPatternActions.DashesInSegment) — 다른 가지가 끼어들었다 돌아와도 이어서 세고, 같은 구간이 이어지면 하나로 본다.
+/// 돌진을 시작하는 실행은 순찰 순환 · 탈출 기록을 비운다. 돌진 중에는 구간이 바뀌지 않는다 (패턴 구간은 돌진이 끝난 뒤 바뀐다). 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 미룬다.
+/// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternDash", "돌진", "예고 뒤 cells칸을 빠르게 돌진하고 회복 뒤 되풀이 — 끝나지 않는다", Category = "Pattern")]
+[BehaviorNode("PatternDash", "돌진", "예고 뒤 cells칸을 빠르게 돌진하고 회복 뒤 되풀이 — 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
 public sealed class BehaviorPatternDashTask : BehaviorTask
 {
-    /// <summary>돌진할 칸 수</summary>
+    [Tooltip("돌진할 칸 수 — 1 이상")]
     [JsonProperty("cells")] public BehaviorInt Cells = new BehaviorInt(7);
 
-    /// <summary>화살표를 보이는 예고 시간 (초)</summary>
+    [Tooltip("차징 시간 (초) — 돌진하기로 한 뒤 화살표를 보이며 제자리에서 기다리는 시간. 끝나면 출발한다 (기절 등으로 묶여 있으면 풀린 뒤). 0 이상")]
     [JsonProperty("telegraphSeconds")] public BehaviorFloat TelegraphSeconds = new BehaviorFloat(1f);
 
-    /// <summary>기본 칸 이동 속도에 곱할 배율 — 0보다 커야 한다</summary>
+    [Tooltip("돌진 속도 배율 — 0보다 커야 한다. 1이면 플레이어의 지금 이동 속도와 같다")]
     [JsonProperty("speedMultiplier")] public BehaviorFloat SpeedMultiplier = new BehaviorFloat(3f);
 
-    /// <summary>돌진이 끝난 뒤 다음 돌진까지 쉬는 시간 (초)</summary>
+    [Tooltip("회복 시간 (초) — 돌진이 끝난 뒤 다음 행동 (다음 돌진 포함)을 시작하기까지 쉬는 시간. 0 이상")]
     [JsonProperty("recoverySeconds")] public BehaviorFloat RecoverySeconds = new BehaviorFloat(0.5f);
+
+    [Tooltip("돌진 횟수 — 시간표 구간 하나에서 시작할 돌진 수. 다 하면 이 노드가 끝난다 (마지막 돌진이 끝나면 성공, 그 구간에 다시 들어오면 실패). 0이면 끝나지 않는다 (구간이 바뀔 때까지 되풀이)")]
+    [JsonProperty("count")] public BehaviorInt Count = new BehaviorInt(3);
+
+    public override int MemorySlotCount => 1;
 
     public override void Compile(BehaviorCompileContext context)
     {
@@ -156,26 +165,47 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
         context.Resolve(ref TelegraphSeconds, "telegraphSeconds");
         context.Resolve(ref SpeedMultiplier, "speedMultiplier");
         context.Resolve(ref RecoverySeconds, "recoverySeconds");
+        context.Resolve(ref Count, "count");
         BehaviorPatternChecks.Positive(context, Cells, "cells");
         BehaviorPatternChecks.NotNegative(context, TelegraphSeconds, "telegraphSeconds");
         BehaviorPatternChecks.Positive(context, SpeedMultiplier, "speedMultiplier");
         BehaviorPatternChecks.NotNegative(context, RecoverySeconds, "recoverySeconds");
+        BehaviorPatternChecks.NotNegative(context, Count, "count");
     }
 
     public override EBehaviorStatus OnStart(BehaviorTreeRunner runner)
     {
+        if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) && IsUsedUp(runner, actions))
+            return EBehaviorStatus.Failure;
         if (runner.Agent is IBehaviorPatternAgent agent && agent.UsesPatterns)
             agent.EscapeTracker.Reset();
+        runner.Memory(this).Int0 = 0;
         return OnUpdate(runner);
     }
 
+    /// <summary>돌진 중이면 기다리고, 이번 구간의 돌진 수를 다 썼으면 끝 (이번 실행에서 돌진했으면 성공), 아니면 지난 행동의 기다림이 끝났을 때 다음 돌진을 시작한다</summary>
     public override EBehaviorStatus OnUpdate(BehaviorTreeRunner runner)
     {
         if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) == false)
             return EBehaviorStatus.Failure;
-        if (actions.TickDash() && actions.IsReady())
+        if (actions.TickDash() == false)
+            return EBehaviorStatus.Running;
+        ref BehaviorNodeMemory memory = ref runner.Memory(this);
+        if (IsUsedUp(runner, actions))
+            return memory.Int0 == 1 ? EBehaviorStatus.Success : EBehaviorStatus.Failure;
+        if (actions.IsReady())
+        {
             actions.BeginDash(Cells.Get(runner), TelegraphSeconds.Get(runner), SpeedMultiplier.Get(runner), RecoverySeconds.Get(runner));
+            memory.Int0 = 1;
+        }
         return EBehaviorStatus.Running;
+    }
+
+    /// <summary>이번 구간에 count번을 다 돌진했는가 — count가 0이면 늘 false, 키 값이 음수면 한 번으로 본다</summary>
+    private bool IsUsedUp(BehaviorTreeRunner runner, MonsterPatternActions actions)
+    {
+        int count = Count.Get(runner);
+        return count != 0 && actions.DashesInSegment >= Math.Max(count, 1);
     }
 
     public override EBehaviorAbortResult OnAbort(BehaviorTreeRunner runner)
@@ -289,6 +319,13 @@ internal static class BehaviorPatternChecks
     public static void NotNegative(BehaviorCompileContext context, BehaviorFloat value, string field)
     {
         if (value.UsesKey == false && (value.Value >= 0f) == false)
+            context.Error(field, "0 이상이어야 한다");
+    }
+
+    /// <summary>키를 쓰지 않는 값이면 0 이상이어야 한다</summary>
+    public static void NotNegative(BehaviorCompileContext context, BehaviorInt value, string field)
+    {
+        if (value.UsesKey == false && value.Value < 0)
             context.Error(field, "0 이상이어야 한다");
     }
 

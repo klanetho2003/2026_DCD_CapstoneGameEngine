@@ -43,6 +43,8 @@ public sealed class TileTerritory
     public bool HasRound { get; private set; }
     /// <summary>현재 라운드에서 점령과 탈취를 허용하는지 나타낸다.</summary>
     public bool IsOpen { get; private set; }
+    /// <summary>소유권이 바뀔 때마다 커지며 줄지 않는 번호다 — 소유권을 근거로 기억한 판정을 다시 해야 하는지 비교한다.</summary>
+    public int Version { get; private set; }
 
     /// <summary>기록이 없는 칸은 중립으로 간주하여 현재 소유권을 조회한다.</summary>
     /// <param name="cell">소유권을 조회할 타일 좌표다.</param>
@@ -76,6 +78,7 @@ public sealed class TileTerritory
         else if (previous == TileOwner.Monster)
             MonsterTiles--;
         _owners[cell] = owner;
+        Version++;
         if (owner == TileOwner.Player)
             PlayerTiles++;
         else
@@ -91,6 +94,7 @@ public sealed class TileTerritory
         if (!IsOpen || !_owners.TryGetValue(cell, out TileOwner owner))
             return false;
         _owners.Remove(cell);
+        Version++;
         if (owner == TileOwner.Player)
             PlayerTiles--;
         else if (owner == TileOwner.Monster)
@@ -109,6 +113,7 @@ public sealed class TileTerritory
     public void Clear()
     {
         _owners.Clear();
+        Version++;
         PlayerTiles = 0;
         MonsterTiles = 0;
         HasRound = false;

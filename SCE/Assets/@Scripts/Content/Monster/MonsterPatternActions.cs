@@ -61,6 +61,8 @@ public sealed class MonsterPatternActions
     private float _dashReadyAt;
     private float _dashSpeedMultiplier;
     private float _dashRecoverySeconds;
+    /// <summary>이번 시간표 구간에서 시작한 돌진 수다 — 구간이 바뀌면 (ApplySchedule) 0부터 센다.</summary>
+    private int _dashesInSegment;
 
     private SnowPhase _snow;
     private int _snowIndex;
@@ -85,6 +87,8 @@ public sealed class MonsterPatternActions
     public bool IsCheckmated { get; private set; }
     /// <summary>돌진 예고나 돌진 이동 중인지 나타낸다.</summary>
     public bool IsDashing => _dash != DashPhase.None;
+    /// <summary>이번 시간표 구간에서 시작한 돌진 수다 — 돌진 노드가 구간마다 정한 횟수를 넘지 않게 본다.</summary>
+    public int DashesInSegment => _dashesInSegment;
     /// <summary>눈덩이 예고 · 구르기 · 기절 중인지 나타낸다.</summary>
     public bool IsSnowballing => _snow != SnowPhase.None;
     /// <summary>돌진 · 눈덩이 중이라 시간표 구간이 바뀌지 않고 유인을 맡지 않는지 나타낸다.</summary>
@@ -127,6 +131,7 @@ public sealed class MonsterPatternActions
         _lastTickAt = 0f;
         _stepLeavesSnow = false;
         _dash = DashPhase.None;
+        _dashesInSegment = 0;
         _snow = SnowPhase.None;
         _isClone = false;
         _isSplitBody = false;
@@ -146,7 +151,7 @@ public sealed class MonsterPatternActions
         return deltaTime;
     }
 
-    /// <summary>시간표의 지금 구간을 따른다 — 구간이 바뀌었으면 막힘 재시도 · 돌진 회복 · 눈덩이 재시도 기다림을 지금으로 당긴다.</summary>
+    /// <summary>시간표의 지금 구간을 따른다 — 구간이 바뀌었으면 막힘 재시도 · 돌진 회복 · 눈덩이 재시도 기다림을 지금으로 당기고, 구간의 돌진 수를 0부터 센다.</summary>
     public void ApplySchedule()
     {
         MonsterPattern slot = _owner.PatternPlan.At(Now);
@@ -154,6 +159,7 @@ public sealed class MonsterPatternActions
             return;
         CurrentPattern = slot;
         _readyAt = Now;
+        _dashesInSegment = 0;
     }
 
     /// <summary>새 행동을 시작할 수 있는지 — 행동 잠금 (스킬 · 기절 · 강제 이동)이 아니고, 한 칸을 기다리지 않으며, 기다림이 끝났다.</summary>
@@ -163,7 +169,7 @@ public sealed class MonsterPatternActions
     }
 
     /// <summary>
-    /// 도착 없이 끝난 한 칸 (양보 · 물리 정체)을 처리한다 — 눈덩이로 구르던 칸이면 기절하고, 돌진 칸이면 반대로 튕기며, 탈출 중이면 경로를 다시 찾는다.
+    /// 도착 없이 끝난 한 칸 (양보 · 물리 정체)을 처리한다 — 눈덩이로 구르던 칸이면 기절하고, 돌진 칸이면 오른쪽으로 돌아 남은 돌진을 이어 가며 (Bounce), 탈출 중이면 경로를 다시 찾는다.
     /// 분열 상태에서 막힌 칸 · 양보한 칸이면 충돌로 세고, 분열이 끝나지 않았으면 잠시 뒤에 다시 정한다.
     /// </summary>
     public void OnStepCancelled()
@@ -447,7 +453,8 @@ public sealed class MonsterPatternActions
     #region 돌진
     /// <summary>
     /// 돌진을 시작한다 — 지금 시선 방향에 telegraphSeconds초 동안 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 간다.
-    /// 막히면 한 번 반대로 튕기고, 튕긴 뒤에도 막히면 남은 칸과 상관없이 끝낸다. 끝나면 recoverySeconds 뒤에 다음 행동을 시작할 수 있다.
+    /// 막히면 바라보는 방향에서 오른쪽으로 90도씩 돌며 (오른쪽 → 뒤 → 왼쪽) 처음 갈 수 있는 방향으로 남은 칸을 이어 간다 (Bounce).
+    /// 세 방향이 모두 막혔거나, 돈 뒤 한 칸도 도착하지 못하고 또 막히면 남은 칸과 상관없이 끝낸다. 끝나면 recoverySeconds 뒤에 다음 행동을 시작할 수 있다.
     /// </summary>
     /// <param name="cells">갈 칸 수다.</param>
     /// <param name="telegraphSeconds">화살표를 보일 예고 시간(초)이다.</param>
@@ -462,6 +469,7 @@ public sealed class MonsterPatternActions
         _dashRecoverySeconds = recoverySeconds;
         _dash = DashPhase.Warning;
         _dashReadyAt = Now + telegraphSeconds;
+        _dashesInSegment++;
         _presentation.ShowDashArrow(_stepper.CurrentCell, _dashDirection);
     }
 

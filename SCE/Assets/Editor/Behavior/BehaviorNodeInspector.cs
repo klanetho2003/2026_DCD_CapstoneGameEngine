@@ -173,7 +173,7 @@ public static class BehaviorNodeInspector
     {
         VisualElement row = FieldContainer(field.JsonKey);
         Type type = field.Info.FieldType;
-        string tooltip = "JSON: " + field.JsonKey;
+        string tooltip = FieldTooltip(field);
         BehaviorBlackboardKey[] keys = document.Tree.Keys;
         VisualElement shown; // 칸 (잠그면 이것을)
         if (type == typeof(BehaviorKeySelector))
@@ -218,6 +218,14 @@ public static class BehaviorNodeInspector
             ShowUnused(row, shown, unused);
         row.Add(IssueLine(field.JsonKey));
         return row;
+    }
+
+    /// <summary>칸 이름표의 마우스 설명 — 필드에 [Tooltip]이 있으면 첫 줄에 그 설명, 다음 줄에 JSON 키. 없으면 JSON 키만</summary>
+    private static string FieldTooltip(BehaviorNodeFields.Field field)
+    {
+        var description = (TooltipAttribute)Attribute.GetCustomAttribute(field.Info, typeof(TooltipAttribute));
+        string json = "JSON: " + field.JsonKey;
+        return description != null && string.IsNullOrEmpty(description.tooltip) == false ? description.tooltip + "\n" + json : json;
     }
 
     /// <summary>[키로]가 막힌 까닭 — 그 칸 아래에 검사 줄과 따로 (검사 줄의 문장을 가리지 않게). 뺐으면 (null) 그대로 — 창이 패널을 다시 만든다</summary>

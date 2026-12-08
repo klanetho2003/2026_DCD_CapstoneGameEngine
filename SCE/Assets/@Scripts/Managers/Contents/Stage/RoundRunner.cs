@@ -9,7 +9,7 @@ using static Define;
 /// 종료 조건: 누적 시간이 duration에 도달 (Tick이 판정).
 /// 종료 처리: 웨이브 중단 → 남은 몬스터 디스폰 → onRoundEnded 통지 1회.
 ///
-/// 패턴 테스트 스테이지에서는 Begin에 받은 스테이지와 라운드로 출현 구성과 행동 시간표를 설정한다.
+/// 패턴 테스트 스테이지에서는 Begin에 받은 스테이지와 라운드로 출현 구성을 설정한다. 스폰한 몬스터는 그 스테이지와 라운드의 행동 시간표를 자기 트리에서 받는다.
 /// 웨이브 진행(전멸 → 다음 웨이브)은 기존 WaveRunner를 그대로 쓴다.
 /// </summary>
 public sealed class RoundRunner
@@ -18,6 +18,7 @@ public sealed class RoundRunner
 
     private readonly WaveRunner _waveRunner = new();
     private readonly List<CombatCreature> _waveSpawns = new(); // 현재 웨이브의 몬스터 — 재사용
+    private readonly List<(string TreeId, MonsterPatternPlan Plan)> _patternLogPlans = new(); // 편집기 — 이번 라운드에 스폰한 몬스터가 받은 트리별 시간표 (전환 예고 로그) — 재사용
 
     // WaveRunner에 넘길 delegate. 생성 시 1회만 만든다 (메서드 그룹을 매번 넘기면 그때마다 할당된다)
     private readonly Func<IReadOnlyList<SpawnInfo>, IReadOnlyList<CombatCreature>> _spawnWave;
@@ -71,6 +72,7 @@ public sealed class RoundRunner
 
         _patternStage = stageId;
         _round = round;
+        _patternLogPlans.Clear();
         if (MonsterPatternSchedule.HasStage(stageId))
             content = MonsterPatternSchedule.BuildWave(stageId, content, Managers.Map);
         _waveRunner.SetInfo(content, _spawnWave, _onAllWavesCleared);
@@ -85,7 +87,7 @@ public sealed class RoundRunner
 
         double previousElapsed = _elapsed;
         _elapsed += deltaTime;
-        MonsterPatternSchedule.LogUpcomingChange(_patternStage, _round, previousElapsed, _elapsed, _duration);
+        MonsterPatternSchedule.LogUpcomingChange(_patternLogPlans, previousElapsed, _elapsed, _duration);
         _onRoundTick?.Invoke((float)Math.Min(_elapsed, _duration));
         if (_elapsed < _duration)
             return;
@@ -132,7 +134,10 @@ public sealed class RoundRunner
             if (CreatureSpawnHelper.Spawn(info, LOG_CONTEXT) is CombatCreature combat)
             {
                 if (combat is MonsterBase monster)
-                    monster.ConfigurePatterns(MonsterPatternSchedule.GetPlan(_patternStage, _round, info.DataId));
+                {
+                    monster.ConfigurePatterns(_patternStage, _round);
+                    MonsterPatternSchedule.NotePlanForLog(_patternLogPlans, monster.BehaviorTreeId, monster.PatternPlan);
+                }
                 _waveSpawns.Add(combat);
             }
         }

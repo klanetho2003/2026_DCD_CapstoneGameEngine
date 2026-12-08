@@ -4,7 +4,8 @@ using UnityEngine;
 
 /// <summary>
 /// BFS로 시작 칸에서 가장 가까운 목적지 칸을 찾는다 — 탈출은 기록 타일의 통과를 허용하면서 기록 밖의 가장 가까운 타일까지의 경로를,
-/// 스폰은 차 있는 칸을 지나 가장 가까운 빈 칸을 구한다 (CreatureSpawnHelper). 두 탐색이 같은 본체(Search)를 쓴다.
+/// 스폰은 차 있는 칸을 지나 가장 가까운 빈 칸을 (CreatureSpawnHelper), 몬스터 땅 밖 찾기는 몬스터 땅이 아닌 가장 가까운 칸까지의 경로를 구한다 (MonsterTerritorySeeker).
+/// 세 탐색이 같은 본체(Search)를 쓴다.
 /// </summary>
 public sealed class MonsterEscapePathfinder
 {
@@ -44,6 +45,21 @@ public sealed class MonsterEscapePathfinder
         Func<Vector2Int, bool> canPass, out Vector2Int goal)
     {
         return Search(start, null, isGoal, canPass, out goal);
+    }
+
+    /// <summary>통과할 수 있는 칸을 따라 시작 칸에서 가장 가까운, 조건을 만족하는 칸까지의 경로를 찾는다 (시작 칸 자신은 보지 않는다). 같은 거리면 위, 오른쪽, 아래, 왼쪽 순서다. O(칸 수)</summary>
+    /// <param name="start">탐색을 시작할 칸이다.</param>
+    /// <param name="isGoal">목적지로 삼을 칸인지 판정한다.</param>
+    /// <param name="canPass">탐색이 지나갈 수 있는 칸인지 판정한다.</param>
+    /// <param name="path">시작 칸을 제외한 이동 순서로 채우며 실패하면 비운다.</param>
+    public bool TryFindPathToNearest(Vector2Int start, Func<Vector2Int, bool> isGoal,
+        Func<Vector2Int, bool> canPass, List<Vector2Int> path)
+    {
+        path.Clear();
+        if (!Search(start, null, isGoal, canPass, out Vector2Int goal))
+            return false;
+        BuildPath(start, goal, path);
+        return true;
     }
 
     /// <summary>정사각형 밖의 가장 가까운 목적지를 우선하며, 없으면 안쪽에서 경로가 가장 긴 목적지를 찾는다.</summary>

@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+using UnityEngine;
+
+/// <summary>
+/// 켜져 있는 동안 라운드에 털실이 돌아오게 하는 효과다. Latched 전용 — 꺼지면 털실 규칙이 빠지고 놓인 털실도 거둔다.
+/// 여러 털실 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
+/// </summary>
+[Serializable]
+[InteractionNode("RoundYarn", "털실", "켜져 있는 동안 주기마다 털실이 없으면 플레이어 둘레 놓는 범위 안의 빈 칸에 털실을 놓는다 — 털실 칸에 먼저 닿은 쪽의 땅이 된다: 몬스터가 닿으면 점령 범위가 몬스터 땅, 플레이어가 닿으면 플레이어 땅 (눈 칸은 눈만 치운다). Latched 전용")]
+public sealed class RoundYarnEffect : InteractionEffect, IInteractionNodeLoadHook
+{
+    [Tooltip("털실이 돌아오는 주기 — 초 주기 또는 걸음 주기. 차례가 왔을 때 털실이 이미 있으면 그 차례는 건너뛴다")]
+    [JsonProperty("period"), SerializeReference]
+    public RoundEventPeriod Period = new PlayerStepsPeriod();
+
+    [Tooltip("털실을 놓는 범위 — 털실 차례가 온 때 플레이어가 있는 칸 기준. 플레이어가 갈 수 있는 빈 칸 가운데 하나를 고른다 (플레이어 칸은 빠지므로 반지름 0이면 놓이지 않는다)")]
+    [JsonProperty("spawnRange")]
+    public TileRange SpawnRange = new TileRange();
+
+    [Tooltip("털실 칸에 닿은 쪽(몬스터 · 플레이어)의 땅이 되는 범위 — 털실 칸 기준. 플레이어가 닿으면 눈 칸은 눈만 치운다 (두 번 밟아야 뺏는 규칙)")]
+    [JsonProperty("captureRange")]
+    public TileRange CaptureRange = new TileRange();
+
+    [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
+
+    [JsonIgnore] public override bool RequiresLatched { get { return true; } }
+
+    /// <summary>JSON을 손으로 고쳐 들어온 빈 부품 · 잘못된 값을 로드 때 막는다.</summary>
+    public void OnLoad(StateKeyRegistry stateKeys, string where, List<string> errors)
+    {
+        RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
+        RoundEventRuleChecks.Range(SpawnRange, $"{where}.spawnRange", errors);
+        RoundEventRuleChecks.Range(CaptureRange, $"{where}.captureRange", errors);
+    }
+
+    /// <summary>이 효과 인스턴스를 열쇠로 털실 규칙을 켠다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnActivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.PushYarnRule(this, Period, SpawnRange, CaptureRange);
+    }
+
+    /// <summary>이 효과 인스턴스가 켠 털실 규칙을 끈다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnDeactivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.RemoveYarnRule(this);
+    }
+}
+
+/// <summary>
+/// 켜져 있는 동안 라운드에 유성우가 떨어지게 하는 효과다. Latched 전용 — 꺼지면 유성우 규칙이 빠지고 예고 중인 유성도 거둔다.
+/// 여러 유성우 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
+/// </summary>
+[Serializable]
+[InteractionNode("RoundMeteorShower", "유성우", "켜져 있는 동안 주기마다 떨어질 자리를 예고한 뒤 떨어뜨린다 — 무작위 위치면 걸을 수 있는 칸 가운데 count곳, 아니면 지정 위치 (월드 좌표)가 든 칸마다. 맞은 범위의 땅은 중립이 되고 그 위의 플레이어 · 몬스터는 기절한다. Latched 전용")]
+public sealed class RoundMeteorShowerEffect : InteractionEffect, IInteractionNodeLoadHook
+{
+    [Tooltip("유성우 주기 — 초 주기면 그 시각에 떨어지고 예고는 그보다 예고 시간만큼 앞선다. 걸음 주기면 그 걸음에 예고를 시작한다. 라운드가 끝나기 전에 떨어지지 못하는 차례는 건너뛴다")]
+    [JsonProperty("period"), SerializeReference]
+    public RoundEventPeriod Period = new SecondsPeriod();
+
+    [Tooltip("무작위 위치 — 켜면 라운드가 끝날 때까지 차례마다 걸을 수 있는 칸 가운데 count곳을 무작위로 고르고, 끄면 라운드가 끝날 때까지 차례마다 지정 위치 (positions)마다 떨어진다")]
+    [JsonProperty("randomPositions")]
+    public bool RandomPositions = true;
+
+    [Tooltip("한 번에 떨어지는 유성 수 — 무작위 위치일 때만 쓴다. 1 이상. 걸을 수 있는 칸보다 많으면 칸 수만큼만")]
+    [JsonProperty("count"), Min(1)]
+    public int Count = 2;
+
+    [Tooltip("지정 위치 — 무작위 위치를 껐을 때 차례마다 유성이 떨어지는 월드 좌표 목록 (좌표가 든 칸). 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖)이면 그 자리는 건너뛰고, 같은 칸은 한 번만 떨어진다")]
+    [JsonProperty("positions")]
+    public List<WorldPoint> Positions = new List<WorldPoint>();
+
+    [Tooltip("떨어지기 전에 자리를 보여 주는 예고 시간 (초) — 0 이상")]
+    [JsonProperty("warningSeconds"), Min(0f)]
+    public float WarningSeconds = 3f;
+
+    [Tooltip("유성 하나가 영향을 주는 범위 — 떨어지는 칸 기준")]
+    [JsonProperty("impactRange")]
+    public TileRange ImpactRange = new TileRange { Shape = ETileRangeShape.Diamond };
+
+    [Tooltip("맞은 플레이어 · 몬스터가 기절하는 시간 (초) — 0이면 기절시키지 않는다")]
+    [JsonProperty("stunSeconds"), Min(0f)]
+    public float StunSeconds = 2f;
+
+    [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
+
+    [JsonIgnore] public override bool RequiresLatched { get { return true; } }
+
+    /// <summary>JSON을 손으로 고쳐 들어온 빈 부품 · 잘못된 값을 로드 때 막는다.</summary>
+    public void OnLoad(StateKeyRegistry stateKeys, string where, List<string> errors)
+    {
+        RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
+        RoundEventRuleChecks.Range(ImpactRange, $"{where}.impactRange", errors);
+        if (Count < 1)
+            errors.Add($"{where}: RoundMeteorShower count는 1 이상 (현재 {Count})");
+        if (RandomPositions == false)
+        {
+            if (Positions == null || Positions.Count == 0)
+                errors.Add($"{where}: RoundMeteorShower randomPositions를 껐으면 positions가 1곳 이상이어야 함");
+            for (int i = 0; Positions != null && i < Positions.Count; i++)
+            {
+                if (Positions[i] == null)
+                    errors.Add($"{where}.positions[{i}]: 비어 있음");
+                else
+                    Positions[i].Validate($"{where}.positions[{i}]", errors);
+            }
+        }
+        if (WarningSeconds < 0f)
+            errors.Add($"{where}: RoundMeteorShower warningSeconds는 0 이상 (현재 {WarningSeconds})");
+        if (StunSeconds < 0f)
+            errors.Add($"{where}: RoundMeteorShower stunSeconds는 0 이상 (현재 {StunSeconds})");
+    }
+
+    /// <summary>이 효과 인스턴스를 열쇠로 유성우 규칙을 켠다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnActivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.PushMeteorRule(this, Period, Count, WarningSeconds, ImpactRange, StunSeconds, RandomPositions, Positions);
+    }
+
+    /// <summary>이 효과 인스턴스가 켠 유성우 규칙을 끈다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnDeactivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.RemoveMeteorRule(this);
+    }
+}
+
+/// <summary>라운드 기믹 효과들이 함께 쓰는 부품 검사 — 빈 부품은 오류, 아니면 부품 자신의 검사를 부른다.</summary>
+internal static class RoundEventRuleChecks
+{
+    public static void Period(RoundEventPeriod period, string where, List<string> errors)
+    {
+        if (period == null)
+            errors.Add($"{where}: 주기 부품이 비어 있음");
+        else
+            period.Validate(where, errors);
+    }
+
+    public static void Range(TileRange range, string where, List<string> errors)
+    {
+        if (range == null)
+            errors.Add($"{where}: 범위가 비어 있음");
+        else
+            range.Validate(where, errors);
+    }
+}

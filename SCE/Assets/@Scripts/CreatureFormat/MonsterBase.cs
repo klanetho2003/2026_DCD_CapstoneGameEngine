@@ -52,6 +52,9 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     /// <summary>성공한 도착 기록과 세 바퀴 순환 뒤의 탈출 단계를 관리하며 행동 트리의 칸 이동 노드가 쓴다.</summary>
     public MonsterEscapeTracker EscapeTracker { get; private set; }
 
+    /// <summary>둘레가 몬스터 땅인지 판정하고 가장 가까운 몬스터 땅 밖 칸까지의 길을 한 칸씩 내주며 행동 트리의 칸 이동 노드가 쓴다.</summary>
+    public MonsterTerritorySeeker TerritorySeeker { get; private set; }
+
     /// <summary>켜진 유인 객체를 향해 가는 동안 행동 트리 대신 한 칸씩 이동시키며 유인 객체(GridLure)가 대상을 정한다.</summary>
     public MonsterLureFollower Lure { get; private set; }
 
@@ -59,7 +62,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     public MonsterPatternActions PatternActions => _patternActions ??= new MonsterPatternActions(this);
     private MonsterPatternActions _patternActions;
 
-    /// <summary>스폰 때 받은 라운드 패턴 시간표이며 없으면 기본값(늘 기본 구간)이다.</summary>
+    /// <summary>스폰 때 자기 트리의 패턴 시간표에서 받은 이번 Stage · 라운드의 시간표이며 없으면 기본값(늘 기본 구간)이다.</summary>
     public MonsterPatternPlan PatternPlan { get; private set; }
 
     /// <summary>라운드 패턴 시간표를 받았거나 분열체라 행동 트리의 패턴 가지를 따르는지 나타낸다.</summary>
@@ -91,6 +94,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
             Movement = gameObject.AddComponent<CreatureMovement>();
         Stepper = new MonsterTileStepper(this);
         EscapeTracker = new MonsterEscapeTracker(Stepper);
+        TerritorySeeker = new MonsterTerritorySeeker(Stepper);
         Lure = new MonsterLureFollower(this);
         BehaviorRunner = new BehaviorTreeRunner(this, BehaviorGameWorld.Instance);
         if (GetComponent<MonsterEscapeIndicator>() == null)
@@ -131,12 +135,13 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
             UpdateBehavior();
     }
 
-    /// <summary>스폰 때 라운드 패턴 시간표를 받는다 — 시간표가 있으면 패턴 몬스터가 되고 다음 갱신에서 체크메이트를 다시 본다.</summary>
-    /// <param name="plan">이번 스테이지 · 라운드 · 종류의 시간표이며 없으면 기본값이다.</param>
-    public void ConfigurePatterns(MonsterPatternPlan plan)
+    /// <summary>스폰 때 이번 Stage · 라운드의 시간표를 자기 트리의 패턴 시간표에서 받는다 — 시간표가 있으면 패턴 몬스터가 되고 다음 갱신에서 체크메이트를 다시 본다.</summary>
+    /// <param name="stageId">지금 Stage의 StageId다.</param>
+    /// <param name="round">지금 라운드다.</param>
+    public void ConfigurePatterns(int stageId, ERound round)
     {
-        PatternPlan = plan;
-        if (plan.IsScheduled)
+        PatternPlan = BehaviorPatternScheduleDecorator.FindPlan(_behaviorTree, stageId, round);
+        if (PatternPlan.IsScheduled)
             PatternActions.InvalidateCheckmate();
     }
 
@@ -150,13 +155,14 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
         ResetTileMovement();
     }
 
-    /// <summary>새 생애나 풀 반환, 사망 시 유인 대상과 탈출 기록, 한 칸 출발 상태를 비우고 시선을 오른쪽으로 되돌린다.</summary>
+    /// <summary>새 생애나 풀 반환, 사망 시 유인 대상과 탈출 기록, 몬스터 땅 밖 찾기의 길과 기억, 한 칸 출발 상태를 비우고 시선을 오른쪽으로 되돌린다.</summary>
     private void ResetTileMovement()
     {
         PatternPlan = default;
         _patternActions?.Reset();
         Lure?.Reset();
         EscapeTracker?.Reset();
+        TerritorySeeker?.Reset();
         Stepper?.Reset(true);
     }
 
@@ -270,7 +276,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     }
 
     /// <summary>
-    /// 패턴 몬스터의 갱신 — 칸이 없으면 쉰다. 체크메이트를 다시 보고, 분열 상태가 아니면 맵 배치가 바뀐 탈출 기록을 비우며 (슬라임은 최근 순환을 남긴다), 도착 없이 끝난 한 칸을 처리한다.
+    /// 패턴 몬스터의 갱신 — 칸이 없으면 쉰다. 체크메이트를 다시 보고, 분열 상태가 아니면 맵 배치가 바뀐 탈출 기록을 비우며 (최근 순환을 남길지는 트리의 패턴 시간표 설정), 도착 없이 끝난 한 칸을 처리한다.
     /// 유인 이동 중이면 트리 대신 유인 이동을 한다. 분열 · 돌진 · 눈덩이 중이 아니면 (한 칸을 기다리지 않을 때) 시간표의 지금 구간을 따르고 켜진 유인을 맡을지, 라운드 털실을 따라갈지 본 뒤,
     /// 탈출 예고 시간을 줄이고 트리를 라운드 시계로 갱신한다.
     /// </summary>
@@ -282,7 +288,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
         float deltaTime = patterns.BeginTick();
         patterns.UpdateCheckmate(CHECKMATE_POCKET_CELLS);
         if (!patterns.IsSplitForm && EscapeTracker.IsTraversalStale)
-            EscapeTracker.Reset(keepRecentCycle: !PatternPlan.IsSnowman);
+            EscapeTracker.Reset(keepRecentCycle: BehaviorPatternScheduleDecorator.KeepsRecentCycle(_behaviorTree));
         if (Stepper.TryConsumeCancelled())
             patterns.OnStepCancelled();
         if (!UsesPatterns)

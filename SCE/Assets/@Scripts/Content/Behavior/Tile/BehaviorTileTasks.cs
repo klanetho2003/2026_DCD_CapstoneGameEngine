@@ -139,6 +139,90 @@ public sealed class BehaviorTileEscapeStepTask : BehaviorTask
     }
 }
 
+/// <summary>
+/// 몬스터 땅 밖으로 — 가장 가까운, 몬스터 땅이 아닌 갈 수 있는 칸까지 한 칸씩 간다 (MonsterTerritorySeeker — 길은 다른 캐릭터의 선점까지 보는 BFS로 찾고, 그대로 쓸 수 있는 동안은 다시 찾지 않는다).
+/// 시작할 때마다 길을 새로 찾고, 한 칸이 도착하면 다음 평가에 다음 한 칸을 정한다 (순찰 · 탈출과 같은 걸음).
+/// 몬스터 땅이 아닌 칸에 도착하면 성공 (그 칸은 도착하며 몬스터 땅이 된다), 갈 수 있는 몬스터 땅 밖 칸이 없으면 실패. 도착 없이 끝난 한 칸은 다음 평가에 다시 정한다.
+/// 실행마다 첫 한 칸을 출발할 때 순찰 순환 · 탈출 기록을 비운다 (자리를 옮기므로 지난 순환은 쓰지 않는다).
+/// 매 프레임 갱신한다. 끊기면 진행 중인 한 칸이 끝날 때까지 미룬다. 칸 0: Int0 = 한 칸을 출발해 도착을 기다리면 1, Int1 = 표시 (1: 그 한 칸의 도착 칸이 목적지, 2: 이번 실행에서 순찰 기록을 비웠다)
+/// </summary>
+[Serializable]
+[BehaviorNode("TileSeekOpenCell", "몬스터 땅 밖으로", "BFS로 몬스터 땅이 아닌 가장 가까운 칸까지 한 칸씩 — 닿으면 성공, 갈 수 있는 칸이 없으면 실패", Category = "Tile")]
+public sealed class BehaviorTileSeekOpenCellTask : BehaviorTask
+{
+    private const int GoalStepFlag = 1;       // 칸 0 Int1 — 진행 중인 한 칸의 도착 칸이 목적지
+    private const int TrackerClearedFlag = 2; // 칸 0 Int1 — 이번 실행에서 순찰 기록 · 탈출 단계를 비웠다
+
+    public override int MemorySlotCount => 1;
+
+    public override bool UpdateEveryFrame => true;
+
+    public override EBehaviorStatus OnStart(BehaviorTreeRunner runner)
+    {
+        var agent = runner.Agent as IBehaviorTileAgent;
+        if (agent == null)
+            return EBehaviorStatus.Failure;
+
+        ref BehaviorNodeMemory memory = ref runner.Memory(this);
+        memory.Int0 = 0;
+        memory.Int1 = 0;
+        agent.TerritorySeeker.BeginSeek();
+        return Advance(runner, agent);
+    }
+
+    public override EBehaviorStatus OnUpdate(BehaviorTreeRunner runner)
+    {
+        var agent = runner.Agent as IBehaviorTileAgent;
+        return agent != null ? Advance(runner, agent) : EBehaviorStatus.Failure;
+    }
+
+    public override EBehaviorAbortResult OnAbort(BehaviorTreeRunner runner)
+    {
+        return BehaviorTileStepAbort.Update(runner);
+    }
+
+    public override EBehaviorAbortResult OnAbortUpdate(BehaviorTreeRunner runner)
+    {
+        return BehaviorTileStepAbort.Update(runner);
+    }
+
+    /// <summary>출발한 한 칸의 결과를 보고, 목적지에 닿았으면 성공, 가는 중이면 그대로, 아니면 다음 한 칸을 정해 출발한다</summary>
+    private EBehaviorStatus Advance(BehaviorTreeRunner runner, IBehaviorTileAgent agent)
+    {
+        MonsterTileStepper stepper = agent.Stepper;
+        ref BehaviorNodeMemory memory = ref runner.Memory(this);
+        if (memory.Int0 == 1)
+        {
+            if (stepper.IsAwaitingArrival)
+            {
+                if (stepper.TryConsumeCancelled() == false)
+                    return EBehaviorStatus.Running; // 가는 중 — 다음 한 칸은 도착한 뒤 정한다
+                memory.Int0 = 0; // 양보 · 물리 정체로 도착 없이 끝남 — 다음 평가에 다시 정한다
+                return EBehaviorStatus.Running;
+            }
+            if (stepper.LastStepArrived)
+            {
+                if ((memory.Int1 & GoalStepFlag) != 0)
+                    return EBehaviorStatus.Success;
+                memory.Int0 = 0;
+                return EBehaviorStatus.Running; // 길 중간 칸에 닿았다 — 순찰 · 탈출과 같은 걸음으로 다음 평가에 다음 한 칸을 정한다
+            }
+            memory.Int0 = 0; // 라운드 정지 · 배치 변경이 한 칸을 되돌렸다 — 다시 정한다
+        }
+
+        if (agent.TerritorySeeker.TryGetNextStep(out Vector2Int direction, out bool reachesGoal) == false)
+            return EBehaviorStatus.Failure; // 갈 수 있는 몬스터 땅 밖 칸이 없다
+        if (stepper.TryStartStep(direction, null) == false)
+            return EBehaviorStatus.Running; // 지금은 출발할 수 없다 — 다음 프레임에 같은 길로 다시
+        if ((memory.Int1 & TrackerClearedFlag) == 0)
+            agent.EscapeTracker.Reset();
+        memory.Int0 = 1;
+        memory.Int1 = TrackerClearedFlag | (reachesGoal ? GoalStepFlag : 0);
+        runner.MarkMoveIssued();
+        return EBehaviorStatus.Running;
+    }
+}
+
 /// <summary>칸 이동 Task의 끊기 — 진행 중인 한 칸이 도착하거나 도착 없이 끝날 때까지 미룬다 (칸 사이에서 멈추거나 칸 중앙으로 되돌아가지 않는다)</summary>
 internal static class BehaviorTileStepAbort
 {

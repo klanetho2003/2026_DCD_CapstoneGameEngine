@@ -641,7 +641,7 @@ public sealed partial class InteractionEditorWindow : EditorWindow
             return;
         }
 
-        _inspectorPane.Add(InteractionNodeInspector.Build(_selectedObject, propertyPath, OnNodeStructureChanged, BuildStateLinkedField));
+        _inspectorPane.Add(InteractionNodeInspector.Build(_selectedObject, propertyPath, OnNodeStructureChanged, BuildLinkedField));
     }
 
     /// <summary>파라미터 패널에서 중첩 노드의 타입을 바꾸거나 비웠을 때.</summary>

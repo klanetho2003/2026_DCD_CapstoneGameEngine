@@ -22,6 +22,7 @@ public static class BehaviorNodeCatalog
         // Task — 칸 이동 (SCE)
         registry.Register<BehaviorTilePatrolStepTask>();
         registry.Register<BehaviorTileEscapeStepTask>();
+        registry.Register<BehaviorTileSeekOpenCellTask>();
 
         // Task — 패턴 (SCE)
         registry.Register<BehaviorPatternPatrolTask>();
@@ -38,10 +39,11 @@ public static class BehaviorNodeCatalog
 
         // Decorator — 칸 이동 (SCE)
         registry.Register<BehaviorTileEscapeDueDecorator>();
+        registry.Register<BehaviorTileAreaClaimedDecorator>();
 
         // Decorator — 패턴 (SCE)
         registry.Register<BehaviorPatternActiveDecorator>();
-        registry.Register<BehaviorPatternKindDecorator>();
+        registry.Register<BehaviorPatternScheduleDecorator>();
         registry.Register<BehaviorPatternSlotDecorator>();
         registry.Register<BehaviorPatternSplitFormDecorator>();
     }

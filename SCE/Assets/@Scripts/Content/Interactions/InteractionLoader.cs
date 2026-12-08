@@ -21,6 +21,8 @@ public static class InteractionLoader
                 InteractionNodeRegistry.TryCreateCondition(key, out InteractionCondition c) ? c : null),
             new InteractionNodeConverter<InteractionEffect>(key =>
                 InteractionNodeRegistry.TryCreateEffect(key, out InteractionEffect e) ? e : null),
+            new InteractionNodeConverter<RoundEventPeriod>(key =>
+                InteractionNodeRegistry.TryCreatePeriod(key, out RoundEventPeriod p) ? p : null),
         },
     };
 

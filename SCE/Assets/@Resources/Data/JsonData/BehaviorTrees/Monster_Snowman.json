@@ -1,0 +1,311 @@
+{
+  "id": "Monster_Snowman",
+  "settings": {
+    "tickInterval": 0.0,
+    "nearDistance": 0.0,
+    "farIntervalMultiplier": 3.0,
+    "activationDistance": 0.0
+  },
+  "blackboard": [],
+  "root": {
+    "type": "Selector",
+    "children": [
+      {
+        "type": "Sequence",
+        "children": [
+          {
+            "type": "TileSeekOpenCell",
+            "decorators": [],
+            "services": [],
+            "id": "TileSeekOpenCell1"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "TileAreaClaimed",
+            "squareSize": 3,
+            "abort": "LowerPriority",
+            "inverse": false,
+            "id": "TileAreaClaimed1"
+          }
+        ],
+        "services": [],
+        "id": "Sequence3"
+      },
+      {
+        "type": "Selector",
+        "children": [
+          {
+            "type": "PatternSnowball",
+            "squareSize": 8,
+            "telegraphSeconds": 3.0,
+            "speedMultiplier": 0.7,
+            "stunSeconds": 5.0,
+            "retrySeconds": 0.25,
+            "decorators": [
+              {
+                "type": "PatternSlot",
+                "slot": "A",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot1"
+              }
+            ],
+            "services": [],
+            "id": "PatternSnowball1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.0,
+            "retrySeconds": 0.2,
+            "leaveSnow": true,
+            "split": false,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [
+              {
+                "type": "PatternSlot",
+                "slot": "B",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot3"
+              }
+            ],
+            "services": [],
+            "id": "PatternPatrol1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "leaveSnow": false,
+            "split": false,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [],
+            "services": [],
+            "id": "PatternPatrol3"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "PatternActive",
+            "abort": "None",
+            "inverse": false,
+            "id": "PatternActive1"
+          },
+          {
+            "type": "PatternSchedule",
+            "keepRecentCycle": false,
+            "timetables": [
+              {
+                "stageId": 2,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 15.0
+                  }
+                ]
+              },
+              {
+                "stageId": 2,
+                "round": "B",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 12.0
+                  }
+                ]
+              },
+              {
+                "stageId": 2,
+                "round": "C",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  }
+                ]
+              },
+              {
+                "stageId": 3,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "B",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 15.0
+                  }
+                ]
+              },
+              {
+                "stageId": 3,
+                "round": "B",
+                "segments": [
+                  {
+                    "slot": "B",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 12.0
+                  }
+                ]
+              },
+              {
+                "stageId": 3,
+                "round": "C",
+                "segments": [
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  }
+                ]
+              }
+            ],
+            "abort": "None",
+            "inverse": false,
+            "id": "PatternSchedule1"
+          }
+        ],
+        "services": [],
+        "id": "Selector2"
+      },
+      {
+        "type": "Sequence",
+        "children": [
+          {
+            "type": "TileEscapeStep",
+            "decorators": [],
+            "services": [],
+            "id": "TileEscapeStep1"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "TileEscapeDue",
+            "abort": "LowerPriority",
+            "inverse": false,
+            "id": "TileEscapeDue1"
+          }
+        ],
+        "services": [],
+        "id": "Sequence1"
+      },
+      {
+        "type": "Sequence",
+        "children": [
+          {
+            "type": "TilePatrolStep",
+            "trackLoops": true,
+            "decorators": [],
+            "services": [],
+            "id": "TilePatrolStep1"
+          },
+          {
+            "type": "TileEscapeStep",
+            "decorators": [],
+            "services": [],
+            "id": "TileEscapeStep2"
+          }
+        ],
+        "decorators": [],
+        "services": [],
+        "id": "Sequence2"
+      }
+    ],
+    "decorators": [],
+    "services": [],
+    "id": "Selector1"
+  }
+}

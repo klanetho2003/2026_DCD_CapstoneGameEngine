@@ -13,21 +13,22 @@ using static Define;
 /// <summary>순환 기록의 세 바퀴 판정과 기록 칸을 통과하는 BFS 동작을 검증한다.</summary>
 public class MonsterMovementPolicyTests
 {
-    [TestCase(1, ERound.A, 200, 15, "-A-B")]
-    [TestCase(1, ERound.B, 200, 12, "-AB-A")]
-    [TestCase(1, ERound.C, 200, 10, "-B-A-A")]
-    [TestCase(2, ERound.A, 300, 15, "-A-B")]
-    [TestCase(2, ERound.B, 300, 12, "-AB-A")]
-    [TestCase(2, ERound.C, 300, 10, "-B-A-A")]
-    [TestCase(3, ERound.A, 200, 15, "B-AB")]
-    [TestCase(3, ERound.A, 300, 15, "BA-A")]
-    [TestCase(3, ERound.B, 200, 12, "BA-BA")]
-    [TestCase(3, ERound.B, 300, 12, "BA-AB")]
-    [TestCase(3, ERound.C, 200, 10, "BAB-AB")]
-    [TestCase(3, ERound.C, 300, 10, "BAB-AB")]
-    public void PatternPlan_UsesCurrentRoundSlot(int stage, ERound round, int monster, int period, string sequence)
+    [TestCase(1, ERound.A, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 15, "-A-B")]
+    [TestCase(1, ERound.B, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 15, "-A")]
+    [TestCase(1, ERound.C, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 10, "-B-A-A")]
+    [TestCase(2, ERound.A, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 15, "-A-B")]
+    [TestCase(2, ERound.B, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 12, "-AB-A")]
+    [TestCase(2, ERound.C, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 10, "-B-A-A")]
+    [TestCase(3, ERound.A, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 15, "B-AB")]
+    [TestCase(3, ERound.A, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 15, "BA-A")]
+    [TestCase(3, ERound.B, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 12, "BA-BA")]
+    [TestCase(3, ERound.B, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 12, "BA-AB")]
+    [TestCase(3, ERound.C, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 10, "BAB-AB")]
+    [TestCase(3, ERound.C, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 10, "BAB-AB")]
+    public void PatternPlan_UsesCurrentRoundSlot(int stage, ERound round, string treePath, int period, string sequence)
     {
-        MonsterPatternPlan plan = MonsterPatternSchedule.GetPlan(stage, round, monster);
+        MonsterPatternPlan plan = BehaviorPatternScheduleDecorator.FindPlan(MonsterMovementIntegrationTests.LoadPatternTree(treePath),
+            stage, round);
         Assert.IsTrue(plan.IsScheduled);
         for (int i = 0; i < sequence.Length; i++)
         {
@@ -191,8 +192,10 @@ public partial class MonsterMovementIntegrationTests
 {
     /// <summary>테스트가 사용하는 공통 물리 갱신 간격이다.</summary>
     private const float STEP = 0.02f;
-    /// <summary>패턴 몬스터(슬라임 · 눈사람)가 쓰는 행동 트리 파일이다.</summary>
-    private const string PATTERN_TREE_PATH = "Assets/@Resources/Data/JsonData/BehaviorTrees/Monster_TilePatrol.json";
+    /// <summary>슬라임 패턴 몬스터가 쓰는 행동 트리 파일이다.</summary>
+    internal const string SLIME_TREE_PATH = "Assets/@Resources/Data/JsonData/BehaviorTrees/Monster_Slime.json";
+    /// <summary>눈사람 패턴 몬스터가 쓰는 행동 트리 파일이다.</summary>
+    internal const string SNOWMAN_TREE_PATH = "Assets/@Resources/Data/JsonData/BehaviorTrees/Monster_Snowman.json";
     /// <summary>테스트가 끝나면 복원할 원래 전역 매니저다.</summary>
     private Managers _previousManager;
     /// <summary>테스트용 매니저를 보관하는 임시 오브젝트다.</summary>
@@ -376,12 +379,13 @@ public partial class MonsterMovementIntegrationTests
     public void SlimeDash_WarnsAndBouncesWithinSevenCellsAtTripleSpeedWithoutPausing()
     {
         MonsterBase slime = CreateMonster(new Vector2Int(0, 1));
-        slime.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SlimeId));
+        ConfigurePattern(slime, SLIME_TREE_PATH, 1, ERound.B);
         _map.BeginTerritoryRound();
-        UpdatePattern(slime, 0);
-        UpdatePattern(slime, 2.99);
+        // Stage 1 · B 줄은 15초부터 돌진 구간 (A)이고, 돌진은 차징 1초 뒤에 출발한다.
+        UpdatePattern(slime, 15);
+        UpdatePattern(slime, 15.99);
         Assert.IsFalse(slime.Movement.IsMoving);
-        UpdatePattern(slime, 3);
+        UpdatePattern(slime, 16);
         Assert.AreEqual(12f, slime.Movement.EffectiveMoveSpeed);
 
         // 라운드 시계를 진행하지 않아도 한 칸씩 이어서 반동하고 총 7칸을 완료해야 한다.
@@ -400,7 +404,7 @@ public partial class MonsterMovementIntegrationTests
     {
         SetMap(6, 4);
         MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
-        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(2, ERound.A, MonsterPatternSchedule.SnowmanId));
+        ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 2, ERound.A);
         CreatureMovement player = CreatePatternPlayer(new Vector2Int(4, 1));
         _map.BeginTerritoryRound();
         Assert.IsTrue(player.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(4, 0))));
@@ -427,7 +431,7 @@ public partial class MonsterMovementIntegrationTests
     {
         SetMap(6, 4);
         MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
-        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(2, ERound.A, MonsterPatternSchedule.SnowmanId));
+        ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 2, ERound.A);
         CreatureMovement player = CreatePatternPlayer(new Vector2Int(4, 1));
         _map.BeginTerritoryRound();
         Assert.IsTrue(player.TryPlaceAt(_map.CellCenterToWorld(new Vector2Int(4, 0))));
@@ -450,7 +454,7 @@ public partial class MonsterMovementIntegrationTests
     public void Blizzard_SnowStaysAfterThePatternAndRequiresASecondPlayerEntry()
     {
         MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
-        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SnowmanId));
+        ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 3, ERound.A);
         CreatureMovement player = CreatePatternPlayer(new Vector2Int(1, 0));
         var snowy = new Vector2Int(1, 1);
         var start = new Vector2Int(1, 0);
@@ -475,7 +479,7 @@ public partial class MonsterMovementIntegrationTests
         SetMap(24, 24);
         _map.SetCellBlocked(new Vector2Int(22, 1), true);
         MonsterBase snowman = CreateMonster(new Vector2Int(1, 1));
-        snowman.ConfigurePatterns(MonsterPatternSchedule.GetPlan(3, ERound.A, MonsterPatternSchedule.SnowmanId));
+        ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 3, ERound.A);
         UpdatePattern(snowman, 0);
 
         for (int step = 1; step <= 20; step++)
@@ -491,13 +495,13 @@ public partial class MonsterMovementIntegrationTests
         Assert.AreEqual(new Vector2Int(21, 0), snowman.Movement.TargetCell);
     }
 
-    [TestCase(1, MonsterPatternSchedule.SlimeId, true)]
-    [TestCase(2, MonsterPatternSchedule.SnowmanId, true)]
-    [TestCase(3, MonsterPatternSchedule.SnowmanId, false)]
-    public void PatrolAndBlizzard_UseNormalStepSpeedWithPauseOnlyInPatrol(int stage, int monsterId, bool waits)
+    [TestCase(1, SLIME_TREE_PATH, true)]
+    [TestCase(2, SNOWMAN_TREE_PATH, true)]
+    [TestCase(3, SNOWMAN_TREE_PATH, false)]
+    public void PatrolAndBlizzard_UseNormalStepSpeedWithPauseOnlyInPatrol(int stage, string treePath, bool waits)
     {
         MonsterBase monster = CreateMonster(new Vector2Int(0, 1));
-        monster.ConfigurePatterns(MonsterPatternSchedule.GetPlan(stage, ERound.A, monsterId));
+        ConfigurePattern(monster, treePath, stage, ERound.A);
         _map.BeginTerritoryRound();
 
         UpdatePattern(monster, 0);
@@ -523,27 +527,28 @@ public partial class MonsterMovementIntegrationTests
         var start = new Vector2Int(0, 1);
         var exit = new Vector2Int(1, 1);
         MonsterBase slime = CreateMonster(start);
-        slime.ConfigurePatterns(MonsterPatternSchedule.GetPlan(1, ERound.A, MonsterPatternSchedule.SlimeId));
+        ConfigurePattern(slime, SLIME_TREE_PATH, 1, ERound.C);
         _map.SetCellBlocked(start + Vector2Int.up, true);
         _map.SetCellBlocked(start + Vector2Int.down, true);
         _map.SetCellBlocked(exit, true);
 
-        UpdatePattern(slime, 14);
+        // Stage 1 · C 줄은 10초부터 분열 순찰 구간 (B)이다.
+        UpdatePattern(slime, 9);
         Assert.IsTrue(slime.IsCheckmated);
-        UpdatePattern(slime, 15);
+        UpdatePattern(slime, 10);
         Assert.IsFalse(slime.Movement.IsMoving);
 
         _map.SetCellBlocked(exit, false);
-        UpdatePattern(slime, 16);
+        UpdatePattern(slime, 11);
         Assert.IsFalse(slime.IsCheckmated);
         Assert.AreEqual(exit, slime.Movement.TargetCell);
         Tick(14);
         Assert.AreEqual(exit, slime.Movement.CurrentCell);
         Assert.IsFalse(slime.Movement.IsMoving);
 
-        UpdatePattern(slime, 16.19);
+        UpdatePattern(slime, 11.19);
         Assert.IsFalse(slime.Movement.IsMoving);
-        UpdatePattern(slime, 16.2);
+        UpdatePattern(slime, 11.2);
         Assert.IsTrue(slime.Movement.IsMoving);
         Assert.AreEqual(new Vector2Int(2, 1), slime.Movement.TargetCell);
         Assert.AreEqual(slime.MoveSpeed, slime.Movement.EffectiveMoveSpeed);
@@ -553,7 +558,8 @@ public partial class MonsterMovementIntegrationTests
     public void ScheduledPatrol_EscapesAfterThreeLapsAndFourSecondWarning()
     {
         MonsterBase slime = CreateMonster(new Vector2Int(0, 3));
-        slime.ConfigurePatterns(MonsterPatternSchedule.GetPlan(1, ERound.A, MonsterPatternSchedule.SlimeId));
+        // Stage 3 · A 줄은 30초까지 돌진 구간 (A)이 없다 — 분열 순찰 (B) · 기본 구간만 지난다.
+        ConfigurePattern(slime, SLIME_TREE_PATH, 3, ERound.A);
         UpdatePattern(slime, 0);
 
         // 4×4 보드의 바깥 테두리는 12칸이며, 가운데 4칸은 순찰로 밟지 않는다.
@@ -594,13 +600,11 @@ public partial class MonsterMovementIntegrationTests
         return movement;
     }
 
-    /// <summary>라운드 경과 시간을 elapsed로 맞추고 몬스터를 한 번 갱신한다. 처음 부를 때 패턴 트리를 묶는다.</summary>
+    /// <summary>라운드 경과 시간을 elapsed로 맞추고 몬스터를 한 번 갱신한다. 트리는 ConfigurePattern이 묶어 둔다.</summary>
     /// <param name="monster">패턴 시간표를 받은 테스트 몬스터다.</param>
     /// <param name="elapsed">이번 갱신의 라운드 경과 시간(초)이다.</param>
     private static void UpdatePattern(MonsterBase monster, double elapsed)
     {
-        if (monster.BehaviorRunner.Definition == null)
-            BindPatternTree(monster);
         var runner = (RoundRunner)typeof(StageManager).GetField("_roundRunner",
             BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Managers.Stage);
         SetField(typeof(RoundRunner), runner, "_elapsed", elapsed);
@@ -608,16 +612,35 @@ public partial class MonsterMovementIntegrationTests
             .Invoke(monster, null);
     }
 
-    /// <summary>패턴 트리를 파일에서 읽어 몬스터에 묶는다 — 테스트 몬스터는 SetInfo · Addressables를 거치지 않는다.</summary>
-    /// <param name="monster">패턴 시간표를 받은 테스트 몬스터다.</param>
-    private static void BindPatternTree(MonsterBase monster)
+    /// <summary>패턴 트리를 파일에서 읽어 컴파일한다 — 실패하면 문제 목록과 함께 테스트를 실패시킨다.</summary>
+    /// <param name="path">읽을 트리 파일이다.</param>
+    internal static BehaviorTreeDefinition LoadPatternTree(string path)
     {
         var messages = new List<BehaviorCompileMessage>();
-        BehaviorTreeDefinition tree = BehaviorTreeLoader.Load(File.ReadAllText(PATTERN_TREE_PATH),
-            BehaviorNodeRegistry.Default, messages);
+        BehaviorTreeDefinition tree = BehaviorTreeLoader.Load(File.ReadAllText(path), BehaviorNodeRegistry.Default, messages);
         Assert.IsNotNull(tree, string.Join("\n", messages));
+        return tree;
+    }
+
+    /// <summary>패턴 트리를 파일에서 읽어 몬스터에 묶는다 — 테스트 몬스터는 SetInfo · Addressables를 거치지 않는다.</summary>
+    /// <param name="monster">패턴 시간표를 받을 테스트 몬스터다.</param>
+    /// <param name="path">묶을 트리 파일이다.</param>
+    private static void BindPatternTree(MonsterBase monster, string path)
+    {
+        BehaviorTreeDefinition tree = LoadPatternTree(path);
         SetField(typeof(MonsterBase), monster, "_behaviorTree", tree);
         monster.BehaviorRunner.Bind(tree);
+    }
+
+    /// <summary>패턴 트리를 묶은 뒤 stage · round의 시간표를 받게 한다 — 테스트 몬스터는 SetInfo를 거치지 않는다.</summary>
+    /// <param name="monster">시간표를 받을 테스트 몬스터다.</param>
+    /// <param name="treePath">몬스터가 쓸 트리 파일 (슬라임 · 눈사람)이다.</param>
+    /// <param name="stage">시간표를 고를 StageId다.</param>
+    /// <param name="round">시간표를 고를 라운드다.</param>
+    private static void ConfigurePattern(MonsterBase monster, string treePath, int stage, ERound round)
+    {
+        BindPatternTree(monster, treePath);
+        monster.ConfigurePatterns(stage, round);
     }
 
     /// <summary>테스트 맵의 격자와 벽 데이터를 직접 구성하여 리소스 로딩과 분리한다.</summary>

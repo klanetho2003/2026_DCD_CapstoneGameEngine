@@ -354,7 +354,7 @@ public class StageManager
         _roundRunner.Begin(_playData.GetRound(round), ROUND_DURATION_SECONDS, CurrentStageInfo.StageId, round);
         Managers.Map.BeginTerritoryRound();
         _stuns.Clear();
-        Managers.Map.RoundEvents.Begin(ROUND_DURATION_SECONDS, _stuns);
+        Managers.Map.RoundEvents.Begin(ROUND_DURATION_SECONDS, _stuns); // 털실 · 유성우 — 규칙(상호작용 효과)이 켜진 기믹만 일어난다
         _bombRunner.Begin(RoundElapsedSeconds);
 
         LogPrinter.Log($"[StageManager] Round {round} 시작 — {ROUND_DURATION_SECONDS}s, 영역 {area.CellCount}셀");

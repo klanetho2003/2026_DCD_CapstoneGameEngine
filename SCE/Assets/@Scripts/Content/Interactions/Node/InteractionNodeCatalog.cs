@@ -1,10 +1,10 @@
 /// <summary>
-/// 노드 등록 목록. 새 조건/효과를 만들면 여기에 한 줄 추가한다.
+/// 노드 등록 목록. 새 조건/효과/주기 부품을 만들면 여기에 한 줄 추가한다.
 /// 키는 각 클래스의 [InteractionNode] 어트리뷰트에서 읽으므로 여기서 문자열을 쓰지 않는다.
 /// </summary>
 public static class InteractionNodeCatalog
 {
-    /// <summary>상호작용 편집기와 JSON 로더에서 선택할 수 있는 조건 및 효과 부품을 등록한다.</summary>
+    /// <summary>상호작용 편집기와 JSON 로더에서 선택할 수 있는 조건 · 효과 · 주기 부품을 등록한다.</summary>
     public static void RegisterAll()
     {
         // Conditions
@@ -16,6 +16,7 @@ public static class InteractionNodeCatalog
         InteractionNodeRegistry.RegisterCondition<DayCondition>();
         InteractionNodeRegistry.RegisterCondition<DayPeriodCondition>();
         InteractionNodeRegistry.RegisterCondition<StagePlayingCondition>();
+        InteractionNodeRegistry.RegisterCondition<StageRoundCondition>();
         InteractionNodeRegistry.RegisterCondition<CanPushBoxCondition>();
         InteractionNodeRegistry.RegisterCondition<OnCrumbleTileCondition>();
         InteractionNodeRegistry.RegisterCondition<CrumbleTileStepsCondition>();
@@ -38,5 +39,12 @@ public static class InteractionNodeCatalog
         InteractionNodeRegistry.RegisterEffect<PressButtonEffect>();
         InteractionNodeRegistry.RegisterEffect<ActivateLureEffect>();
         InteractionNodeRegistry.RegisterEffect<DeactivateLureEffect>();
+        InteractionNodeRegistry.RegisterEffect<CameraOrthographicSizeEffect>();
+        InteractionNodeRegistry.RegisterEffect<RoundYarnEffect>();
+        InteractionNodeRegistry.RegisterEffect<RoundMeteorShowerEffect>();
+
+        // Periods — 라운드 기믹 효과(털실 · 유성우)의 period 칸에 끼우는 부품
+        InteractionNodeRegistry.RegisterPeriod<SecondsPeriod>();
+        InteractionNodeRegistry.RegisterPeriod<PlayerStepsPeriod>();
     }
 }

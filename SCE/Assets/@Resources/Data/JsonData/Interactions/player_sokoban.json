@@ -20,6 +20,120 @@
           "type": "PushBox"
         }
       ]
+    },
+    {
+      "id": "setting_camera_size_1_A",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 1,
+          "round": "A",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 5.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_1_B",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 1,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 10.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_1_B_copy",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 1,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundYarn",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 5.0
+          },
+          "spawnRange": {
+            "radius": 1,
+            "shape": "Square"
+          },
+          "captureRange": {
+            "radius": 2,
+            "shape": "Diamond"
+          }
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_1_B_copy_copy",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 1,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundMeteorShower",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 20.0,
+            "everySeconds": 20.0
+          },
+          "randomPositions": false,
+          "count": 2,
+          "positions": [
+            {
+              "x": -3.5,
+              "y": -1.5
+            }
+          ],
+          "warningSeconds": 3.0,
+          "impactRange": {
+            "radius": 2,
+            "shape": "Diamond"
+          },
+          "stunSeconds": 2.0
+        }
+      ]
     }
   ]
 }

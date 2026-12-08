@@ -90,6 +90,9 @@ public abstract class InteractionEffect
 
     [JsonIgnore] public virtual bool SupportsDeactivate { get { return false; } }
 
+    /// <summary>켜져 있는 동안만 뜻이 있고 꺼질 때 되돌리는 효과인가. 참이면 Latched로만 쓸 수 있다 — Fire는 끄는 때가 없어 되돌아가지 않는다.</summary>
+    [JsonIgnore] public virtual bool RequiresLatched { get { return false; } }
+
     public virtual void OnActivate(in InteractionContext ctx) { }
     public virtual void OnDeactivate(in InteractionContext ctx) { }
 }

@@ -4,7 +4,7 @@
 /// </summary>
 public interface IBehaviorPatternAgent : IBehaviorTileAgent
 {
-    /// <summary>스폰 때 받은 라운드 패턴 시간표 — 없으면 기본값 (늘 기본 구간)</summary>
+    /// <summary>스폰 때 자기 트리의 패턴 시간표에서 받은 이번 Stage · 라운드의 시간표 — 없으면 기본값 (늘 기본 구간)</summary>
     MonsterPatternPlan PatternPlan { get; }
 
     /// <summary>패턴 몬스터인가 — 시간표를 받았거나 분열체다. 한 생애 동안 바뀌지 않는다</summary>

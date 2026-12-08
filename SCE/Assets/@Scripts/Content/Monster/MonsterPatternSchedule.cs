@@ -7,34 +7,71 @@ public enum MonsterPattern
     Basic, A, B
 }
 
+/// <summary>
+/// 스폰 때 받은 라운드 패턴 시간표 — 트리의 패턴 시간표 (BehaviorPatternScheduleDecorator) 한 줄의 구간 부품 목록을 라운드 시작부터 차례로 따른다.
+/// 구간 부품은 트리의 노드 설정이라 로드 뒤 바뀌지 않아 복사하지 않고 가리킨다. 기본값은 시간표 없음 (늘 기본 구간)이다.
+/// </summary>
 public readonly struct MonsterPatternPlan
 {
-    private readonly string _sequence;
-    private readonly int _period;
+    private readonly MonsterPatternSegment[] _segments;
 
-    public bool IsSnowman { get; }
-    public bool IsScheduled => !string.IsNullOrEmpty(_sequence);
+    public bool IsScheduled => _segments != null && _segments.Length > 0;
 
-    internal MonsterPatternPlan(string sequence, int period, bool isSnowman)
+    internal MonsterPatternPlan(MonsterPatternSegment[] segments)
     {
-        _sequence = sequence;
-        _period = period;
-        IsSnowman = isSnowman;
+        _segments = segments;
     }
 
+    /// <summary>라운드 경과 시간 elapsed의 구간 — 앞 구간부터 길이를 더해 elapsed가 그 끝 전인 첫 구간이다. 0 전이면 첫 구간, 모든 구간을 지났으면 마지막 구간. O(구간 수)</summary>
     public MonsterPattern At(float elapsed)
     {
         if (!IsScheduled)
             return MonsterPattern.Basic;
 
         // 행동이 길어져도 라운드 시계의 현재 구간을 읽는다.
-        int slot = Mathf.Clamp(Mathf.FloorToInt(elapsed / _period), 0, _sequence.Length - 1);
-        return _sequence[slot] switch
+        int last = _segments.Length - 1;
+        float end = 0f;
+        for (int i = 0; i < last; i++)
         {
-            'A' => MonsterPattern.A,
-            'B' => MonsterPattern.B,
-            _ => MonsterPattern.Basic
-        };
+            end += _segments[i].Seconds;
+            if (elapsed < end)
+                return _segments[i].Slot;
+        }
+        return _segments[last].Slot;
+    }
+
+    /// <summary>
+    /// 편집기 로그 — previousElapsed 뒤 elapsed까지 사이에 구간이 바뀌기 noticeSeconds 전을 지났는지 (바뀌는 때는 아직 오지 않았고 duration 전이다).
+    /// elapsed + noticeSeconds를 넘지 않는 마지막 구간 경계를 본다. 그 경계의 앞뒤 구간이 같으면 false. O(구간 수)
+    /// </summary>
+    /// <param name="changeAt">바뀌는 라운드 시각(초)이다.</param>
+    /// <param name="from">바뀌기 전 구간이다.</param>
+    /// <param name="to">바뀐 뒤 구간이다.</param>
+    internal bool TryGetNoticedChange(double previousElapsed, double elapsed, float noticeSeconds, float duration,
+        out float changeAt, out MonsterPattern from, out MonsterPattern to)
+    {
+        changeAt = 0f;
+        from = to = MonsterPattern.Basic;
+        if (!IsScheduled)
+            return false;
+
+        // boundary는 찾은 경계 바로 앞 구간의 번호이며 -1이면 elapsed + noticeSeconds까지 경계가 없다.
+        int boundary = -1;
+        float end = 0f;
+        for (int i = 0; i < _segments.Length - 1; i++)
+        {
+            end += _segments[i].Seconds;
+            if (end > elapsed + noticeSeconds)
+                break;
+            boundary = i;
+            changeAt = end;
+        }
+        if (boundary < 0 || previousElapsed >= changeAt - noticeSeconds || elapsed >= changeAt || changeAt >= duration)
+            return false;
+
+        from = _segments[boundary].Slot;
+        to = _segments[boundary + 1].Slot;
+        return from != to;
     }
 }
 
@@ -44,59 +81,66 @@ public static class MonsterPatternSchedule
     public const int SnowmanId = 300;
     private const int ChangeNoticeSeconds = 5;
 
-    private static readonly int[] Periods = { 15, 12, 10 };
-    private static readonly string[] Single = { "-A-B", "-AB-A", "-B-A-A" };
-    private static readonly string[] MixedSlime = { "B-AB", "BA-BA", "BAB-AB" };
-    private static readonly string[] MixedSnowman = { "BA-A", "BA-AB", "BAB-AB" };
-
     public static bool HasStage(int stageId) => stageId >= 1 && stageId <= 3;
 
-    public static MonsterPatternPlan GetPlan(int stageId, ERound round, int monsterId)
+    /// <summary>편집기 로그 — 스폰한 몬스터가 받은 시간표를 트리마다 처음 것 하나씩, 트리 Id 차례 (Ordinal)로 plans에 둔다. 시간표가 없으면 두지 않는다. O(트리 수)</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    internal static void NotePlanForLog(List<(string TreeId, MonsterPatternPlan Plan)> plans, string treeId, MonsterPatternPlan plan)
     {
-        int index = (int)round;
-        bool snowman = monsterId == SnowmanId;
-        if (!HasStage(stageId) || (uint)index >= Periods.Length ||
-            (monsterId != SlimeId && !snowman) || (stageId == 1 && snowman) ||
-            (stageId == 2 && !snowman))
-            return default;
-
-        string[] sequence = stageId != 3 ? Single : snowman ? MixedSnowman : MixedSlime;
-        return new MonsterPatternPlan(sequence[index], Periods[index], snowman);
+        if (!plan.IsScheduled)
+            return;
+        int index = 0;
+        while (index < plans.Count && string.CompareOrdinal(plans[index].TreeId, treeId) < 0)
+            index++;
+        if (index < plans.Count && plans[index].TreeId == treeId)
+            return;
+        plans.Insert(index, (treeId, plan));
     }
 
+    /// <summary>
+    /// 편집기 로그 — 구간이 바뀌기 ChangeNoticeSeconds 전을 지난 프레임에 "전환 N초 전 (M초 예정) | 트리 Id 앞 → 뒤"를 남긴다. 같은 때 바뀌는 트리는 한 줄에 " / "로 잇는다.
+    /// O(트리 수² × 구간 수)
+    /// </summary>
     [System.Diagnostics.Conditional("UNITY_EDITOR")]
-    internal static void LogUpcomingChange(int stageId, ERound round, double previousElapsed,
+    internal static void LogUpcomingChange(List<(string TreeId, MonsterPatternPlan Plan)> plans, double previousElapsed,
         double elapsed, float duration)
     {
-        int roundIndex = (int)round;
-        if (!HasStage(stageId) || (uint)roundIndex >= Periods.Length)
-            return;
+        for (int i = 0; i < plans.Count; i++)
+        {
+            if (!plans[i].Plan.TryGetNoticedChange(previousElapsed, elapsed, ChangeNoticeSeconds, duration, out float changeAt,
+                    out MonsterPattern from, out MonsterPattern to)
+                || ChangesAtBefore(plans, i, previousElapsed, elapsed, duration, changeAt))
+                continue; // 바뀌지 않거나, 같은 때 바뀌는 앞 트리의 줄에 이미 적었다
 
-        int period = Periods[roundIndex];
-        int changeAt = (int)((elapsed + ChangeNoticeSeconds) / period) * period;
-        int noticeAt = changeAt - ChangeNoticeSeconds;
-        if (previousElapsed >= noticeAt || elapsed >= changeAt || changeAt >= duration)
-            return;
-
-        string slime = DescribeChange(GetPlan(stageId, round, SlimeId), "슬라임 고양이", changeAt - period, changeAt);
-        string snowman = DescribeChange(GetPlan(stageId, round, SnowmanId), "눈사람 고양이", changeAt - period, changeAt);
-        if (slime == null && snowman == null)
-            return;
-
-        string changes = slime == null || snowman == null ? slime ?? snowman : $"{slime} / {snowman}";
-        LogPrinter.Log($"[몬스터 패턴] 전환 {ChangeNoticeSeconds}초 전 ({changeAt}초 예정) | {changes}");
+            string changes = DescribeChange(plans[i].TreeId, from, to);
+            for (int j = i + 1; j < plans.Count; j++)
+            {
+                if (plans[j].Plan.TryGetNoticedChange(previousElapsed, elapsed, ChangeNoticeSeconds, duration, out float otherAt,
+                        out MonsterPattern otherFrom, out MonsterPattern otherTo) && otherAt == changeAt)
+                    changes += " / " + DescribeChange(plans[j].TreeId, otherFrom, otherTo);
+            }
+            LogPrinter.Log($"[몬스터 패턴] 전환 {ChangeNoticeSeconds}초 전 ({changeAt}초 예정) | {changes}");
+        }
     }
 
-    private static string DescribeChange(MonsterPatternPlan plan, string name, int previousSlot, int nextSlot)
+    /// <summary>index 앞의 트리 가운데 같은 프레임에 changeAt에 바뀐다고 알리는 것이 있는가. O(트리 수 × 구간 수)</summary>
+    private static bool ChangesAtBefore(List<(string TreeId, MonsterPatternPlan Plan)> plans, int index,
+        double previousElapsed, double elapsed, float duration, float changeAt)
     {
-        MonsterPattern previous = plan.At(previousSlot);
-        MonsterPattern next = plan.At(nextSlot);
-        if (previous == next)
-            return null;
+        for (int j = 0; j < index; j++)
+        {
+            if (plans[j].Plan.TryGetNoticedChange(previousElapsed, elapsed, ChangeNoticeSeconds, duration, out float otherAt,
+                    out _, out _) && otherAt == changeAt)
+                return true;
+        }
+        return false;
+    }
 
+    private static string DescribeChange(string treeId, MonsterPattern previous, MonsterPattern next)
+    {
         string from = previous == MonsterPattern.Basic ? "기본" : previous.ToString();
         string to = next == MonsterPattern.Basic ? "기본" : next.ToString();
-        return $"{name} {from} → {to}";
+        return $"{treeId} {from} → {to}";
     }
 
     /// <summary>
