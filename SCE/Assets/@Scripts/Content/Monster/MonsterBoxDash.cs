@@ -19,9 +19,9 @@ public readonly struct MonsterBoxDashSettings
     public readonly float SpeedMultiplier;
     /// <summary>돌진 사이 시간(초)이다 — 돌진이 멈춘 뒤(기절 · 경직 · 숨 고르기 포함) 이만큼 지나면 다음 돌진을 한다.</summary>
     public readonly float CooldownSeconds;
-    /// <summary>바로 앞 박스에 막혔을 때 기절하는 시간(초)이다.</summary>
+    /// <summary>바로 앞 박스 · 벽 · 맵 끝에 부딪혔을 때 기절하는 시간(초)이다.</summary>
     public readonly float StunSeconds;
-    /// <summary>벽 · 맵 끝 · 다른 몬스터에 막혔을 때 멈추는 시간(초)이다.</summary>
+    /// <summary>다른 몬스터 등에 막혔을 때 멈추는 시간(초)이다.</summary>
     public readonly float StiffSeconds;
     /// <summary>Cells칸을 다 갔을 때 숨 고르는 시간(초)이다.</summary>
     public readonly float RestSeconds;

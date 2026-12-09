@@ -24,6 +24,9 @@ public partial class MapManager
     /// <summary>박스 목표 돌진의 예고가 끝났을 때(돌진 시작 · 몬스터 정리) 알린다 — 인자 = 몬스터.</summary>
     public event System.Action<MonsterBase> DashWarningEnded;
 
+    /// <summary>박스 목표 돌진이 바로 앞 박스 · 벽 · 맵 끝에 부딪혀 기절했을 때 알린다 — 인자 = 몬스터, 멈춘 칸.</summary>
+    public event System.Action<MonsterBase, Vector2Int> DashBumped;
+
     /// <summary>몬스터의 박스 목표 돌진 예고 · 예상 실점을 알린다.</summary>
     internal void NotifyDashWarning(MonsterBase monster, Vector2Int cell, int expectedLoss)
     {
@@ -34,6 +37,12 @@ public partial class MapManager
     internal void NotifyDashWarningEnded(MonsterBase monster)
     {
         DashWarningEnded?.Invoke(monster);
+    }
+
+    /// <summary>몬스터의 박스 목표 돌진이 부딪혀 멈췄음을 알린다.</summary>
+    internal void NotifyDashBumped(MonsterBase monster, Vector2Int cell)
+    {
+        DashBumped?.Invoke(monster, cell);
     }
 
     /// <summary>패턴이 칸을 볼 때 막힌 이유 — 벽 · 맵 밖 · 영역 밖 · 외부 차단이면 Wall, 박스 · 박스 도착 예정이면 Box, 아니면 None이다. 캐릭터는 보지 않는다.</summary>

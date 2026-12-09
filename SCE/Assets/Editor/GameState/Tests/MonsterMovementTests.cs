@@ -14,7 +14,7 @@ using static Define;
 public class MonsterMovementPolicyTests
 {
     [TestCase(1, ERound.A, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 15, "-A-B")]
-    [TestCase(1, ERound.B, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 15, "-A")]
+    [TestCase(1, ERound.B, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 15, "-A-A")]
     [TestCase(1, ERound.C, MonsterMovementIntegrationTests.SLIME_TREE_PATH, 10, "-B-A-A")]
     [TestCase(2, ERound.A, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 15, "-A-B")]
     [TestCase(2, ERound.B, MonsterMovementIntegrationTests.SNOWMAN_TREE_PATH, 12, "-AB-A")]

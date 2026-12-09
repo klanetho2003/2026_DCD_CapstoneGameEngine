@@ -11,71 +11,13 @@
     "type": "Selector",
     "children": [
       {
-        "type": "Sequence",
-        "children": [
-          {
-            "type": "TileSeekOpenCell",
-            "decorators": [],
-            "services": [],
-            "id": "TileSeekOpenCell1"
-          }
-        ],
-        "decorators": [
-          {
-            "type": "TileAreaClaimed",
-            "squareSize": 3,
-            "abort": "LowerPriority",
-            "inverse": false,
-            "id": "TileAreaClaimed1"
-          }
-        ],
-        "services": [],
-        "id": "Sequence3"
-      },
-      {
         "type": "Selector",
         "children": [
-          {
-            "type": "PatternSplitPatrol",
-            "pauseSeconds": 0.2,
-            "retrySeconds": 0.2,
-            "travelCells": 15,
-            "collisionLimit": 3,
-            "decorators": [
-              {
-                "type": "PatternSplitForm",
-                "abort": "Both",
-                "inverse": false,
-                "id": "PatternSplitForm1"
-              }
-            ],
-            "services": [],
-            "id": "PatternSplitPatrol1"
-          },
-          {
-            "type": "PatternPatrol",
-            "pauseSeconds": 0.2,
-            "retrySeconds": 0.2,
-            "leaveSnow": false,
-            "split": true,
-            "splitCooldownSeconds": 8.0,
-            "decorators": [
-              {
-                "type": "PatternSlot",
-                "slot": "B",
-                "abort": "Both",
-                "inverse": false,
-                "id": "PatternSlot4"
-              }
-            ],
-            "services": [],
-            "id": "PatternPatrol2"
-          },
           {
             "type": "PatternBoxDash",
             "cells": 8,
             "sideCells": 2,
-            "telegraphSeconds": 2.5,
+            "telegraphSeconds": 1.0,
             "speedMultiplier": 3.0,
             "boxMinCells": 5,
             "boxMaxCells": 8,
@@ -83,7 +25,7 @@
             "stiffSeconds": 0.75,
             "restSeconds": 0.5,
             "cooldownSeconds": 6.0,
-            "count": 2,
+            "count": 1,
             "pauseSeconds": 0.2,
             "retrySeconds": 0.2,
             "decorators": [
@@ -103,11 +45,19 @@
             "pauseSeconds": 0.2,
             "retrySeconds": 0.2,
             "leaveSnow": false,
-            "split": false,
+            "split": true,
             "splitCooldownSeconds": 8.0,
-            "decorators": [],
+            "decorators": [
+              {
+                "type": "PatternSlot",
+                "slot": "B",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot4"
+              }
+            ],
             "services": [],
-            "id": "PatternPatrol3"
+            "id": "PatternPatrol2"
           }
         ],
         "decorators": [
@@ -265,6 +215,28 @@
         ],
         "services": [],
         "id": "Selector2"
+      },
+      {
+        "type": "Sequence",
+        "children": [
+          {
+            "type": "TileSeekOpenCell",
+            "decorators": [],
+            "services": [],
+            "id": "TileSeekOpenCell1"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "TileAreaClaimed",
+            "squareSize": 3,
+            "abort": "LowerPriority",
+            "inverse": false,
+            "id": "TileAreaClaimed1"
+          }
+        ],
+        "services": [],
+        "id": "Sequence3"
       },
       {
         "type": "Sequence",

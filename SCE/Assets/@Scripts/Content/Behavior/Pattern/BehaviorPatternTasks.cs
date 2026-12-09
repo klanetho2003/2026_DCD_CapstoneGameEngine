@@ -220,14 +220,14 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
 /// 박스 목표 돌진 — 시간표 구간 하나에서 count번까지 돌진한다 (돌진 수는 돌진 노드와 함께 몸이 구간마다 센다).
 /// 돌진할 차례 (구간이 시작될 때 · 지난 돌진이 멈추고 cooldownSeconds가 지났을 때 가운데 늦은 때)가 되면 한 칸 움직일 차례에 바라보는 방향으로 예고를 시작한다 — 방향은 고르지 않는다.
 /// telegraphSeconds초 동안 범위 칸과 예상 실점을 보이고 (박스가 밀리거나 땅 주인이 바뀌면 다시 센다), 가운데 줄을 speedMultiplier배 속도로 간다.
-/// 들어간 칸과 그 양옆 sideCells칸은 들어가는 순간 몬스터 땅이 된다. 바로 앞이 박스면 stunSeconds 기절, 벽 · 맵 끝 · 다른 몬스터면 stiffSeconds 경직, cells칸을 다 가면 restSeconds 숨 고르기로 멈춘다.
+/// 들어간 칸과 그 양옆 sideCells칸은 들어가는 순간 몬스터 땅이 된다. 바로 앞이 박스 · 벽 · 맵 끝이면 부딪혀 stunSeconds 기절 (맵에 알린다), 다른 몬스터 등에 막히면 stiffSeconds 경직, cells칸을 다 가면 restSeconds 숨 고르기로 멈춘다.
 /// 돌진 사이 (cooldownSeconds)에는 자리 찾기를 한다 — boxMinCells~boxMaxCells칸 앞 일직선에 벽 없이 박스가 보이는 칸이면 그 박스 쪽을 바라보고 제자리에서 기다리고, 아니면 그런 칸 가운데 가장 가까운 칸으로 한 칸 간다. 그런 칸이 없으면 순찰 한 칸.
 /// 이번 구간의 count번째 돌진이 끝나면 성공하고, 이미 count번 했으면 들어오자마자 실패한다. count가 0이면 끝나지 않는다.
 /// 돌진을 시작할 때 탈출 기록을 비운다. 예고 · 돌진 · 멈춤 중에는 구간이 바뀌지 않는다. 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 (순찰 · 자리 찾기 한 칸이면 그 칸이 끝날 때까지) 미룬다.
 /// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "바라보는 방향으로 cooldownSeconds마다 예고 뒤 돌진 — 박스에 막히면 기절. 돌진 사이에는 박스가 일직선에 보이는 자리로 가서 그쪽을 보고 기다린다. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
+[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "바라보는 방향으로 cooldownSeconds마다 예고 뒤 돌진 — 박스 · 벽에 부딪히면 기절. 돌진 사이에는 박스가 일직선에 보이는 자리로 가서 그쪽을 보고 기다린다. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
 public sealed class BehaviorPatternBoxDashTask : BehaviorTask
 {
     [Tooltip("돌진할 최대 칸 수 (가운데 줄 길이) — 1 이상. 벽 · 맵 끝 · 박스를 만나면 그 앞에서 멈춘다")]
@@ -248,10 +248,10 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     [Tooltip("자리 찾기 — 박스까지의 가장 먼 거리 (칸). boxMinCells 이상, cells + 1 이하 (더 멀면 돌진이 박스에 닿지 못한다)")]
     [JsonProperty("boxMaxCells")] public BehaviorInt BoxMaxCells = new BehaviorInt(8);
 
-    [Tooltip("바로 앞 박스에 막혔을 때 기절하는 시간 (초) — 0 이상")]
+    [Tooltip("바로 앞 박스 · 벽 · 맵 끝에 부딪혔을 때 기절하는 시간 (초) — 그동안 움직이지 않는다. 0 이상")]
     [JsonProperty("stunSeconds")] public BehaviorFloat StunSeconds = new BehaviorFloat(2f);
 
-    [Tooltip("벽 · 맵 끝 · 다른 몬스터에 막혔을 때 멈추는 시간 (초) — 0 이상")]
+    [Tooltip("다른 몬스터 등에 막혔을 때 (출발하지 못했거나 한 칸이 도착 없이 끝남) 멈추는 시간 (초) — 0 이상")]
     [JsonProperty("stiffSeconds")] public BehaviorFloat StiffSeconds = new BehaviorFloat(0.75f);
 
     [Tooltip("cells칸을 다 갔을 때 숨 고르는 시간 (초) — 0 이상")]

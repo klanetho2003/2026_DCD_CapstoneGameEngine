@@ -8,33 +8,44 @@ public enum MonsterPattern
 }
 
 /// <summary>
-/// 스폰 때 받은 라운드 패턴 시간표 — 트리의 패턴 시간표 (BehaviorPatternScheduleDecorator) 한 줄의 구간 부품 목록을 라운드 시작부터 차례로 따른다.
+/// 스폰 때 받은 라운드 패턴 시간표 — 트리의 패턴 시간표 (BehaviorPatternScheduleDecorator) 한 줄의 구간 부품 목록을 라운드 시작부터 차례로 따르고, 다 지나면 처음 구간부터 되풀이한다.
 /// 구간 부품은 트리의 노드 설정이라 로드 뒤 바뀌지 않아 복사하지 않고 가리킨다. 기본값은 시간표 없음 (늘 기본 구간)이다.
 /// </summary>
 public readonly struct MonsterPatternPlan
 {
     private readonly MonsterPatternSegment[] _segments;
+    /// <summary>한 바퀴 (모든 구간 길이의 합)의 초다 — 0 이하면 되풀이하지 않는다.</summary>
+    private readonly float _cycleSeconds;
 
     public bool IsScheduled => _segments != null && _segments.Length > 0;
 
     internal MonsterPatternPlan(MonsterPatternSegment[] segments)
     {
         _segments = segments;
+        _cycleSeconds = 0f;
+        if (segments == null)
+            return;
+        for (int i = 0; i < segments.Length; i++)
+            _cycleSeconds += segments[i].Seconds;
     }
 
-    /// <summary>라운드 경과 시간 elapsed의 구간 — 앞 구간부터 길이를 더해 elapsed가 그 끝 전인 첫 구간이다. 0 전이면 첫 구간, 모든 구간을 지났으면 마지막 구간. O(구간 수)</summary>
+    /// <summary>
+    /// 라운드 경과 시간 elapsed의 구간 — 한 바퀴 안의 위치 (elapsed를 한 바퀴 길이로 나눈 나머지)에서 앞 구간부터 길이를 더해 그 끝 전인 첫 구간이다.
+    /// 0 전이면 첫 구간이다. O(구간 수)
+    /// </summary>
     public MonsterPattern At(float elapsed)
     {
         if (!IsScheduled)
             return MonsterPattern.Basic;
 
-        // 행동이 길어져도 라운드 시계의 현재 구간을 읽는다.
+        // 행동이 길어져도 라운드 시계의 현재 구간을 읽는다 — 다 지나면 처음 구간부터 되풀이한다.
+        float position = elapsed > 0f && _cycleSeconds > 0f ? elapsed % _cycleSeconds : elapsed;
         int last = _segments.Length - 1;
         float end = 0f;
         for (int i = 0; i < last; i++)
         {
             end += _segments[i].Seconds;
-            if (elapsed < end)
+            if (position < end)
                 return _segments[i].Slot;
         }
         return _segments[last].Slot;
@@ -42,7 +53,7 @@ public readonly struct MonsterPatternPlan
 
     /// <summary>
     /// 편집기 로그 — previousElapsed 뒤 elapsed까지 사이에 구간이 바뀌기 noticeSeconds 전을 지났는지 (바뀌는 때는 아직 오지 않았고 duration 전이다).
-    /// elapsed + noticeSeconds를 넘지 않는 마지막 구간 경계를 본다. 그 경계의 앞뒤 구간이 같으면 false. O(구간 수)
+    /// elapsed + noticeSeconds를 넘지 않는 마지막 구간 경계를 본다 — 되풀이하므로 마지막 구간이 끝나 첫 구간으로 넘어가는 때도 경계다. 그 경계의 앞뒤 구간이 같으면 false. O(구간 수)
     /// </summary>
     /// <param name="changeAt">바뀌는 라운드 시각(초)이다.</param>
     /// <param name="from">바뀌기 전 구간이다.</param>
@@ -52,25 +63,46 @@ public readonly struct MonsterPatternPlan
     {
         changeAt = 0f;
         from = to = MonsterPattern.Basic;
-        if (!IsScheduled)
+        if (!IsScheduled || _cycleSeconds <= 0f)
             return false;
 
-        // boundary는 찾은 경계 바로 앞 구간의 번호이며 -1이면 elapsed + noticeSeconds까지 경계가 없다.
+        // horizon까지의 마지막 경계를 horizon이 든 바퀴 안에서 찾는다.
+        double horizon = elapsed + noticeSeconds;
+        double cycleStart = System.Math.Floor(horizon / _cycleSeconds) * _cycleSeconds;
+        double position = horizon - cycleStart;
+        // boundary는 찾은 경계 바로 앞 구간의 번호이며 -1이면 이 바퀴 안에는 position까지 경계가 없다.
         int boundary = -1;
         float end = 0f;
+        float boundaryEnd = 0f;
         for (int i = 0; i < _segments.Length - 1; i++)
         {
             end += _segments[i].Seconds;
-            if (end > elapsed + noticeSeconds)
+            if (end > position)
                 break;
             boundary = i;
-            changeAt = end;
+            boundaryEnd = end;
         }
-        if (boundary < 0 || previousElapsed >= changeAt - noticeSeconds || elapsed >= changeAt || changeAt >= duration)
-            return false;
 
-        from = _segments[boundary].Slot;
-        to = _segments[boundary + 1].Slot;
+        int last = _segments.Length - 1;
+        double change;
+        if (boundary >= 0)
+        {
+            change = cycleStart + boundaryEnd;
+            from = _segments[boundary].Slot;
+            to = _segments[boundary + 1].Slot;
+        }
+        else
+        {
+            // 이 바퀴의 첫 경계 전 — 앞 바퀴의 마지막 구간이 끝나는 때 (첫 바퀴면 경계가 없다)
+            if (cycleStart <= 0.0)
+                return false;
+            change = cycleStart;
+            from = _segments[last].Slot;
+            to = _segments[0].Slot;
+        }
+        changeAt = (float)change;
+        if (previousElapsed >= change - noticeSeconds || elapsed >= change || change >= duration)
+            return false;
         return from != to;
     }
 }

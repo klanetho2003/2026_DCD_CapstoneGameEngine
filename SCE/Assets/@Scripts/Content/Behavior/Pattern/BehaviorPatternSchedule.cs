@@ -17,7 +17,7 @@ public sealed class MonsterPatternSegment
     [JsonProperty("seconds")] public float Seconds = 10f;
 }
 
-/// <summary>시간표 한 줄 — Stage · 라운드 하나가 라운드 시작부터 차례로 따르는 구간 부품 목록</summary>
+/// <summary>시간표 한 줄 — Stage · 라운드 하나가 라운드 시작부터 차례로 따르고, 다 지나면 처음부터 되풀이하는 구간 부품 목록</summary>
 [Serializable]
 [Preserve]
 [JsonObject(MemberSerialization.OptIn)]
@@ -29,7 +29,7 @@ public sealed class MonsterPatternTimetable
     [Tooltip("라운드 (A · B · C)")]
     [JsonProperty("round")] public ERound Round = ERound.A;
 
-    [Tooltip("라운드 시작부터 차례로 따르는 구간 부품 — 모두 지나면 마지막 구간이 라운드 끝까지 이어진다")]
+    [Tooltip("라운드 시작부터 차례로 따르는 구간 부품 — 모두 지나면 처음 구간부터 되풀이한다 (라운드가 끝날 때까지)")]
     [JsonProperty("segments")] public MonsterPatternSegment[] Segments = Array.Empty<MonsterPatternSegment>();
 }
 
@@ -40,7 +40,7 @@ public sealed class MonsterPatternTimetable
 /// 받은 시간표는 줄의 구간 부품을 복사하지 않고 가리킨다 — 노드 설정은 로드 뒤 바뀌지 않는다. O(1)
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternSchedule", "패턴 시간표", "Stage · 라운드마다 구간 부품 목록 — 이 트리를 쓰는 패턴 몬스터가 스폰 때 그 줄을 받는다. 조건이 아니라 늘 통과한다. 트리에 하나만", Category = "Pattern")]
+[BehaviorNode("PatternSchedule", "패턴 시간표", "Stage · 라운드마다 구간 부품 목록 — 이 트리를 쓰는 패턴 몬스터가 스폰 때 그 줄을 받아 차례로 따르고, 다 지나면 처음부터 되풀이한다. 조건이 아니라 늘 통과한다. 트리에 하나만", Category = "Pattern")]
 public sealed class BehaviorPatternScheduleDecorator : BehaviorDecorator
 {
     [Tooltip("최근 순환 남기기 — 맵 배치가 바뀌어 탈출 기록을 비울 때 최근 순환 기록을 남긴다 (분열 상태가 아닌 패턴 몬스터 · 분열체 포함). 슬라임은 켬, 눈사람은 끔")]

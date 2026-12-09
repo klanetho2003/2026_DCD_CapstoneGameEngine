@@ -722,7 +722,7 @@ public sealed class MonsterPatternActions
         StartBoxDashStep();
     }
 
-    /// <summary>다음 한 칸을 간다 — Cells칸을 다 갔으면 숨 고르기, 바로 앞이 박스면 기절, 벽 · 맵 끝이거나 출발하지 못하면 (다른 몬스터 등) 경직한다.</summary>
+    /// <summary>다음 한 칸을 간다 — Cells칸을 다 갔으면 숨 고르기, 바로 앞이 박스 · 벽 · 맵 끝이면 부딪혀 기절, 출발하지 못하면 (다른 몬스터 등) 경직한다.</summary>
     private void StartBoxDashStep()
     {
         if (_boxDashTraveled >= _boxDashSettings.Cells)
@@ -733,10 +733,10 @@ public sealed class MonsterPatternActions
         switch (_map.GetPatternBlock(_stepper.CurrentCell + _boxDashDirection))
         {
             case EPatternCellBlock.Box:
-                StopBoxDash(_boxDashSettings.StunSeconds, "박스");
+                BumpBoxDash("박스");
                 return;
             case EPatternCellBlock.Wall:
-                StopBoxDash(_boxDashSettings.StiffSeconds, "벽");
+                BumpBoxDash("벽");
                 return;
         }
         if (!_stepper.TryStartStep(_boxDashDirection, _boxDashArrived, _boxDashSettings.SpeedMultiplier))
@@ -767,6 +767,14 @@ public sealed class MonsterPatternActions
         _boxDash = BoxDashPhase.Stop;
         _boxDashPhaseEndsAt = Now + seconds;
         LogBoxDashStop(reason, seconds);
+    }
+
+    /// <summary>바로 앞 박스 · 벽 · 맵 끝에 부딪혀 StunSeconds 동안 기절한다 — 부딪혔음을 맵에 알린다.</summary>
+    /// <param name="reason">편집기 로그에 남길 부딪힌 것이다.</param>
+    private void BumpBoxDash(string reason)
+    {
+        StopBoxDash(_boxDashSettings.StunSeconds, reason);
+        _map.NotifyDashBumped(_owner, _stepper.CurrentCell);
     }
 
     /// <summary>편집기 로그 — 예고를 시작한 돌진의 방향 (바라보는 방향) · 예상 실점</summary>

@@ -6,6 +6,7 @@ using UnityEngine;
 /// 플레이어와 몬스터가 닿으면 그 칸에 "충돌" 글자를 띄운다 (UI_FloatingText). 1초 안에 다시 닿은 것은 MapManager가 알리지 않는다.
 /// 박스 목표 돌진의 예고 중에는 그 몬스터 머리 위에 예상 실점 ("-12")을 띄워 두고, 바뀌면 고치고, 예고가 끝나면 거둔다 (UI_WorldLabel — 몬스터마다 하나).
 /// 가속 기믹이 플레이어 속도를 올리면 "가속!", 기본 속도로 되돌리면 "감속"을 플레이어 칸에 띄운다 (UI_FloatingText).
+/// 박스 목표 돌진이 박스 · 벽에 부딪혀 멈추면 그 몬스터 머리 위에 "아야!"를 띄운다 (UI_FloatingText).
 /// 의존 방향: Presenter → MapManager. MapManager는 이 클래스를 모른다.
 /// 사용 순서: SetInfo() ... 씬을 떠날 때 Clear()
 /// </summary>
@@ -21,12 +22,17 @@ public sealed class MapFeedbackPresenter
     private const string SPEED_UP_TEXT = "가속!";
     /// <summary>가속 중 벽 · 밀리지 않는 박스에 막혀 기본 속도로 돌아갔을 때 띄울 글자다.</summary>
     private const string SPEED_RESET_TEXT = "감속";
+    /// <summary>박스 목표 돌진이 박스 · 벽에 부딪혔을 때 몬스터 머리 위에 띄울 글자다.</summary>
+    private const string BUMP_TEXT = "아야!";
+    /// <summary>부딪혀 멈춘 몬스터가 선 칸의 가운데에서 글자를 띄우기 시작할 높이(월드 단위)다 — 머리 위.</summary>
+    private const float BUMP_TEXT_HEIGHT = 0.75f;
 
     // 1회 캐싱 — 구독 · 해제에 같은 인스턴스를 쓴다
     private readonly System.Action<Vector2Int, CreatureMovement, CreatureMovement> _onCreatureContact;
     private readonly System.Action<MonsterBase, Vector2Int, int> _onDashWarningChanged;
     private readonly System.Action<MonsterBase> _onDashWarningEnded;
     private readonly System.Action<CreatureMovement, Vector2Int, bool> _onPlayerSpeedChanged;
+    private readonly System.Action<MonsterBase, Vector2Int> _onDashBumped;
     /// <summary>예고 중인 몬스터마다 띄운 예상 실점 글자다.</summary>
     private readonly Dictionary<MonsterBase, UI_WorldLabel> _dashLabels = new();
     private bool _isBound;
@@ -37,6 +43,7 @@ public sealed class MapFeedbackPresenter
         _onDashWarningChanged = OnDashWarningChanged;
         _onDashWarningEnded = OnDashWarningEnded;
         _onPlayerSpeedChanged = OnPlayerSpeedChanged;
+        _onDashBumped = OnDashBumped;
     }
 
     public void SetInfo()
@@ -49,6 +56,7 @@ public sealed class MapFeedbackPresenter
         Managers.Map.DashWarningChanged += _onDashWarningChanged;
         Managers.Map.DashWarningEnded += _onDashWarningEnded;
         Managers.Map.PlayerSpeedChanged += _onPlayerSpeedChanged;
+        Managers.Map.DashBumped += _onDashBumped;
     }
 
     /// <summary>씬을 떠날 때. 매니저는 씬보다 오래 살므로 구독을 반드시 해제한다. 예상 실점 글자는 풀로 돌려보내고, 떠오르는 글자는 씬과 함께 정리된다.</summary>
@@ -64,6 +72,7 @@ public sealed class MapFeedbackPresenter
             Managers.Map.DashWarningChanged -= _onDashWarningChanged;
             Managers.Map.DashWarningEnded -= _onDashWarningEnded;
             Managers.Map.PlayerSpeedChanged -= _onPlayerSpeedChanged;
+            Managers.Map.DashBumped -= _onDashBumped;
         }
         foreach (UI_WorldLabel label in _dashLabels.Values)
         {
@@ -116,6 +125,18 @@ public sealed class MapFeedbackPresenter
         UI_FloatingText text = Managers.UI.MakeWorldSpaceUI<UI_FloatingText>(pooling: true);
         if (text != null)
             text.Play(boosted ? SPEED_UP_TEXT : SPEED_RESET_TEXT, position);
+    }
+
+    /// <summary>박스 목표 돌진이 부딪혀 멈춘 몬스터의 머리 위에 "아야!"를 띄운다.</summary>
+    /// <param name="monster">부딪힌 몬스터다.</param>
+    /// <param name="cell">몬스터가 멈춘 칸이다.</param>
+    private void OnDashBumped(MonsterBase monster, Vector2Int cell)
+    {
+        // position은 글자를 띄우기 시작할 월드 위치다.
+        Vector3 position = (Vector3)Managers.Map.CellCenterToWorld(cell) + Vector3.up * BUMP_TEXT_HEIGHT;
+        UI_FloatingText text = Managers.UI.MakeWorldSpaceUI<UI_FloatingText>(pooling: true);
+        if (text != null)
+            text.Play(BUMP_TEXT, position);
     }
 
     /// <summary>예고가 끝난 몬스터의 예상 실점 글자를 풀로 돌려보낸다.</summary>
