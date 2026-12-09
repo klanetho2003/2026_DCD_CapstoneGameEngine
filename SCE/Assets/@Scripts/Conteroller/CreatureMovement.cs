@@ -412,7 +412,7 @@ public class CreatureMovement : InitBase
         // 떠난 칸 · 도착한 칸에 놓인 상호작용 보유자(TileExit → TileEnter)에 차례로 알린다. 이미 새 칸으로 옮긴 뒤라 떠난 칸에는 이 캐릭터가 없다
         if (exited)
         {
-            _map.NotifyRoundEventArrival(this);
+            _map.NotifyRoundEventArrival(this, exitedCell, _stepSpeed);
             RaiseTileTriggers(exitedCell, _currentCell);
         }
 

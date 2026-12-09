@@ -1,0 +1,420 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public partial class MapManager
+{
+    /// <summary>
+    /// 공 기믹의 다음 공까지 남은 초(올림)가 바뀌었다 — 차례가 시작될 때 한 번, 그 뒤 1초마다. 인자 = 플레이어 이동 주체, 남은 초 (1 이상).
+    /// UI(MapFeedbackPresenter)가 듣고 플레이어 머리 위에 띄운다. 초 주기일 때만, 라운드가 끝나기 전에 생길 공만 알린다.
+    /// </summary>
+    public event System.Action<CreatureMovement, int> BallCountdownChanged;
+
+    private void NotifyBallCountdown(CreatureMovement player, int secondsLeft) =>
+        BallCountdownChanged?.Invoke(player, secondsLeft);
+
+    internal sealed partial class RoundEventGimmicks
+    {
+        /// <summary>갱신 한 번에 공 하나가 처리하는 차례 수의 상한이다 — 디버그로 시간을 건너뛰면 넘는 차례는 버리고 지금부터 센다.</summary>
+        private const int MaxBallSlotsPerTick = 32;
+        /// <summary>공의 차례 하나의 최소 길이(초)다 — 속도가 아주 커도 한 프레임에 차례가 끝없이 돌지 않게 한다.</summary>
+        private const float MinBallSlotSeconds = 0.001f;
+
+        /// <summary>공 규칙 하나 — 공 효과가 켤 때 넘긴 부품과 값이다.</summary>
+        private readonly struct BallRule
+        {
+            public readonly RoundEventPeriod Period;
+            /// <summary>공이 생기는 월드 좌표 목록이며 좌표가 든 칸에 놓는다.</summary>
+            public readonly IReadOnlyList<WorldPoint> Positions;
+            /// <summary>공 칸에 도착한 캐릭터가 방금 간 한 칸의 속도에 곱해 굴러가는 속도로 쓰는 배율이다.</summary>
+            public readonly float SpeedMultiplier;
+            /// <summary>굴러가는 공과 같은 칸이 된 플레이어가 움직이지 못하는 시간(초)이다.</summary>
+            public readonly float PlayerStunSeconds;
+            /// <summary>굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다.</summary>
+            public readonly float MonsterStunSeconds;
+
+            public BallRule(RoundEventPeriod period, IReadOnlyList<WorldPoint> positions, float speedMultiplier, float playerStunSeconds, float monsterStunSeconds)
+            {
+                Period = period;
+                Positions = positions;
+                SpeedMultiplier = speedMultiplier;
+                PlayerStunSeconds = playerStunSeconds;
+                MonsterStunSeconds = monsterStunSeconds;
+            }
+        }
+
+        /// <summary>
+        /// 놓인 공 하나 — 멈춤(idle)이면 Cell에 머물고, 굴러감(move)이면 차례마다 Direction으로 한 칸 가거나 (앞 칸이 박스면) 제자리에서 오른쪽으로 꺾는다.
+        /// 차례 하나의 길이는 칸 한 변 ÷ 속도다. 거둔 공은 풀에 두고 다시 쓴다.
+        /// </summary>
+        private sealed class Ball
+        {
+            public SpriteRenderer Marker;
+            /// <summary>공이 있는 칸이다 — 굴러가는 중이면 마지막으로 도착한 칸이며, 다음 칸에 도착할 때까지 이 칸이다.</summary>
+            public Vector2Int Cell;
+            /// <summary>굴러가는 중(move)인지 나타낸다. 거짓이면 멈춤(idle)이다.</summary>
+            public bool IsRolling;
+            /// <summary>굴러가는 한 칸 방향이다.</summary>
+            public Vector2Int Direction;
+            /// <summary>굴러가는 속도(월드 단위/초)다.</summary>
+            public float Speed;
+            /// <summary>지금 차례에 한 칸 가는 중인지 나타낸다 — 거짓이면 이 차례는 꺾기이며 제자리다.</summary>
+            public bool IsStepping;
+            /// <summary>지금 차례를 시작한 라운드 진행 시간(초)이다.</summary>
+            public float SlotStartedAt;
+            /// <summary>차례 하나의 길이(초)다.</summary>
+            public float SlotSeconds;
+            /// <summary>표시를 돌린 4분의 1바퀴 수다 — 한 칸 굴러갈 때마다 하나씩 돈다.</summary>
+            public int QuarterTurns;
+            /// <summary>공이 지금 칸에 있는 동안 이미 기절시킨 이동 주체다 — 다음 칸에 도착하면 비운다.</summary>
+            public readonly List<CreatureMovement> Hit = new();
+        }
+
+        /// <summary>켜진 공 규칙 — 켠 효과마다 하나이며 가장 나중 규칙을 쓴다.</summary>
+        private readonly OverrideStack<BallRule> _ballRules = new(2);
+        /// <summary>놓인 공 (멈춤 · 굴러감)이다.</summary>
+        private readonly List<Ball> _balls = new();
+        /// <summary>거둔 공이며 다음에 놓을 때 다시 쓴다.</summary>
+        private readonly Stack<Ball> _ballPool = new();
+        /// <summary>다음 공 차례(0부터)이다.</summary>
+        private int _ballTurn;
+        /// <summary>남은 초를 마지막으로 알린 공 차례이며 아직 알리지 않았으면 -1이다.</summary>
+        private int _ballCountdownTurn = -1;
+        /// <summary>마지막으로 알린 남은 초다.</summary>
+        private int _ballCountdownSeconds;
+
+        #region 규칙
+        /// <summary>token이 끌 때까지 공 규칙을 켠다. 쓰는 규칙이 바뀌면 지난 차례는 건너뛰고 다음 차례부터 센다.</summary>
+        /// <param name="token">켜고 끄는 주체다 (같은 참조로 RemoveBallRule을 부른다).</param>
+        /// <param name="period">공이 생기는 주기다.</param>
+        /// <param name="positions">공이 생기는 월드 좌표 목록이며 좌표가 든 칸에 놓는다.</param>
+        /// <param name="speedMultiplier">공 칸에 도착한 캐릭터가 방금 간 한 칸의 속도에 곱해 굴러가는 속도로 쓰는 배율이다.</param>
+        /// <param name="playerStunSeconds">굴러가는 공과 같은 칸이 된 플레이어가 움직이지 못하는 시간(초)이다.</param>
+        /// <param name="monsterStunSeconds">굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다.</param>
+        public void PushBallRule(object token, RoundEventPeriod period, IReadOnlyList<WorldPoint> positions, float speedMultiplier,
+            float playerStunSeconds, float monsterStunSeconds)
+        {
+            object before = _ballRules.TopToken;
+            _ballRules.Push(token, new BallRule(period, positions, speedMultiplier, playerStunSeconds, monsterStunSeconds));
+            if (!ReferenceEquals(before, _ballRules.TopToken))
+                OnBallRuleChanged();
+        }
+
+        /// <summary>token이 켠 공 규칙을 끈다. 남은 규칙이 없으면 놓인 공을 모두 거둔다.</summary>
+        /// <param name="token">PushBallRule에 넘긴 주체다.</param>
+        public void RemoveBallRule(object token)
+        {
+            object before = _ballRules.TopToken;
+            if (_ballRules.Remove(token) && !ReferenceEquals(before, _ballRules.TopToken))
+                OnBallRuleChanged();
+        }
+
+        /// <summary>쓰는 공 규칙이 바뀌었다 — 규칙이 없으면 공을 모두 거두고, 있으면 이미 지난 차례를 건너뛰고 남은 초를 다시 알린다.</summary>
+        private void OnBallRuleChanged()
+        {
+            if (!_ballRules.TryPeek(out BallRule rule))
+            {
+                ClearBalls();
+                return;
+            }
+            _ballTurn = FirstTurnFrom(rule.Period, _now, _playerSteps);
+            _ballCountdownTurn = -1;
+        }
+        #endregion
+
+        /// <summary>시각 주기의 공 차례 · 남은 초 알림 · 굴러가는 공을 갱신한다. 걸음 주기의 차례는 OnArrival에서 본다.</summary>
+        /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
+        private void TickBalls(float elapsed)
+        {
+            if (_ballRules.TryPeek(out BallRule rule))
+            {
+                if (elapsed >= rule.Period.SecondsOf(_ballTurn))
+                {
+                    _ballTurn = NextTurn(rule.Period, _ballTurn, elapsed, _playerSteps);
+                    SpawnBalls(rule);
+                }
+                UpdateBallCountdown(rule.Period, elapsed);
+            }
+
+            // 거꾸로 돈다 — 사라진 공 자리에는 이미 갱신한 맨 뒤 공이 온다.
+            for (int i = _balls.Count - 1; i >= 0; i--)
+            {
+                if (_balls[i].IsRolling)
+                    RollBall(i, elapsed);
+            }
+        }
+
+        /// <summary>
+        /// 다음 공까지 남은 초(올림)가 바뀌었으면 알린다 — 차례가 시작될 때 주기의 초부터 1초마다 하나씩 줄어든다 (7초 주기면 7, 6 … 1).
+        /// 시각으로 정하지 않는 주기이거나 라운드가 끝나기 전에 생기지 못하는 차례는 알리지 않는다.
+        /// </summary>
+        /// <param name="period">지금 쓰는 공 규칙의 주기다.</param>
+        /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
+        private void UpdateBallCountdown(RoundEventPeriod period, float elapsed)
+        {
+            float spawnAt = period.SecondsOf(_ballTurn);
+            if (float.IsInfinity(spawnAt) || spawnAt > _duration)
+                return;
+            int secondsLeft = Mathf.CeilToInt(spawnAt - elapsed);
+            if (secondsLeft < 1 || (_ballTurn == _ballCountdownTurn && secondsLeft == _ballCountdownSeconds))
+                return;
+            _ballCountdownTurn = _ballTurn;
+            _ballCountdownSeconds = secondsLeft;
+            CreatureMovement player = Managers.Object.PossessedTarget?.Movement;
+            if (player != null && player.HasCell)
+                _map.NotifyBallCountdown(player, secondsLeft);
+        }
+
+        /// <summary>
+        /// 이번 차례의 공을 놓는다 — 지정 위치 (월드 좌표)가 든 칸마다 칸 가운데에 맞춰 하나씩이며, 같은 칸은 한 번만 본다.
+        /// 그 칸에 공이 있으면 또 놓지 않고, 박스 · 캐릭터 · 털실 · 가속 아이템 · 예고 중인 유성 범위면 이번 차례는 건너뛴다 (IsFreeItemCell).
+        /// 이번 라운드에 걸을 수 없는 칸 (벽 · 영역 밖 · 없앤 칸)이면 그 자리는 건너뛴다 (편집기 경고).
+        /// O(지정 수² + 지정 수 × (캐릭터 수 + 공 수)) — 지정 수는 몇 곳이라 이번 차례에 본 칸은 목록으로 본다
+        /// </summary>
+        /// <param name="rule">지정 위치를 가진 지금 공 규칙이다.</param>
+        private void SpawnBalls(BallRule rule)
+        {
+            if (_map.Area == null)
+                return;
+            _candidates.Clear(); // 이번 차례에 본 칸
+            IReadOnlyList<WorldPoint> positions = rule.Positions;
+            for (int i = 0; positions != null && i < positions.Count; i++)
+            {
+                WorldPoint point = positions[i];
+                if (point == null)
+                    continue;
+                Vector2Int cell = _map.WorldToCell(new Vector3(point.X, point.Y, 0f));
+                if (_candidates.Contains(cell))
+                    continue;
+                _candidates.Add(cell);
+                if (!_map.IsTerrainCellWalkable(cell))
+                {
+                    LogPrinter.LogWarning($"[공] 지정 위치 ({point.X}, {point.Y})의 칸 {cell}이 이번 라운드에 걸을 수 있는 칸이 아님 — 그 자리는 건너뜀");
+                    continue;
+                }
+                if (IsBallCell(cell))
+                    continue; // 같은 칸에 공이 있으면 또 놓지 않는다
+                if (!IsFreeItemCell(cell))
+                {
+                    LogPrinter.Log($"[공] 지정 칸 {cell}이 비어 있지 않음 (박스 · 캐릭터 · 털실 · 가속 아이템 · 유성 예고) — 이번 차례는 건너뜀");
+                    continue;
+                }
+                PlaceBall(cell);
+            }
+        }
+
+        /// <summary>cell 가운데에 멈춘 공을 하나 놓는다 — 거둔 공이 있으면 다시 쓴다.</summary>
+        /// <param name="cell">공을 놓을 칸이다.</param>
+        private void PlaceBall(Vector2Int cell)
+        {
+            Ball ball = _ballPool.Count > 0 ? _ballPool.Pop() : new Ball();
+            ball.Cell = cell;
+            ball.IsRolling = false;
+            ball.IsStepping = false;
+            ball.Direction = Vector2Int.zero;
+            ball.Speed = 0f;
+            ball.QuarterTurns = 0;
+            ball.Hit.Clear();
+            ball.Marker = CreateMarker(ball.Cell, MonsterPatternMark.Ball, 7);
+            _balls.Add(ball);
+            LogPrinter.Log($"[공] 생김 {ball.Cell}");
+        }
+
+        /// <summary>공이 있는 칸인지 — 멈춘 공의 칸, 굴러가는 공이 지금 있는 칸과 한 칸 가는 중이면 들어갈 칸. O(공 수)</summary>
+        /// <param name="cell">볼 칸이다.</param>
+        private bool IsBallCell(Vector2Int cell)
+        {
+            for (int i = 0; i < _balls.Count; i++)
+            {
+                Ball ball = _balls[i];
+                if (ball.Cell == cell || (ball.IsRolling && ball.IsStepping && ball.Cell + ball.Direction == cell))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 플레이어 · 몬스터가 한 칸을 걸어 도착했다 — 그 칸의 멈춘 공이면 그 이동 방향으로 찬다 (속도는 방금 간 한 칸의 속도 × 규칙의 배율).
+        /// 그 칸에서 떠나온 칸 쪽으로 굴러가는 중인 공이면 서로 마주 보고 지나친 것이라 기절한다 — 공이 칸에 들어갈 때의 닿음은 ArriveBall이 본다. O(공 수)
+        /// </summary>
+        /// <param name="mover">방금 도착한 이동 주체다.</param>
+        /// <param name="isPlayer">mover가 지금 조종하는 플레이어인지 나타낸다.</param>
+        /// <param name="fromCell">떠나온 칸이다.</param>
+        /// <param name="stepSpeed">방금 간 한 칸의 속도(월드 단위/초)다.</param>
+        private void TouchBalls(CreatureMovement mover, bool isPlayer, Vector2Int fromCell, float stepSpeed)
+        {
+            if (_balls.Count == 0 || (!isPlayer && mover.Monster == null))
+                return;
+            Vector2Int cell = mover.CurrentCell;
+            Vector2Int direction = cell - fromCell;
+            for (int i = _balls.Count - 1; i >= 0; i--)
+            {
+                Ball ball = _balls[i];
+                if (ball.Cell != cell)
+                    continue;
+                if (ball.IsRolling)
+                {
+                    if (ball.IsStepping && ball.Direction == -direction)
+                        HitByBall(ball, mover, isPlayer);
+                }
+                else if (Mathf.Abs(direction.x) + Mathf.Abs(direction.y) == 1 && stepSpeed > 0f &&
+                    _ballRules.TryPeek(out BallRule rule))
+                {
+                    KickBall(i, mover, direction, stepSpeed * rule.SpeedMultiplier);
+                }
+            }
+        }
+
+        /// <summary>멈춘 공을 찬다 — 굴러감으로 바꾸고 첫 차례를 지금 시작한다 (앞 칸이 벽이면 바로 사라진다).</summary>
+        /// <param name="index">찰 공의 목록 위치다.</param>
+        /// <param name="kicker">공 칸에 도착한 이동 주체다 (기록용).</param>
+        /// <param name="direction">kicker가 방금 간 한 칸 방향이며 굴러가는 방향이다.</param>
+        /// <param name="speed">굴러가는 속도(월드 단위/초)이며 0보다 크다.</param>
+        private void KickBall(int index, CreatureMovement kicker, Vector2Int direction, float speed)
+        {
+            Ball ball = _balls[index];
+            ball.IsRolling = true;
+            ball.Direction = direction;
+            ball.Speed = speed;
+            ball.Hit.Clear();
+            LogPrinter.Log($"[공] {kicker.name}가 참 {ball.Cell} → {direction} | {speed:0.##}칸/초");
+            BeginBallSlot(index, _now);
+        }
+
+        /// <summary>
+        /// 굴러가는 공을 elapsed까지 진행한다 — 끝난 차례마다 (한 칸 갔으면 도착 처리 후) 다음 차례를 그 끝 시각에 시작하고, 표시를 지금 위치로 옮긴다.
+        /// O(이번 갱신에 끝난 차례 수 × 캐릭터 수)
+        /// </summary>
+        /// <param name="index">진행할 공의 목록 위치다.</param>
+        /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
+        private void RollBall(int index, float elapsed)
+        {
+            Ball ball = _balls[index];
+            int slots = 0;
+            while (elapsed >= ball.SlotStartedAt + ball.SlotSeconds)
+            {
+                if (ball.IsStepping)
+                    ArriveBall(ball);
+                // 차례가 너무 많이 밀렸으면 (디버그 시간 건너뛰기) 나머지는 버리고 지금부터 센다.
+                float startAt = ++slots < MaxBallSlotsPerTick ? ball.SlotStartedAt + ball.SlotSeconds : elapsed;
+                if (!BeginBallSlot(index, startAt))
+                    return;
+            }
+            PlaceBallMarker(ball, elapsed);
+        }
+
+        /// <summary>
+        /// 굴러가는 공의 다음 차례를 at에 시작한다 — 앞 칸이 벽 · 맵 끝 · 영역 밖 · 없앤 칸이면 사라지고, 박스 (밀려 가는 박스가 도착할 칸 포함)면 이 차례는 제자리에서 오른쪽으로 꺾고,
+        /// 아니면 한 칸 간다 (캐릭터는 막지 않는다). 사라졌으면 거짓.
+        /// </summary>
+        /// <param name="index">공의 목록 위치다.</param>
+        /// <param name="at">차례를 시작하는 라운드 진행 시간(초)이다.</param>
+        private bool BeginBallSlot(int index, float at)
+        {
+            Ball ball = _balls[index];
+            Vector2Int next = ball.Cell + ball.Direction;
+            switch (_map.GetPatternBlock(next))
+            {
+                case EPatternCellBlock.Wall:
+                    LogPrinter.Log($"[공] 사라짐 {ball.Cell} — 앞 칸 {next}이 벽");
+                    RemoveBall(index);
+                    return false;
+                case EPatternCellBlock.Box:
+                    ball.Direction = TilePatrolRule.TurnRight(ball.Direction);
+                    ball.IsStepping = false;
+                    break;
+                default:
+                    ball.IsStepping = true;
+                    break;
+            }
+            ball.SlotStartedAt = at;
+            ball.SlotSeconds = Mathf.Max(MinBallSlotSeconds, _map.Grid.CellSize / ball.Speed);
+            return true;
+        }
+
+        /// <summary>
+        /// 굴러가는 공이 다음 칸에 도착했다 — 그 칸에 서 있거나 (떠나는 중 포함) 그 칸으로 오는 중인 플레이어 · 몬스터를 기절시킨다.
+        /// 공 뒤에서 같은 방향으로 따라 들어오는 중인 것은 빼므로, 찬 캐릭터가 계속 걸어도 자기 공에 맞지 않는다.
+        /// 표시는 굴러가는 방향 쪽으로 4분의 1바퀴 돈다 (오른쪽 · 아래면 시계 방향). O(캐릭터 수)
+        /// </summary>
+        /// <param name="ball">도착한 굴러가는 공이다.</param>
+        private void ArriveBall(Ball ball)
+        {
+            ball.Cell += ball.Direction;
+            ball.IsStepping = false;
+            ball.Hit.Clear();
+            ball.QuarterTurns += ball.Direction.x > 0 || ball.Direction.y < 0 ? -1 : 1;
+            if (ball.Marker != null)
+                ball.Marker.transform.localRotation = Quaternion.Euler(0f, 0f, 90f * (ball.QuarterTurns % 4));
+
+            CreatureMovement player = Managers.Object.PossessedTarget?.Movement;
+            foreach (CreatureMovement mover in _map._occupants.Values)
+            {
+                if (mover == null || !mover.CanOccupyCell || (mover != player && mover.Monster == null))
+                    continue;
+                if (mover.CurrentCell == ball.Cell || (mover.IsMoving && !mover.IsReturning && mover.TargetCell == ball.Cell &&
+                    mover.TargetCell - mover.CurrentCell != ball.Direction))
+                    _hitMovers.Add(mover);
+            }
+            foreach (CreatureMovement mover in _hitMovers)
+                HitByBall(ball, mover, mover == player);
+            _hitMovers.Clear();
+        }
+
+        /// <summary>굴러가는 공이 플레이어 · 몬스터를 기절시킨다 — 공이 지금 칸에 있는 동안 같은 주체는 한 번만. 기절 시간은 지금 규칙의 플레이어 · 몬스터 값이다.</summary>
+        /// <param name="ball">닿은 굴러가는 공이다.</param>
+        /// <param name="mover">공과 같은 칸이 된 이동 주체다.</param>
+        /// <param name="isPlayer">mover가 지금 조종하는 플레이어인지 나타낸다.</param>
+        private void HitByBall(Ball ball, CreatureMovement mover, bool isPlayer)
+        {
+            if (ball.Hit.Contains(mover))
+                return;
+            ball.Hit.Add(mover);
+            if (!_ballRules.TryPeek(out BallRule rule))
+                return;
+            float seconds = isPlayer ? rule.PlayerStunSeconds : rule.MonsterStunSeconds;
+            // creature는 기절시킬 조종 캐릭터 · 몬스터이며 이동과 같은 오브젝트에 있다.
+            if (seconds > 0f && mover.TryGetComponent(out CreatureBase creature))
+            {
+                _stuns.Stun(creature, seconds, _now);
+                LogPrinter.Log($"[공] {mover.name} 맞음 {ball.Cell} | {seconds:0.##}초 기절");
+            }
+        }
+
+        /// <summary>공 표시를 지금 위치로 옮긴다 — 한 칸 가는 중이면 두 칸 가운데 사이를 차례 진행만큼.</summary>
+        /// <param name="ball">옮길 공이다.</param>
+        /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
+        private void PlaceBallMarker(Ball ball, float elapsed)
+        {
+            if (ball.Marker == null)
+                return;
+            Vector2 position = _map.CellCenterToWorld(ball.Cell);
+            if (ball.IsStepping)
+            {
+                float progress = Mathf.Clamp01((elapsed - ball.SlotStartedAt) / ball.SlotSeconds);
+                position += (_map.CellCenterToWorld(ball.Cell + ball.Direction) - position) * progress;
+            }
+            ball.Marker.transform.position = position;
+        }
+
+        /// <summary>공 하나를 거둔다 — 표시를 없애고 맨 뒤 공을 그 자리로 옮긴 뒤 풀에 둔다. O(1)</summary>
+        /// <param name="index">거둘 공의 목록 위치다.</param>
+        private void RemoveBall(int index)
+        {
+            Ball ball = _balls[index];
+            DestroyMarker(ball.Marker);
+            ball.Marker = null;
+            ball.Hit.Clear();
+            int last = _balls.Count - 1;
+            _balls[index] = _balls[last];
+            _balls.RemoveAt(last);
+            _ballPool.Push(ball);
+        }
+
+        /// <summary>놓인 공을 모두 거둔다 — 라운드 끝 · 전환 · 맵 정리, 공 규칙이 모두 꺼질 때. O(공 수)</summary>
+        private void ClearBalls()
+        {
+            for (int i = _balls.Count - 1; i >= 0; i--)
+                RemoveBall(i);
+        }
+    }
+}

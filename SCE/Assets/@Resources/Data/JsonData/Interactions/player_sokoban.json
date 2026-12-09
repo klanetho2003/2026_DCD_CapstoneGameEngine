@@ -161,6 +161,40 @@
           "stunSeconds": 2.0
         }
       ]
+    },
+    {
+      "id": "Ball",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 1,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundBall",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 7.0,
+            "everySeconds": 7.0
+          },
+          "positions": [
+            {
+              "x": -2.5,
+              "y": 0.5
+            }
+          ],
+          "speedMultiplier": 1.5,
+          "playerStunSeconds": 2.0,
+          "monsterStunSeconds": 5.0
+        }
+      ]
     }
   ]
 }

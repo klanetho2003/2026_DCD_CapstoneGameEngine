@@ -6,7 +6,12 @@ public partial class MapManager
     private RoundEventGimmicks _roundEvents;
     internal RoundEventGimmicks RoundEvents => _roundEvents ??= new(this);
 
-    internal void NotifyRoundEventArrival(CreatureMovement mover) => _roundEvents?.OnArrival(mover);
+    /// <summary>캐릭터가 한 칸을 걸어 도착한 것을 라운드 기믹에 알린다 — 털실 · 가속 아이템 줍기, 걸음 주기의 차례, 공 차기 · 공에 맞음을 본다.</summary>
+    /// <param name="mover">방금 도착한 이동 주체다.</param>
+    /// <param name="fromCell">떠나온 칸이며 도착한 칸과 함께 이동 방향을 정한다.</param>
+    /// <param name="stepSpeed">방금 간 한 칸의 속도(월드 단위/초)다.</param>
+    internal void NotifyRoundEventArrival(CreatureMovement mover, Vector2Int fromCell, float stepSpeed) =>
+        _roundEvents?.OnArrival(mover, fromCell, stepSpeed);
 
     /// <summary>입력 이동이 막힌 것을 라운드 기믹에 알린다 — 가속 중인 플레이어가 벽 · 밀리지 않는 박스 쪽이면 속도가 기본으로 돌아간다.</summary>
     /// <param name="mover">입력으로 다음 칸에 가려다 막힌 이동 주체다.</param>
@@ -23,11 +28,11 @@ public partial class MapManager
         PlayerSpeedChanged?.Invoke(player, player.CurrentCell, boosted);
 
     /// <summary>
-    /// 라운드 기믹 — 털실 · 유성우 · 가속. 규칙은 상호작용 효과(털실 · 유성우 · 가속)가 켜고 끄며 (Push · Remove), 켠 주체마다 하나를 두고 가장 나중 규칙을 쓴다.
+    /// 라운드 기믹 — 털실 · 유성우 · 가속 · 공 (공은 MapManager.RoundEvents.Ball.cs). 규칙은 상호작용 효과(털실 · 유성우 · 가속 · 공)가 켜고 끄며 (Push · Remove), 켠 주체마다 하나를 두고 가장 나중 규칙을 쓴다.
     /// 규칙이 없는 기믹은 일어나지 않는다. 차례는 규칙의 주기 부품이 정한다 — 시각 차례는 Tick, 걸음 차례는 플레이어 도착(OnArrival)에서 본다.
     /// StageManager가 라운드 시작에 Begin, Playing 동안 매 프레임 Tick을 부르고, 라운드 끝 · 라운드 전환 · 맵 정리에 MapManager가 Stop을 부른다.
     /// </summary>
-    internal sealed class RoundEventGimmicks
+    internal sealed partial class RoundEventGimmicks
     {
         private const float MeteorFallSeconds = 0.35f;
         private const float ImpactFlashSeconds = 0.28f;
@@ -131,8 +136,8 @@ public partial class MapManager
 
         public RoundEventGimmicks(MapManager map) => _map = map;
 
-        /// <summary>라운드 시작 — 켜진 규칙의 털실 · 유성우 · 가속 아이템을 차례 0부터 센다. 유성에 맞은 크리처는 stuns에 맡겨 기절시킨다.</summary>
-        /// <param name="duration">라운드 길이(초)이며 이 시각을 넘는 유성은 예고하지 않는다.</param>
+        /// <summary>라운드 시작 — 켜진 규칙의 털실 · 유성우 · 가속 아이템 · 공을 차례 0부터 센다. 유성 · 공에 맞은 크리처는 stuns에 맡겨 기절시킨다.</summary>
+        /// <param name="duration">라운드 길이(초)이며 이 시각을 넘는 유성은 예고하지 않고, 이 시각을 넘는 공의 남은 초는 알리지 않는다.</param>
         /// <param name="stuns">StageManager가 라운드마다 두는 기절 추적기다.</param>
         public void Begin(float duration, StunTracker stuns)
         {
@@ -143,10 +148,12 @@ public partial class MapManager
             _yarnTurn = 0;
             _meteorTurn = 0;
             _speedTurn = 0;
+            _ballTurn = 0;
+            _ballCountdownTurn = -1;
             _active = true;
         }
 
-        /// <summary>라운드 끝 · 전환 · 맵 정리 — 놓인 털실 · 가속 아이템과 예고 중인 유성을 거두고 플레이어 속도를 기본으로 되돌린다.</summary>
+        /// <summary>라운드 끝 · 전환 · 맵 정리 — 놓인 털실 · 가속 아이템 · 공과 예고 중인 유성을 거두고 플레이어 속도를 기본으로 되돌린다.</summary>
         public void Stop()
         {
             if (!_active)
@@ -158,6 +165,7 @@ public partial class MapManager
             RemoveSpeedItem();
             ClearSpeedBoost();
             ClearMeteorMarkers();
+            ClearBalls();
         }
 
         #region 규칙
@@ -286,7 +294,14 @@ public partial class MapManager
         }
         #endregion
 
-        public void OnArrival(CreatureMovement mover)
+        /// <summary>
+        /// 캐릭터가 한 칸을 걸어 도착했다 — 털실 칸이면 털실을 거두고, 플레이어 · 몬스터면 공을 차거나 공에 맞으며 (TouchBalls),
+        /// 플레이어면 가속 아이템을 줍고 걸음 주기의 차례 (털실 · 유성우 · 가속 아이템 · 공)를 센다.
+        /// </summary>
+        /// <param name="mover">방금 도착한 이동 주체다.</param>
+        /// <param name="fromCell">떠나온 칸이다.</param>
+        /// <param name="stepSpeed">방금 간 한 칸의 속도(월드 단위/초)다.</param>
+        public void OnArrival(CreatureMovement mover, Vector2Int fromCell, float stepSpeed)
         {
             if (!_active || !_map.IsTerritoryOpen)
                 return;
@@ -300,6 +315,7 @@ public partial class MapManager
                 else if (isPlayer)
                     CaptureYarn(TileOwner.Player);
             }
+            TouchBalls(mover, isPlayer, fromCell, stepSpeed);
 
             if (!isPlayer)
                 return;
@@ -327,6 +343,11 @@ public partial class MapManager
                 _speedTurn = NextTurn(speed.Period, _speedTurn, _now, _playerSteps);
                 if (!hadSpeedItem)
                     SpawnSpeedItem(mover.CurrentCell);
+            }
+            if (_ballRules.TryPeek(out BallRule ball) && _playerSteps >= ball.Period.StepsOf(_ballTurn))
+            {
+                _ballTurn = NextTurn(ball.Period, _ballTurn, _now, _playerSteps);
+                SpawnBalls(ball);
             }
         }
 
@@ -361,6 +382,7 @@ public partial class MapManager
             TickYarn(elapsed);
             TickSpeedItem(elapsed);
             TickMeteors(elapsed);
+            TickBalls(elapsed);
         }
 
         /// <summary>시각 주기의 가속 아이템 차례 — 걸음 주기는 OnArrival에서 본다. 아이템이 이미 있으면 그 차례는 건너뛴다.</summary>
@@ -498,9 +520,8 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 가속 아이템을 놓는다 — 라운드 영역에서 플레이어가 걸어서 갈 수 있는 빈 칸 가운데 하나를 무작위로 고른다.
-        /// 캐릭터가 있거나 오는 중인 칸 · 박스 칸 · 털실 칸 · 예고 중인 유성 범위는 빠진다. 고를 칸이 없으면 놓지 않는다.
-        /// O(영역 칸 수) — 플레이어 기준 거리 BFS 한 번
+        /// 가속 아이템을 놓는다 — 라운드 영역에서 플레이어가 걸어서 갈 수 있는 빈 칸 (IsFreeItemCell) 가운데 하나를 무작위로 고른다.
+        /// 고를 칸이 없으면 놓지 않는다. O(영역 칸 수 × (캐릭터 수 + 공 수)) — 플레이어 기준 거리 BFS 한 번
         /// </summary>
         /// <param name="playerCell">아이템 차례가 온 때 플레이어가 있는 칸이며 걸어서 갈 수 있는지의 기준이다.</param>
         private void SpawnSpeedItem(Vector2Int playerCell)
@@ -511,8 +532,7 @@ public partial class MapManager
             _candidates.Clear();
             foreach (Vector2Int cell in _map.Area.Bounds.allPositionsWithin)
             {
-                if (_map.CanStartStep(cell, null) && !(_hasYarn && cell == _yarnDistances.Goal) &&
-                    !(_meteorWarned && _impactCells.Contains(cell)) && _playerDistances.TryGetDistance(_map, cell, out _))
+                if (IsFreeItemCell(cell) && _playerDistances.TryGetDistance(_map, cell, out _))
                     _candidates.Add(cell);
             }
             if (_candidates.Count == 0)
@@ -521,6 +541,18 @@ public partial class MapManager
             _speedItemCell = _candidates[Random.Range(0, _candidates.Count)];
             _hasSpeedItem = true;
             _speedItemMarker = CreateMarker(_speedItemCell, MonsterPatternMark.SpeedItem, 7);
+        }
+
+        /// <summary>
+        /// 아이템 (가속 아이템 · 공)을 새로 놓을 수 있는 빈 칸인지 — 캐릭터가 서 있거나 오는 중이 아닌 걸을 수 있는 칸이며 (박스 칸 아님),
+        /// 털실 · 가속 아이템 · 공이 있는 칸과 예고 중인 유성 범위가 아니다. O(캐릭터 수 + 공 수)
+        /// </summary>
+        /// <param name="cell">볼 칸이다.</param>
+        private bool IsFreeItemCell(Vector2Int cell)
+        {
+            return _map.CanStartStep(cell, null) && !(_hasYarn && cell == _yarnDistances.Goal) &&
+                !(_hasSpeedItem && cell == _speedItemCell) && !IsBallCell(cell) &&
+                !(_meteorWarned && _impactCells.Contains(cell));
         }
 
         /// <summary>플레이어가 가속 아이템을 줍는다 — 아이템을 거두고 지금 규칙만큼 속도 가중치를 더한다 (상한까지). 상한이면 줍기만 한다.</summary>

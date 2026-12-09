@@ -7,6 +7,7 @@ using UnityEngine;
 /// 박스 목표 돌진의 예고 중에는 그 몬스터 머리 위에 예상 실점 ("-12")을 띄워 두고, 바뀌면 고치고, 예고가 끝나면 거둔다 (UI_WorldLabel — 몬스터마다 하나).
 /// 가속 기믹이 플레이어 속도를 올리면 "가속!", 기본 속도로 되돌리면 "감속"을 플레이어 칸에 띄운다 (UI_FloatingText).
 /// 박스 목표 돌진이 박스 · 벽에 부딪혀 멈추면 그 몬스터 머리 위에 "아야!"를 띄운다 (UI_FloatingText).
+/// 공 기믹이 다음 공까지 남은 초를 알리면 (1초마다) 플레이어 머리 위에 "공 3"처럼 띄운다 (UI_FloatingText).
 /// 의존 방향: Presenter → MapManager. MapManager는 이 클래스를 모른다.
 /// 사용 순서: SetInfo() ... 씬을 떠날 때 Clear()
 /// </summary>
@@ -26,6 +27,10 @@ public sealed class MapFeedbackPresenter
     private const string BUMP_TEXT = "아야!";
     /// <summary>부딪혀 멈춘 몬스터가 선 칸의 가운데에서 글자를 띄우기 시작할 높이(월드 단위)다 — 머리 위.</summary>
     private const float BUMP_TEXT_HEIGHT = 0.75f;
+    /// <summary>다음 공까지 남은 초 앞에 붙이는 글자다 ("공 3").</summary>
+    private const string BALL_COUNTDOWN_PREFIX = "공 ";
+    /// <summary>플레이어 위치에서 남은 초를 띄우기 시작할 높이(월드 단위)다 — 머리 위.</summary>
+    private const float BALL_COUNTDOWN_TEXT_HEIGHT = 0.75f;
 
     // 1회 캐싱 — 구독 · 해제에 같은 인스턴스를 쓴다
     private readonly System.Action<Vector2Int, CreatureMovement, CreatureMovement> _onCreatureContact;
@@ -33,6 +38,7 @@ public sealed class MapFeedbackPresenter
     private readonly System.Action<MonsterBase> _onDashWarningEnded;
     private readonly System.Action<CreatureMovement, Vector2Int, bool> _onPlayerSpeedChanged;
     private readonly System.Action<MonsterBase, Vector2Int> _onDashBumped;
+    private readonly System.Action<CreatureMovement, int> _onBallCountdownChanged;
     /// <summary>예고 중인 몬스터마다 띄운 예상 실점 글자다.</summary>
     private readonly Dictionary<MonsterBase, UI_WorldLabel> _dashLabels = new();
     private bool _isBound;
@@ -44,6 +50,7 @@ public sealed class MapFeedbackPresenter
         _onDashWarningEnded = OnDashWarningEnded;
         _onPlayerSpeedChanged = OnPlayerSpeedChanged;
         _onDashBumped = OnDashBumped;
+        _onBallCountdownChanged = OnBallCountdownChanged;
     }
 
     public void SetInfo()
@@ -57,6 +64,7 @@ public sealed class MapFeedbackPresenter
         Managers.Map.DashWarningEnded += _onDashWarningEnded;
         Managers.Map.PlayerSpeedChanged += _onPlayerSpeedChanged;
         Managers.Map.DashBumped += _onDashBumped;
+        Managers.Map.BallCountdownChanged += _onBallCountdownChanged;
     }
 
     /// <summary>씬을 떠날 때. 매니저는 씬보다 오래 살므로 구독을 반드시 해제한다. 예상 실점 글자는 풀로 돌려보내고, 떠오르는 글자는 씬과 함께 정리된다.</summary>
@@ -73,6 +81,7 @@ public sealed class MapFeedbackPresenter
             Managers.Map.DashWarningEnded -= _onDashWarningEnded;
             Managers.Map.PlayerSpeedChanged -= _onPlayerSpeedChanged;
             Managers.Map.DashBumped -= _onDashBumped;
+            Managers.Map.BallCountdownChanged -= _onBallCountdownChanged;
         }
         foreach (UI_WorldLabel label in _dashLabels.Values)
         {
@@ -137,6 +146,20 @@ public sealed class MapFeedbackPresenter
         UI_FloatingText text = Managers.UI.MakeWorldSpaceUI<UI_FloatingText>(pooling: true);
         if (text != null)
             text.Play(BUMP_TEXT, position);
+    }
+
+    /// <summary>플레이어 머리 위에 다음 공까지 남은 초를 띄운다 ("공 3") — 한 칸 가는 중이어도 지금 보이는 위치에서.</summary>
+    /// <param name="player">지금 조종하는 플레이어 이동 주체다.</param>
+    /// <param name="secondsLeft">다음 공까지 남은 초 (1 이상)다.</param>
+    private void OnBallCountdownChanged(CreatureMovement player, int secondsLeft)
+    {
+        if (player == null)
+            return;
+        // position은 글자를 띄우기 시작할 월드 위치다.
+        Vector3 position = player.transform.position + Vector3.up * BALL_COUNTDOWN_TEXT_HEIGHT;
+        UI_FloatingText text = Managers.UI.MakeWorldSpaceUI<UI_FloatingText>(pooling: true);
+        if (text != null)
+            text.Play(BALL_COUNTDOWN_PREFIX + secondsLeft, position);
     }
 
     /// <summary>예고가 끝난 몬스터의 예상 실점 글자를 풀로 돌려보낸다.</summary>

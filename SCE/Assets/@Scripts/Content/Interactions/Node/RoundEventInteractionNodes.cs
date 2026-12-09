@@ -179,6 +179,74 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
     }
 }
 
+/// <summary>
+/// 켜져 있는 동안 라운드에 공이 생기게 하는 효과다. Latched 전용 — 꺼지면 공 규칙이 빠지고, 남은 공 규칙이 없으면 놓인 공을 모두 거둔다.
+/// 여러 공 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
+/// </summary>
+[Serializable]
+[InteractionNode("RoundBall", "공", "켜져 있는 동안 주기마다 지정 위치 (월드 좌표)가 든 칸마다, 그 칸이 비어 있으면 (공 · 박스 · 캐릭터 · 털실 · 가속 아이템이 없으면) 칸 가운데에 공을 하나 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 플레이어 머리 위에 띄운다. 멈춘 공 칸에 플레이어 · 몬스터가 도착하면 공이 그 이동 방향으로 굴러간다 — 속도는 도착한 한 칸의 속도 × speedMultiplier. 굴러가다 앞 칸이 박스면 그 차례는 제자리에서 오른쪽으로 꺾고, 벽 · 맵 끝 · 영역 밖이면 사라진다. 굴러가는 공이 들어간 칸의 플레이어 · 몬스터는 움직이지 못한다 (기절). Latched 전용")]
+public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHook
+{
+    [Tooltip("공이 생기는 주기 — 초 주기 또는 걸음 주기. 차례마다 지정 위치마다 하나씩 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 플레이어 머리 위에 띄운다 (라운드가 끝나기 전에 생기지 못하는 공은 띄우지 않는다)")]
+    [JsonProperty("period"), SerializeReference]
+    public RoundEventPeriod Period = new SecondsPeriod { FirstSeconds = 7f, EverySeconds = 7f };
+
+    [Tooltip("지정 위치 — 공이 생기는 월드 좌표 목록이며 1곳 이상. 좌표가 든 칸(타일)의 가운데에 맞춰 놓는다. 그 칸에 공이 있으면 또 놓지 않고, 박스 · 캐릭터 · 털실 · 가속 아이템이 있으면 그 차례는 건너뛴다. 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖)이면 그 자리는 건너뛰고, 같은 칸은 한 번만 본다")]
+    [JsonProperty("positions")]
+    public List<WorldPoint> Positions = new List<WorldPoint>();
+
+    [Tooltip("공 속도 배율 — 굴러가는 속도 = 멈춘 공 칸에 도착한 플레이어 · 몬스터가 방금 간 한 칸의 속도 × 이 값 (6칸/초로 도착했으면 1.5배는 9칸/초). 0보다 커야 한다")]
+    [JsonProperty("speedMultiplier"), Min(0.01f)]
+    public float SpeedMultiplier = 1.5f;
+
+    [Tooltip("굴러가는 공과 같은 칸이 된 플레이어가 움직이지 못하는 시간 (초) — 0이면 기절시키지 않는다")]
+    [JsonProperty("playerStunSeconds"), Min(0f)]
+    public float PlayerStunSeconds = 2f;
+
+    [Tooltip("굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간 (초) — 0이면 기절시키지 않는다")]
+    [JsonProperty("monsterStunSeconds"), Min(0f)]
+    public float MonsterStunSeconds = 5f;
+
+    [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
+
+    [JsonIgnore] public override bool RequiresLatched { get { return true; } }
+
+    /// <summary>JSON을 손으로 고쳐 들어온 빈 부품 · 잘못된 값을 로드 때 막는다.</summary>
+    public void OnLoad(StateKeyRegistry stateKeys, string where, List<string> errors)
+    {
+        RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
+        if (Positions == null || Positions.Count == 0)
+            errors.Add($"{where}: RoundBall positions가 1곳 이상이어야 함");
+        for (int i = 0; Positions != null && i < Positions.Count; i++)
+        {
+            if (Positions[i] == null)
+                errors.Add($"{where}.positions[{i}]: 비어 있음");
+            else
+                Positions[i].Validate($"{where}.positions[{i}]", errors);
+        }
+        if (!(SpeedMultiplier > 0f) || float.IsInfinity(SpeedMultiplier))
+            errors.Add($"{where}.speedMultiplier: 0보다 큰 유한한 값이어야 함 (현재 {SpeedMultiplier})");
+        if (!(PlayerStunSeconds >= 0f) || float.IsInfinity(PlayerStunSeconds))
+            errors.Add($"{where}.playerStunSeconds: 0 이상의 유한한 값이어야 함 (현재 {PlayerStunSeconds})");
+        if (!(MonsterStunSeconds >= 0f) || float.IsInfinity(MonsterStunSeconds))
+            errors.Add($"{where}.monsterStunSeconds: 0 이상의 유한한 값이어야 함 (현재 {MonsterStunSeconds})");
+    }
+
+    /// <summary>이 효과 인스턴스를 열쇠로 공 규칙을 켠다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnActivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.PushBallRule(this, Period, Positions, SpeedMultiplier, PlayerStunSeconds, MonsterStunSeconds);
+    }
+
+    /// <summary>이 효과 인스턴스가 켠 공 규칙을 끈다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnDeactivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.RemoveBallRule(this);
+    }
+}
+
 /// <summary>라운드 기믹 효과들이 함께 쓰는 부품 검사 — 빈 부품은 오류, 아니면 부품 자신의 검사를 부른다.</summary>
 internal static class RoundEventRuleChecks
 {
