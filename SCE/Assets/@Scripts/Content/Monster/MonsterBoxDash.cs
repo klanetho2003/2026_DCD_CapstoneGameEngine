@@ -9,21 +9,15 @@ public readonly struct MonsterBoxDashSettings
     public readonly int Cells;
     /// <summary>가운데 줄의 각 칸에서 좌우로 넓힐 칸 수다.</summary>
     public readonly int SideCells;
-    /// <summary>박스 목표로 보는 박스까지의 가장 가까운 거리(칸)다.</summary>
+    /// <summary>자리 찾기가 찾는 박스까지의 가장 가까운 거리(칸)다.</summary>
     public readonly int BoxMinCells;
-    /// <summary>박스 목표로 보는 박스까지의 가장 먼 거리(칸)다.</summary>
+    /// <summary>자리 찾기가 찾는 박스까지의 가장 먼 거리(칸)다.</summary>
     public readonly int BoxMaxCells;
-    /// <summary>박스 목표 돌진에 필요한 예상 실점(범위의 플레이어 땅 칸 수)이다.</summary>
-    public readonly int BoxMinLoss;
-    /// <summary>일반 점령 돌진에 필요한 예상 실점이다.</summary>
-    public readonly int CaptureMinLoss;
-    /// <summary>방향을 정한 뒤 제자리에서 범위와 예상 실점을 보이는 시간(초)이다.</summary>
+    /// <summary>제자리에서 바라보는 방향의 범위와 예상 실점을 보이는 시간(초)이다.</summary>
     public readonly float TelegraphSeconds;
     /// <summary>기본 칸 이동 속도에 곱할 돌진 속도 배율이다.</summary>
     public readonly float SpeedMultiplier;
-    /// <summary>준비된 뒤 이 시간(초)이 지나야 일반 점령 돌진을 본다.</summary>
-    public readonly float CaptureAfterSeconds;
-    /// <summary>돌진이 멈춘 뒤(기절 · 경직 · 숨 고르기 포함) 다음 돌진을 준비하기까지의 시간(초)이다.</summary>
+    /// <summary>돌진 사이 시간(초)이다 — 돌진이 멈춘 뒤(기절 · 경직 · 숨 고르기 포함) 이만큼 지나면 다음 돌진을 한다.</summary>
     public readonly float CooldownSeconds;
     /// <summary>바로 앞 박스에 막혔을 때 기절하는 시간(초)이다.</summary>
     public readonly float StunSeconds;
@@ -36,19 +30,16 @@ public readonly struct MonsterBoxDashSettings
     /// <summary>순찰 · 자리 찾기 한 칸이 막혔을 때 다시 정하기까지의 시간(초)이다.</summary>
     public readonly float RetrySeconds;
 
-    public MonsterBoxDashSettings(int cells, int sideCells, int boxMinCells, int boxMaxCells, int boxMinLoss, int captureMinLoss,
-        float telegraphSeconds, float speedMultiplier, float captureAfterSeconds, float cooldownSeconds,
+    public MonsterBoxDashSettings(int cells, int sideCells, int boxMinCells, int boxMaxCells,
+        float telegraphSeconds, float speedMultiplier, float cooldownSeconds,
         float stunSeconds, float stiffSeconds, float restSeconds, float pauseSeconds, float retrySeconds)
     {
         Cells = Math.Max(1, cells);
         SideCells = Math.Max(0, sideCells);
         BoxMinCells = Math.Max(1, boxMinCells);
         BoxMaxCells = Math.Max(BoxMinCells, boxMaxCells);
-        BoxMinLoss = Math.Max(0, boxMinLoss);
-        CaptureMinLoss = Math.Max(0, captureMinLoss);
         TelegraphSeconds = Math.Max(0f, telegraphSeconds);
         SpeedMultiplier = speedMultiplier > 0f ? speedMultiplier : 1f;
-        CaptureAfterSeconds = Math.Max(0f, captureAfterSeconds);
         CooldownSeconds = Math.Max(0f, cooldownSeconds);
         StunSeconds = Math.Max(0f, stunSeconds);
         StiffSeconds = Math.Max(0f, stiffSeconds);

@@ -79,9 +79,6 @@
             "speedMultiplier": 3.0,
             "boxMinCells": 5,
             "boxMaxCells": 8,
-            "boxMinLoss": 10,
-            "captureMinLoss": 15,
-            "captureAfterSeconds": 3.0,
             "stunSeconds": 2.0,
             "stiffSeconds": 0.75,
             "restSeconds": 0.5,
@@ -130,11 +127,11 @@
                 "segments": [
                   {
                     "slot": "Basic",
-                    "seconds": 15.0
+                    "seconds": 6.0
                   },
                   {
                     "slot": "A",
-                    "seconds": 15.0
+                    "seconds": 6.0
                   }
                 ]
               },
@@ -144,11 +141,11 @@
                 "segments": [
                   {
                     "slot": "Basic",
-                    "seconds": 15.0
+                    "seconds": 6.0
                   },
                   {
                     "slot": "A",
-                    "seconds": 15.0
+                    "seconds": 6.0
                   }
                 ]
               },

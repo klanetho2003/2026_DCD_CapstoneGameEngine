@@ -217,17 +217,17 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
 }
 
 /// <summary>
-/// 박스 목표 돌진 — 시간표 구간 하나에서 count번까지 돌진한다 (돌진 수는 돌진 노드와 함께 몸이 구간마다 센다). 준비되면 한 칸 움직일 차례마다 차례로 본다.
-/// ① 박스 목표: 앞 · 오른쪽 · 왼쪽 · 뒤 가운데 boxMinCells~boxMaxCells칸 앞에 벽 없이 박스가 있고 예상 실점 (범위 안 플레이어 땅 칸 수)이 boxMinLoss 이상인 방향.
-/// ② 일반 점령: 준비된 지 captureAfterSeconds가 지났으면 예상 실점이 captureMinLoss 이상인 방향. ③ 둘 다 없으면 ①을 쏠 수 있는 가장 가까운 칸으로 한 칸 (자리 찾기), 그런 칸도 없으면 순찰 한 칸.
-/// 방향을 고르면 그쪽으로 돌아 telegraphSeconds초 동안 범위 칸과 예상 실점을 보이고 (박스가 밀리거나 땅 주인이 바뀌면 다시 센다), 가운데 줄을 speedMultiplier배 속도로 간다.
+/// 박스 목표 돌진 — 시간표 구간 하나에서 count번까지 돌진한다 (돌진 수는 돌진 노드와 함께 몸이 구간마다 센다).
+/// 돌진할 차례 (구간이 시작될 때 · 지난 돌진이 멈추고 cooldownSeconds가 지났을 때 가운데 늦은 때)가 되면 한 칸 움직일 차례에 바라보는 방향으로 예고를 시작한다 — 방향은 고르지 않는다.
+/// telegraphSeconds초 동안 범위 칸과 예상 실점을 보이고 (박스가 밀리거나 땅 주인이 바뀌면 다시 센다), 가운데 줄을 speedMultiplier배 속도로 간다.
 /// 들어간 칸과 그 양옆 sideCells칸은 들어가는 순간 몬스터 땅이 된다. 바로 앞이 박스면 stunSeconds 기절, 벽 · 맵 끝 · 다른 몬스터면 stiffSeconds 경직, cells칸을 다 가면 restSeconds 숨 고르기로 멈춘다.
-/// 멈춤이 끝나면 cooldownSeconds 동안 순찰한다 (준비 = 구간 시작 · 쿨다운 끝 가운데 늦은 때). 이번 구간의 count번째 돌진이 끝나면 성공하고, 이미 count번 했으면 들어오자마자 실패한다. count가 0이면 끝나지 않는다.
+/// 돌진 사이 (cooldownSeconds)에는 자리 찾기를 한다 — boxMinCells~boxMaxCells칸 앞 일직선에 벽 없이 박스가 보이는 칸이면 그 박스 쪽을 바라보고 제자리에서 기다리고, 아니면 그런 칸 가운데 가장 가까운 칸으로 한 칸 간다. 그런 칸이 없으면 순찰 한 칸.
+/// 이번 구간의 count번째 돌진이 끝나면 성공하고, 이미 count번 했으면 들어오자마자 실패한다. count가 0이면 끝나지 않는다.
 /// 돌진을 시작할 때 탈출 기록을 비운다. 예고 · 돌진 · 멈춤 중에는 구간이 바뀌지 않는다. 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 (순찰 · 자리 찾기 한 칸이면 그 칸이 끝날 때까지) 미룬다.
 /// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "박스를 향해 (없으면 플레이어 땅이 많은 쪽으로) 예고 뒤 돌진 — 박스에 막히면 기절. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
+[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "바라보는 방향으로 cooldownSeconds마다 예고 뒤 돌진 — 박스에 막히면 기절. 돌진 사이에는 박스가 일직선에 보이는 자리로 가서 그쪽을 보고 기다린다. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
 public sealed class BehaviorPatternBoxDashTask : BehaviorTask
 {
     [Tooltip("돌진할 최대 칸 수 (가운데 줄 길이) — 1 이상. 벽 · 맵 끝 · 박스를 만나면 그 앞에서 멈춘다")]
@@ -236,26 +236,17 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     [Tooltip("범위의 옆 폭 — 가운데 줄의 각 칸에서 좌우로 넓힐 칸 수 (2면 폭 5칸). 벽 · 박스를 만나면 그쪽으로 더 넓히지 않는다. 0 이상")]
     [JsonProperty("sideCells")] public BehaviorInt SideCells = new BehaviorInt(2);
 
-    [Tooltip("예고 시간 (초) — 고른 방향으로 돌아 제자리에서 범위와 예상 실점을 보이는 시간. 방향은 바뀌지 않고 취소되지 않는다. 0 이상")]
+    [Tooltip("예고 시간 (초) — 제자리에서 바라보는 방향의 범위와 예상 실점을 보이는 시간. 방향은 바뀌지 않고 취소되지 않는다. 0 이상")]
     [JsonProperty("telegraphSeconds")] public BehaviorFloat TelegraphSeconds = new BehaviorFloat(2.5f);
 
     [Tooltip("돌진 속도 배율 — 0보다 커야 한다. 1이면 이 몬스터의 평소 이동 속도 (MonsterData MoveSpeed, 칸/초)와 같다")]
     [JsonProperty("speedMultiplier")] public BehaviorFloat SpeedMultiplier = new BehaviorFloat(3f);
 
-    [Tooltip("박스 목표로 볼 박스까지의 가장 가까운 거리 (칸) — 1 이상, boxMaxCells 이하")]
+    [Tooltip("자리 찾기 — 박스까지의 가장 가까운 거리 (칸). 이 거리부터 boxMaxCells까지 일직선에 벽 없이 박스가 보이는 칸으로 간다. 1 이상, boxMaxCells 이하")]
     [JsonProperty("boxMinCells")] public BehaviorInt BoxMinCells = new BehaviorInt(5);
 
-    [Tooltip("박스 목표로 볼 박스까지의 가장 먼 거리 (칸) — boxMinCells 이상, cells + 1 이하 (더 멀면 박스에 닿지 못한다)")]
+    [Tooltip("자리 찾기 — 박스까지의 가장 먼 거리 (칸). boxMinCells 이상, cells + 1 이하 (더 멀면 돌진이 박스에 닿지 못한다)")]
     [JsonProperty("boxMaxCells")] public BehaviorInt BoxMaxCells = new BehaviorInt(8);
-
-    [Tooltip("박스 목표 돌진에 필요한 예상 실점 — 범위 안 플레이어 땅 칸 수. 0 이상")]
-    [JsonProperty("boxMinLoss")] public BehaviorInt BoxMinLoss = new BehaviorInt(10);
-
-    [Tooltip("일반 점령 돌진에 필요한 예상 실점 — 0 이상")]
-    [JsonProperty("captureMinLoss")] public BehaviorInt CaptureMinLoss = new BehaviorInt(15);
-
-    [Tooltip("일반 점령 돌진을 보기까지의 시간 (초) — 준비된 (구간 시작 · 쿨다운 끝 가운데 늦은) 뒤 박스 목표가 이만큼 안 잡히면 본다. 0 이상")]
-    [JsonProperty("captureAfterSeconds")] public BehaviorFloat CaptureAfterSeconds = new BehaviorFloat(3f);
 
     [Tooltip("바로 앞 박스에 막혔을 때 기절하는 시간 (초) — 0 이상")]
     [JsonProperty("stunSeconds")] public BehaviorFloat StunSeconds = new BehaviorFloat(2f);
@@ -266,13 +257,13 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     [Tooltip("cells칸을 다 갔을 때 숨 고르는 시간 (초) — 0 이상")]
     [JsonProperty("restSeconds")] public BehaviorFloat RestSeconds = new BehaviorFloat(0.5f);
 
-    [Tooltip("쿨다운 (초) — 멈춤 (기절 · 경직 · 숨 고르기)이 끝난 뒤 다음 돌진을 준비하기까지의 시간. 그동안 순찰한다. 0 이상")]
+    [Tooltip("돌진 사이 시간 (초) — 멈춤 (기절 · 경직 · 숨 고르기)이 끝나고 이만큼 지나면 바라보는 방향으로 다음 돌진. 그동안 자리 찾기 · 순찰한다. 구간이 시작될 때 이 시간이 지나 있으면 바로 첫 돌진. 0 이상")]
     [JsonProperty("cooldownSeconds")] public BehaviorFloat CooldownSeconds = new BehaviorFloat(6f);
 
     [Tooltip("돌진 횟수 — 시간표 구간 하나에서 시작할 돌진 수 (돌진 노드와 함께 센다). 다 하면 이 노드가 끝난다 (마지막 돌진이 끝나면 성공, 그 구간에 다시 들어오면 실패). 0이면 끝나지 않는다 (구간이 바뀔 때까지 되풀이)")]
     [JsonProperty("count")] public BehaviorInt Count = new BehaviorInt(3);
 
-    [Tooltip("순찰 · 자리 찾기 한 칸 도착 뒤 쉬는 시간 (초) — 0이면 쉬지 않는다. 쉬는 동안에는 돌진도 고르지 않는다")]
+    [Tooltip("순찰 · 자리 찾기 한 칸 도착 뒤 쉬는 시간 (초) — 0이면 쉬지 않는다. 쉬는 동안에는 돌진도 시작하지 않는다")]
     [JsonProperty("pauseSeconds")] public BehaviorFloat PauseSeconds = new BehaviorFloat(0.2f);
 
     [Tooltip("순찰 · 자리 찾기 한 칸이 막혔을 때 다시 정하기까지의 시간 (초) — 0 이상")]
@@ -288,9 +279,6 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
         context.Resolve(ref SpeedMultiplier, "speedMultiplier");
         context.Resolve(ref BoxMinCells, "boxMinCells");
         context.Resolve(ref BoxMaxCells, "boxMaxCells");
-        context.Resolve(ref BoxMinLoss, "boxMinLoss");
-        context.Resolve(ref CaptureMinLoss, "captureMinLoss");
-        context.Resolve(ref CaptureAfterSeconds, "captureAfterSeconds");
         context.Resolve(ref StunSeconds, "stunSeconds");
         context.Resolve(ref StiffSeconds, "stiffSeconds");
         context.Resolve(ref RestSeconds, "restSeconds");
@@ -304,9 +292,6 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
         BehaviorPatternChecks.Positive(context, SpeedMultiplier, "speedMultiplier");
         BehaviorPatternChecks.Positive(context, BoxMinCells, "boxMinCells");
         BehaviorPatternChecks.Positive(context, BoxMaxCells, "boxMaxCells");
-        BehaviorPatternChecks.NotNegative(context, BoxMinLoss, "boxMinLoss");
-        BehaviorPatternChecks.NotNegative(context, CaptureMinLoss, "captureMinLoss");
-        BehaviorPatternChecks.NotNegative(context, CaptureAfterSeconds, "captureAfterSeconds");
         BehaviorPatternChecks.NotNegative(context, StunSeconds, "stunSeconds");
         BehaviorPatternChecks.NotNegative(context, StiffSeconds, "stiffSeconds");
         BehaviorPatternChecks.NotNegative(context, RestSeconds, "restSeconds");
@@ -329,7 +314,7 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
         return OnUpdate(runner);
     }
 
-    /// <summary>돌진 중이면 이어 가고, 이번 구간의 돌진 수를 다 썼으면 끝 (이번 실행에서 돌진했으면 성공). 아니면 한 칸 움직일 차례에 돌진 · 자리 찾기 · 순찰 가운데 하나를 한다</summary>
+    /// <summary>돌진 중이면 이어 가고, 이번 구간의 돌진 수를 다 썼으면 끝 (이번 실행에서 돌진했으면 성공). 아니면 한 칸 움직일 차례에 돌진할 차례면 바라보는 방향으로 돌진하고, 아니면 자리 찾기 · 순찰 가운데 하나를 한다</summary>
     public override EBehaviorStatus OnUpdate(BehaviorTreeRunner runner)
     {
         if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) == false)
@@ -345,14 +330,12 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
         MonsterBoxDashSettings settings = ReadSettings(runner);
         if (actions.IsBoxDashReady)
         {
-            if (actions.TryBeginBoxDash(settings))
-            {
-                memory.Int0 = 1;
-                return EBehaviorStatus.Running;
-            }
-            if (actions.TrySeekBoxDashSpot(settings))
-                return EBehaviorStatus.Running;
+            actions.BeginBoxDash(settings);
+            memory.Int0 = 1;
+            return EBehaviorStatus.Running;
         }
+        if (actions.TrySeekBoxDashSpot(settings))
+            return EBehaviorStatus.Running;
         actions.Patrol(settings.PauseSeconds, settings.RetrySeconds, false, false, 0f);
         return EBehaviorStatus.Running;
     }
@@ -361,9 +344,8 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     private MonsterBoxDashSettings ReadSettings(BehaviorTreeRunner runner)
     {
         return new MonsterBoxDashSettings(Cells.Get(runner), SideCells.Get(runner), BoxMinCells.Get(runner), BoxMaxCells.Get(runner),
-            BoxMinLoss.Get(runner), CaptureMinLoss.Get(runner), TelegraphSeconds.Get(runner), SpeedMultiplier.Get(runner),
-            CaptureAfterSeconds.Get(runner), CooldownSeconds.Get(runner), StunSeconds.Get(runner), StiffSeconds.Get(runner),
-            RestSeconds.Get(runner), PauseSeconds.Get(runner), RetrySeconds.Get(runner));
+            TelegraphSeconds.Get(runner), SpeedMultiplier.Get(runner), CooldownSeconds.Get(runner), StunSeconds.Get(runner),
+            StiffSeconds.Get(runner), RestSeconds.Get(runner), PauseSeconds.Get(runner), RetrySeconds.Get(runner));
     }
 
     public override EBehaviorAbortResult OnAbort(BehaviorTreeRunner runner)
