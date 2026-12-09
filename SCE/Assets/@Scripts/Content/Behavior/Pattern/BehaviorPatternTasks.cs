@@ -132,23 +132,23 @@ public sealed class BehaviorPatternSplitPatrolTask : BehaviorTask
 
 /// <summary>
 /// 돌진 — 시간표 구간 하나에서 count번까지 돌진한다. 시선 방향에 telegraphSeconds초 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 가고,
-/// 막히면 오른쪽 → 뒤 → 왼쪽 가운데 처음 갈 수 있는 방향으로 남은 칸을 이어 간다 (꺾은 뒤 한 칸도 못 가고 또 막히면 끝). 끝나면 recoverySeconds 쉬고 다음 돌진을 한다.
+/// 막히면 방향을 바꾸지 않고 그 자리에서 끝난다 (남은 칸은 버린다). 끝나면 recoverySeconds 쉬고 다음 돌진을 한다.
 /// 이번 구간의 count번째 돌진이 끝나면 성공하고, 이번 구간에 이미 count번 했으면 들어오자마자 실패한다 (Selector는 다음 가지로 넘어간다). count가 0이면 끝나지 않는다.
 /// 돌진 수는 몸이 구간마다 센다 (MonsterPatternActions.DashesInSegment) — 다른 가지가 끼어들었다 돌아와도 이어서 세고, 같은 구간이 이어지면 하나로 본다.
 /// 돌진을 시작하는 실행은 순찰 순환 · 탈출 기록을 비운다. 돌진 중에는 구간이 바뀌지 않는다 (패턴 구간은 돌진이 끝난 뒤 바뀐다). 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 미룬다.
 /// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternDash", "돌진", "예고 뒤 cells칸을 빠르게 돌진하고 회복 뒤 되풀이 — 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
+[BehaviorNode("PatternDash", "돌진", "예고 뒤 cells칸을 빠르게 돌진하고 (막히면 방향을 바꾸지 않고 그 자리에서 멈춘다) 회복 뒤 되풀이 — 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
 public sealed class BehaviorPatternDashTask : BehaviorTask
 {
-    [Tooltip("돌진할 칸 수 — 1 이상")]
+    [Tooltip("돌진할 칸 수 — 1 이상. 막히면 방향을 바꾸지 않고 남은 칸은 버린다")]
     [JsonProperty("cells")] public BehaviorInt Cells = new BehaviorInt(7);
 
     [Tooltip("차징 시간 (초) — 돌진하기로 한 뒤 화살표를 보이며 제자리에서 기다리는 시간. 끝나면 출발한다 (기절 등으로 묶여 있으면 풀린 뒤). 0 이상")]
     [JsonProperty("telegraphSeconds")] public BehaviorFloat TelegraphSeconds = new BehaviorFloat(1f);
 
-    [Tooltip("돌진 속도 배율 — 0보다 커야 한다. 1이면 플레이어의 지금 이동 속도와 같다")]
+    [Tooltip("돌진 속도 배율 — 0보다 커야 한다. 1이면 이 몬스터의 평소 이동 속도 (MonsterData MoveSpeed, 칸/초)와 같다")]
     [JsonProperty("speedMultiplier")] public BehaviorFloat SpeedMultiplier = new BehaviorFloat(3f);
 
     [Tooltip("회복 시간 (초) — 돌진이 끝난 뒤 다음 행동 (다음 돌진 포함)을 시작하기까지 쉬는 시간. 0 이상")]
@@ -175,7 +175,8 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
 
     public override EBehaviorStatus OnStart(BehaviorTreeRunner runner)
     {
-        if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) && IsUsedUp(runner, actions))
+        if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) &&
+            BehaviorPatternChecks.IsSegmentCountUsedUp(Count, runner, actions))
             return EBehaviorStatus.Failure;
         if (runner.Agent is IBehaviorPatternAgent agent && agent.UsesPatterns)
             agent.EscapeTracker.Reset();
@@ -191,7 +192,7 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
         if (actions.TickDash() == false)
             return EBehaviorStatus.Running;
         ref BehaviorNodeMemory memory = ref runner.Memory(this);
-        if (IsUsedUp(runner, actions))
+        if (BehaviorPatternChecks.IsSegmentCountUsedUp(Count, runner, actions))
             return memory.Int0 == 1 ? EBehaviorStatus.Success : EBehaviorStatus.Failure;
         if (actions.IsReady())
         {
@@ -199,13 +200,6 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
             memory.Int0 = 1;
         }
         return EBehaviorStatus.Running;
-    }
-
-    /// <summary>이번 구간에 count번을 다 돌진했는가 — count가 0이면 늘 false, 키 값이 음수면 한 번으로 본다</summary>
-    private bool IsUsedUp(BehaviorTreeRunner runner, MonsterPatternActions actions)
-    {
-        int count = Count.Get(runner);
-        return count != 0 && actions.DashesInSegment >= Math.Max(count, 1);
     }
 
     public override EBehaviorAbortResult OnAbort(BehaviorTreeRunner runner)
@@ -219,6 +213,171 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
         if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) == false)
             return EBehaviorAbortResult.Done;
         return actions.TickDash() ? EBehaviorAbortResult.Done : EBehaviorAbortResult.Pending;
+    }
+}
+
+/// <summary>
+/// 박스 목표 돌진 — 시간표 구간 하나에서 count번까지 돌진한다 (돌진 수는 돌진 노드와 함께 몸이 구간마다 센다). 준비되면 한 칸 움직일 차례마다 차례로 본다.
+/// ① 박스 목표: 앞 · 오른쪽 · 왼쪽 · 뒤 가운데 boxMinCells~boxMaxCells칸 앞에 벽 없이 박스가 있고 예상 실점 (범위 안 플레이어 땅 칸 수)이 boxMinLoss 이상인 방향.
+/// ② 일반 점령: 준비된 지 captureAfterSeconds가 지났으면 예상 실점이 captureMinLoss 이상인 방향. ③ 둘 다 없으면 ①을 쏠 수 있는 가장 가까운 칸으로 한 칸 (자리 찾기), 그런 칸도 없으면 순찰 한 칸.
+/// 방향을 고르면 그쪽으로 돌아 telegraphSeconds초 동안 범위 칸과 예상 실점을 보이고 (박스가 밀리거나 땅 주인이 바뀌면 다시 센다), 가운데 줄을 speedMultiplier배 속도로 간다.
+/// 들어간 칸과 그 양옆 sideCells칸은 들어가는 순간 몬스터 땅이 된다. 바로 앞이 박스면 stunSeconds 기절, 벽 · 맵 끝 · 다른 몬스터면 stiffSeconds 경직, cells칸을 다 가면 restSeconds 숨 고르기로 멈춘다.
+/// 멈춤이 끝나면 cooldownSeconds 동안 순찰한다 (준비 = 구간 시작 · 쿨다운 끝 가운데 늦은 때). 이번 구간의 count번째 돌진이 끝나면 성공하고, 이미 count번 했으면 들어오자마자 실패한다. count가 0이면 끝나지 않는다.
+/// 돌진을 시작할 때 탈출 기록을 비운다. 예고 · 돌진 · 멈춤 중에는 구간이 바뀌지 않는다. 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 (순찰 · 자리 찾기 한 칸이면 그 칸이 끝날 때까지) 미룬다.
+/// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
+/// </summary>
+[Serializable]
+[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "박스를 향해 (없으면 플레이어 땅이 많은 쪽으로) 예고 뒤 돌진 — 박스에 막히면 기절. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
+public sealed class BehaviorPatternBoxDashTask : BehaviorTask
+{
+    [Tooltip("돌진할 최대 칸 수 (가운데 줄 길이) — 1 이상. 벽 · 맵 끝 · 박스를 만나면 그 앞에서 멈춘다")]
+    [JsonProperty("cells")] public BehaviorInt Cells = new BehaviorInt(8);
+
+    [Tooltip("범위의 옆 폭 — 가운데 줄의 각 칸에서 좌우로 넓힐 칸 수 (2면 폭 5칸). 벽 · 박스를 만나면 그쪽으로 더 넓히지 않는다. 0 이상")]
+    [JsonProperty("sideCells")] public BehaviorInt SideCells = new BehaviorInt(2);
+
+    [Tooltip("예고 시간 (초) — 고른 방향으로 돌아 제자리에서 범위와 예상 실점을 보이는 시간. 방향은 바뀌지 않고 취소되지 않는다. 0 이상")]
+    [JsonProperty("telegraphSeconds")] public BehaviorFloat TelegraphSeconds = new BehaviorFloat(2.5f);
+
+    [Tooltip("돌진 속도 배율 — 0보다 커야 한다. 1이면 이 몬스터의 평소 이동 속도 (MonsterData MoveSpeed, 칸/초)와 같다")]
+    [JsonProperty("speedMultiplier")] public BehaviorFloat SpeedMultiplier = new BehaviorFloat(3f);
+
+    [Tooltip("박스 목표로 볼 박스까지의 가장 가까운 거리 (칸) — 1 이상, boxMaxCells 이하")]
+    [JsonProperty("boxMinCells")] public BehaviorInt BoxMinCells = new BehaviorInt(5);
+
+    [Tooltip("박스 목표로 볼 박스까지의 가장 먼 거리 (칸) — boxMinCells 이상, cells + 1 이하 (더 멀면 박스에 닿지 못한다)")]
+    [JsonProperty("boxMaxCells")] public BehaviorInt BoxMaxCells = new BehaviorInt(8);
+
+    [Tooltip("박스 목표 돌진에 필요한 예상 실점 — 범위 안 플레이어 땅 칸 수. 0 이상")]
+    [JsonProperty("boxMinLoss")] public BehaviorInt BoxMinLoss = new BehaviorInt(10);
+
+    [Tooltip("일반 점령 돌진에 필요한 예상 실점 — 0 이상")]
+    [JsonProperty("captureMinLoss")] public BehaviorInt CaptureMinLoss = new BehaviorInt(15);
+
+    [Tooltip("일반 점령 돌진을 보기까지의 시간 (초) — 준비된 (구간 시작 · 쿨다운 끝 가운데 늦은) 뒤 박스 목표가 이만큼 안 잡히면 본다. 0 이상")]
+    [JsonProperty("captureAfterSeconds")] public BehaviorFloat CaptureAfterSeconds = new BehaviorFloat(3f);
+
+    [Tooltip("바로 앞 박스에 막혔을 때 기절하는 시간 (초) — 0 이상")]
+    [JsonProperty("stunSeconds")] public BehaviorFloat StunSeconds = new BehaviorFloat(2f);
+
+    [Tooltip("벽 · 맵 끝 · 다른 몬스터에 막혔을 때 멈추는 시간 (초) — 0 이상")]
+    [JsonProperty("stiffSeconds")] public BehaviorFloat StiffSeconds = new BehaviorFloat(0.75f);
+
+    [Tooltip("cells칸을 다 갔을 때 숨 고르는 시간 (초) — 0 이상")]
+    [JsonProperty("restSeconds")] public BehaviorFloat RestSeconds = new BehaviorFloat(0.5f);
+
+    [Tooltip("쿨다운 (초) — 멈춤 (기절 · 경직 · 숨 고르기)이 끝난 뒤 다음 돌진을 준비하기까지의 시간. 그동안 순찰한다. 0 이상")]
+    [JsonProperty("cooldownSeconds")] public BehaviorFloat CooldownSeconds = new BehaviorFloat(6f);
+
+    [Tooltip("돌진 횟수 — 시간표 구간 하나에서 시작할 돌진 수 (돌진 노드와 함께 센다). 다 하면 이 노드가 끝난다 (마지막 돌진이 끝나면 성공, 그 구간에 다시 들어오면 실패). 0이면 끝나지 않는다 (구간이 바뀔 때까지 되풀이)")]
+    [JsonProperty("count")] public BehaviorInt Count = new BehaviorInt(3);
+
+    [Tooltip("순찰 · 자리 찾기 한 칸 도착 뒤 쉬는 시간 (초) — 0이면 쉬지 않는다. 쉬는 동안에는 돌진도 고르지 않는다")]
+    [JsonProperty("pauseSeconds")] public BehaviorFloat PauseSeconds = new BehaviorFloat(0.2f);
+
+    [Tooltip("순찰 · 자리 찾기 한 칸이 막혔을 때 다시 정하기까지의 시간 (초) — 0 이상")]
+    [JsonProperty("retrySeconds")] public BehaviorFloat RetrySeconds = new BehaviorFloat(0.2f);
+
+    public override int MemorySlotCount => 1;
+
+    public override void Compile(BehaviorCompileContext context)
+    {
+        context.Resolve(ref Cells, "cells");
+        context.Resolve(ref SideCells, "sideCells");
+        context.Resolve(ref TelegraphSeconds, "telegraphSeconds");
+        context.Resolve(ref SpeedMultiplier, "speedMultiplier");
+        context.Resolve(ref BoxMinCells, "boxMinCells");
+        context.Resolve(ref BoxMaxCells, "boxMaxCells");
+        context.Resolve(ref BoxMinLoss, "boxMinLoss");
+        context.Resolve(ref CaptureMinLoss, "captureMinLoss");
+        context.Resolve(ref CaptureAfterSeconds, "captureAfterSeconds");
+        context.Resolve(ref StunSeconds, "stunSeconds");
+        context.Resolve(ref StiffSeconds, "stiffSeconds");
+        context.Resolve(ref RestSeconds, "restSeconds");
+        context.Resolve(ref CooldownSeconds, "cooldownSeconds");
+        context.Resolve(ref Count, "count");
+        context.Resolve(ref PauseSeconds, "pauseSeconds");
+        context.Resolve(ref RetrySeconds, "retrySeconds");
+        BehaviorPatternChecks.Positive(context, Cells, "cells");
+        BehaviorPatternChecks.NotNegative(context, SideCells, "sideCells");
+        BehaviorPatternChecks.NotNegative(context, TelegraphSeconds, "telegraphSeconds");
+        BehaviorPatternChecks.Positive(context, SpeedMultiplier, "speedMultiplier");
+        BehaviorPatternChecks.Positive(context, BoxMinCells, "boxMinCells");
+        BehaviorPatternChecks.Positive(context, BoxMaxCells, "boxMaxCells");
+        BehaviorPatternChecks.NotNegative(context, BoxMinLoss, "boxMinLoss");
+        BehaviorPatternChecks.NotNegative(context, CaptureMinLoss, "captureMinLoss");
+        BehaviorPatternChecks.NotNegative(context, CaptureAfterSeconds, "captureAfterSeconds");
+        BehaviorPatternChecks.NotNegative(context, StunSeconds, "stunSeconds");
+        BehaviorPatternChecks.NotNegative(context, StiffSeconds, "stiffSeconds");
+        BehaviorPatternChecks.NotNegative(context, RestSeconds, "restSeconds");
+        BehaviorPatternChecks.NotNegative(context, CooldownSeconds, "cooldownSeconds");
+        BehaviorPatternChecks.NotNegative(context, Count, "count");
+        BehaviorPatternChecks.NotNegative(context, PauseSeconds, "pauseSeconds");
+        BehaviorPatternChecks.NotNegative(context, RetrySeconds, "retrySeconds");
+        if (BoxMinCells.UsesKey == false && BoxMaxCells.UsesKey == false && BoxMaxCells.Value < BoxMinCells.Value)
+            context.Error("boxMaxCells", "boxMinCells 이상이어야 한다");
+        if (Cells.UsesKey == false && BoxMaxCells.UsesKey == false && BoxMaxCells.Value > Cells.Value + 1)
+            context.Error("boxMaxCells", "cells + 1 이하여야 한다 — 더 먼 박스에는 닿지 못한다");
+    }
+
+    public override EBehaviorStatus OnStart(BehaviorTreeRunner runner)
+    {
+        if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) &&
+            BehaviorPatternChecks.IsSegmentCountUsedUp(Count, runner, actions))
+            return EBehaviorStatus.Failure;
+        runner.Memory(this).Int0 = 0;
+        return OnUpdate(runner);
+    }
+
+    /// <summary>돌진 중이면 이어 가고, 이번 구간의 돌진 수를 다 썼으면 끝 (이번 실행에서 돌진했으면 성공). 아니면 한 칸 움직일 차례에 돌진 · 자리 찾기 · 순찰 가운데 하나를 한다</summary>
+    public override EBehaviorStatus OnUpdate(BehaviorTreeRunner runner)
+    {
+        if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) == false)
+            return EBehaviorStatus.Failure;
+        if (actions.TickBoxDash() == false)
+            return EBehaviorStatus.Running;
+        ref BehaviorNodeMemory memory = ref runner.Memory(this);
+        if (BehaviorPatternChecks.IsSegmentCountUsedUp(Count, runner, actions))
+            return memory.Int0 == 1 ? EBehaviorStatus.Success : EBehaviorStatus.Failure;
+        if (actions.IsReady() == false || actions.IsPatrolPausing(PauseSeconds.Get(runner)))
+            return EBehaviorStatus.Running;
+
+        MonsterBoxDashSettings settings = ReadSettings(runner);
+        if (actions.IsBoxDashReady)
+        {
+            if (actions.TryBeginBoxDash(settings))
+            {
+                memory.Int0 = 1;
+                return EBehaviorStatus.Running;
+            }
+            if (actions.TrySeekBoxDashSpot(settings))
+                return EBehaviorStatus.Running;
+        }
+        actions.Patrol(settings.PauseSeconds, settings.RetrySeconds, false, false, 0f);
+        return EBehaviorStatus.Running;
+    }
+
+    /// <summary>노드 값 (키면 Blackboard 값)을 한 번에 읽는다 — 키 값이 범위를 벗어나면 가장 가까운 쓸 수 있는 값으로 고친다 (MonsterBoxDashSettings)</summary>
+    private MonsterBoxDashSettings ReadSettings(BehaviorTreeRunner runner)
+    {
+        return new MonsterBoxDashSettings(Cells.Get(runner), SideCells.Get(runner), BoxMinCells.Get(runner), BoxMaxCells.Get(runner),
+            BoxMinLoss.Get(runner), CaptureMinLoss.Get(runner), TelegraphSeconds.Get(runner), SpeedMultiplier.Get(runner),
+            CaptureAfterSeconds.Get(runner), CooldownSeconds.Get(runner), StunSeconds.Get(runner), StiffSeconds.Get(runner),
+            RestSeconds.Get(runner), PauseSeconds.Get(runner), RetrySeconds.Get(runner));
+    }
+
+    public override EBehaviorAbortResult OnAbort(BehaviorTreeRunner runner)
+    {
+        if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) && actions.IsBoxDashing)
+            return EBehaviorAbortResult.Pending;
+        return BehaviorPatternChecks.WaitForStep(runner);
+    }
+
+    public override EBehaviorAbortResult OnAbortUpdate(BehaviorTreeRunner runner)
+    {
+        if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) && actions.TickBoxDash() == false)
+            return EBehaviorAbortResult.Pending;
+        return BehaviorPatternChecks.WaitForStep(runner);
     }
 }
 
@@ -306,6 +465,13 @@ internal static class BehaviorPatternChecks
         }
         actions = null;
         return false;
+    }
+
+    /// <summary>이번 시간표 구간에 count번을 다 돌진했는가 (돌진 · 박스 목표 돌진) — count가 0이면 늘 false, 키 값이 음수면 한 번으로 본다</summary>
+    public static bool IsSegmentCountUsedUp(BehaviorInt count, BehaviorTreeRunner runner, MonsterPatternActions actions)
+    {
+        int value = count.Get(runner);
+        return value != 0 && actions.DashesInSegment >= Math.Max(value, 1);
     }
 
     /// <summary>순찰 Task의 끊기 — 진행 중인 한 칸이 끝날 때까지 미룬다 (도착 없이 끝난 한 칸은 몸의 패턴 갱신이 먼저 처리한다)</summary>

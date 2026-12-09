@@ -1,0 +1,319 @@
+{
+  "id": "Monster_SlimeBoxDash",
+  "settings": {
+    "tickInterval": 0.0,
+    "nearDistance": 0.0,
+    "farIntervalMultiplier": 3.0,
+    "activationDistance": 0.0
+  },
+  "blackboard": [],
+  "root": {
+    "type": "Selector",
+    "children": [
+      {
+        "type": "Sequence",
+        "children": [
+          {
+            "type": "TileSeekOpenCell",
+            "decorators": [],
+            "services": [],
+            "id": "TileSeekOpenCell1"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "TileAreaClaimed",
+            "squareSize": 3,
+            "abort": "LowerPriority",
+            "inverse": false,
+            "id": "TileAreaClaimed1"
+          }
+        ],
+        "services": [],
+        "id": "Sequence3"
+      },
+      {
+        "type": "Selector",
+        "children": [
+          {
+            "type": "PatternSplitPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "travelCells": 15,
+            "collisionLimit": 3,
+            "decorators": [
+              {
+                "type": "PatternSplitForm",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSplitForm1"
+              }
+            ],
+            "services": [],
+            "id": "PatternSplitPatrol1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "leaveSnow": false,
+            "split": true,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [
+              {
+                "type": "PatternSlot",
+                "slot": "B",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot4"
+              }
+            ],
+            "services": [],
+            "id": "PatternPatrol2"
+          },
+          {
+            "type": "PatternBoxDash",
+            "cells": 8,
+            "sideCells": 2,
+            "telegraphSeconds": 2.5,
+            "speedMultiplier": 3.0,
+            "boxMinCells": 5,
+            "boxMaxCells": 8,
+            "boxMinLoss": 10,
+            "captureMinLoss": 15,
+            "captureAfterSeconds": 3.0,
+            "stunSeconds": 2.0,
+            "stiffSeconds": 0.75,
+            "restSeconds": 0.5,
+            "cooldownSeconds": 6.0,
+            "count": 2,
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "decorators": [
+              {
+                "type": "PatternSlot",
+                "slot": "A",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot2"
+              }
+            ],
+            "services": [],
+            "id": "PatternBoxDash1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "leaveSnow": false,
+            "split": false,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [],
+            "services": [],
+            "id": "PatternPatrol3"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "PatternActive",
+            "abort": "None",
+            "inverse": false,
+            "id": "PatternActive1"
+          },
+          {
+            "type": "PatternSchedule",
+            "keepRecentCycle": true,
+            "timetables": [
+              {
+                "stageId": 1,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 15.0
+                  }
+                ]
+              },
+              {
+                "stageId": 1,
+                "round": "B",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 15.0
+                  }
+                ]
+              },
+              {
+                "stageId": 1,
+                "round": "C",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  }
+                ]
+              },
+              {
+                "stageId": 3,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "B",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 15.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 15.0
+                  }
+                ]
+              },
+              {
+                "stageId": 3,
+                "round": "B",
+                "segments": [
+                  {
+                    "slot": "B",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 12.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 12.0
+                  }
+                ]
+              },
+              {
+                "stageId": 3,
+                "round": "C",
+                "segments": [
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "Basic",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 10.0
+                  },
+                  {
+                    "slot": "B",
+                    "seconds": 10.0
+                  }
+                ]
+              }
+            ],
+            "abort": "None",
+            "inverse": false,
+            "id": "PatternSchedule1"
+          }
+        ],
+        "services": [],
+        "id": "Selector2"
+      },
+      {
+        "type": "Sequence",
+        "children": [
+          {
+            "type": "TileEscapeStep",
+            "decorators": [],
+            "services": [],
+            "id": "TileEscapeStep1"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "TileEscapeDue",
+            "abort": "LowerPriority",
+            "inverse": false,
+            "id": "TileEscapeDue1"
+          }
+        ],
+        "services": [],
+        "id": "Sequence1"
+      },
+      {
+        "type": "Sequence",
+        "children": [
+          {
+            "type": "TilePatrolStep",
+            "trackLoops": true,
+            "decorators": [],
+            "services": [],
+            "id": "TilePatrolStep1"
+          },
+          {
+            "type": "TileEscapeStep",
+            "decorators": [],
+            "services": [],
+            "id": "TileEscapeStep2"
+          }
+        ],
+        "decorators": [],
+        "services": [],
+        "id": "Sequence2"
+      }
+    ],
+    "decorators": [],
+    "services": [],
+    "id": "Selector1"
+  }
+}

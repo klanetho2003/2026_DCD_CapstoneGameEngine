@@ -1,0 +1,75 @@
+{
+  "rootCard": {
+    "x": 682.5,
+    "y": 0.0
+  },
+  "cards": [
+    {
+      "id": "Selector1",
+      "x": 682.5,
+      "y": 132.666656
+    },
+    {
+      "id": "Sequence3",
+      "x": 0.0,
+      "y": 292.0
+    },
+    {
+      "id": "TileSeekOpenCell1",
+      "x": 0.0,
+      "y": 503.333344
+    },
+    {
+      "id": "Selector2",
+      "x": 525.0,
+      "y": 292.0
+    },
+    {
+      "id": "PatternSplitPatrol1",
+      "x": 210.0,
+      "y": 503.333344
+    },
+    {
+      "id": "PatternPatrol2",
+      "x": 420.0,
+      "y": 503.333344
+    },
+    {
+      "id": "PatternBoxDash1",
+      "x": 630.0,
+      "y": 503.333344
+    },
+    {
+      "id": "PatternPatrol3",
+      "x": 840.0,
+      "y": 503.333344
+    },
+    {
+      "id": "Sequence1",
+      "x": 1050.0,
+      "y": 292.0
+    },
+    {
+      "id": "TileEscapeStep1",
+      "x": 1050.0,
+      "y": 503.333344
+    },
+    {
+      "id": "Sequence2",
+      "x": 1365.0,
+      "y": 292.0
+    },
+    {
+      "id": "TilePatrolStep1",
+      "x": 1260.0,
+      "y": 503.333344
+    },
+    {
+      "id": "TileEscapeStep2",
+      "x": 1470.0,
+      "y": 503.333344
+    }
+  ],
+  "memos": [],
+  "loose": []
+}

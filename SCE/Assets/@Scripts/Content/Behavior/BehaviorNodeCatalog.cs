@@ -28,6 +28,7 @@ public static class BehaviorNodeCatalog
         registry.Register<BehaviorPatternPatrolTask>();
         registry.Register<BehaviorPatternSplitPatrolTask>();
         registry.Register<BehaviorPatternDashTask>();
+        registry.Register<BehaviorPatternBoxDashTask>();
         registry.Register<BehaviorPatternSnowballTask>();
 
         // Decorator

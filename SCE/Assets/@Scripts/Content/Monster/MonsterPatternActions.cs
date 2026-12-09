@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 몬스터 한 마리의 패턴 동작 — 시간표 구간 반영 · 순찰과 탈출 한 칸 · 분열과 분열체 · 돌진 · 눈덩이 (기절 포함) · 체크메이트 판정, 그리고 그 표시. 몬스터마다 하나를 둔다.
+/// 몬스터 한 마리의 패턴 동작 — 시간표 구간 반영 · 순찰과 탈출 한 칸 · 분열과 분열체 · 돌진 · 박스 목표 돌진 · 눈덩이 (기절 포함) · 체크메이트 판정, 그리고 그 표시. 몬스터마다 하나를 둔다.
 /// 무엇을 할지는 행동 트리의 패턴 노드가 정하고, 다음 행동까지의 기다림 · 도착 뒤 쉬는 시간 · 분열 쿨다운은 여기서 몬스터마다 잰다. 시간은 라운드 경과 시간으로 잰다.
 /// 한 칸 도착은 몬스터의 행동 갱신 (MonsterBase.ContinueBehavior)으로 같은 프레임에 다음 칸을 정한다.
 /// </summary>
@@ -18,6 +18,15 @@ public sealed class MonsterPatternActions
     {
         None, Warning, Travel, Stun
     }
+
+    /// <summary>박스 목표 돌진의 단계 — 예고 · 돌진 · 멈춤 (기절 · 경직 · 숨 고르기)</summary>
+    private enum BoxDashPhase : byte
+    {
+        None, Warning, Travel, Stop
+    }
+
+    /// <summary>앞 · 오른쪽 · 왼쪽 · 뒤 차례로 볼 방향의 수다.</summary>
+    private const int RELATIVE_DIRECTION_COUNT = 4;
 
     private readonly MonsterBase _owner;
     private readonly MapManager _map;
@@ -57,12 +66,39 @@ public sealed class MonsterPatternActions
     private DashPhase _dash;
     private Vector2Int _dashDirection;
     private int _dashRemaining;
-    private bool _bouncedWithoutArrival;
     private float _dashReadyAt;
     private float _dashSpeedMultiplier;
     private float _dashRecoverySeconds;
-    /// <summary>이번 시간표 구간에서 시작한 돌진 수다 — 구간이 바뀌면 (ApplySchedule) 0부터 센다.</summary>
+    /// <summary>이번 시간표 구간에서 시작한 돌진 수다 — 구간이 바뀌면 (ApplySchedule) 0부터 센다. 돌진 · 박스 목표 돌진이 함께 쓴다.</summary>
     private int _dashesInSegment;
+    /// <summary>지금 시간표 구간이 시작된 라운드 시각이다 (ApplySchedule).</summary>
+    private float _segmentStartedAt;
+
+    private BoxDashPhase _boxDash;
+    private Vector2Int _boxDashDirection;
+    /// <summary>이번 박스 목표 돌진에서 도착한 칸 수다.</summary>
+    private int _boxDashTraveled;
+    /// <summary>예고 · 멈춤이 끝나는 라운드 시각이다.</summary>
+    private float _boxDashPhaseEndsAt;
+    /// <summary>다음 박스 목표 돌진을 준비할 수 있는 라운드 시각이다 — 돌진이 멈춘 뒤 쿨다운이 끝나는 때다.</summary>
+    private float _boxDashReadyAt;
+    /// <summary>예고 · 돌진 · 자리 찾기가 쓰는 노드 값이다 (고를 때마다 받는다).</summary>
+    private MonsterBoxDashSettings _boxDashSettings;
+    /// <summary>예고 범위를 다시 볼지 가리는 땅 주인 · 지형 판 번호다.</summary>
+    private int _boxDashTerritoryVersion;
+    private int _boxDashTraversalVersion;
+    /// <summary>지금 알린 예상 실점이며 예고를 보이지 않으면 -1이다.</summary>
+    private int _boxDashShownLoss = -1;
+    /// <summary>예고 범위 칸이다.</summary>
+    private readonly List<Vector2Int> _boxDashRange = new();
+    /// <summary>방향마다 예상 실점을 셀 때 · 옆 칸을 점령할 때 쓰는 칸 목록이다.</summary>
+    private readonly List<Vector2Int> _boxDashProbe = new();
+    /// <summary>자리 찾기 길이다.</summary>
+    private readonly List<Vector2Int> _boxDashPath = new();
+    private readonly Func<Vector2Int, bool> _isBoxDashSpot;
+    private readonly Func<Vector2Int, bool> _isOpenCell;
+    private readonly Action _boxDashArrived;
+    private readonly Action<Vector2Int, CreatureMovement> _boxDashEntered;
 
     private SnowPhase _snow;
     private int _snowIndex;
@@ -91,8 +127,12 @@ public sealed class MonsterPatternActions
     public int DashesInSegment => _dashesInSegment;
     /// <summary>눈덩이 예고 · 구르기 · 기절 중인지 나타낸다.</summary>
     public bool IsSnowballing => _snow != SnowPhase.None;
-    /// <summary>돌진 · 눈덩이 중이라 시간표 구간이 바뀌지 않고 유인을 맡지 않는지 나타낸다.</summary>
-    public bool IsAtomic => IsDashing || IsSnowballing;
+    /// <summary>박스 목표 돌진의 예고 · 돌진 · 멈춤 중인지 나타낸다.</summary>
+    public bool IsBoxDashing => _boxDash != BoxDashPhase.None;
+    /// <summary>다음 박스 목표 돌진을 준비할 수 있는지 — 지난 돌진이 멈춘 뒤 쿨다운이 지났다.</summary>
+    public bool IsBoxDashReady => Now >= _boxDashReadyAt;
+    /// <summary>돌진 · 박스 목표 돌진 · 눈덩이 중이라 시간표 구간이 바뀌지 않고 유인을 맡지 않는지 나타낸다.</summary>
+    public bool IsAtomic => IsDashing || IsSnowballing || IsBoxDashing;
     /// <summary>유인 객체를 밟아 끌 수 있는지 나타낸다 — 분열 상태 · 눈덩이로 구르는 중에는 끄지 못한다.</summary>
     public bool CanBeLured => !IsSplitForm && _snow != SnowPhase.Travel;
 
@@ -113,6 +153,10 @@ public sealed class MonsterPatternActions
         _dashArrived = OnDashArrived;
         _snowArrived = OnSnowArrived;
         _playerEntered = OnPlayerEntered;
+        _isBoxDashSpot = IsBoxDashSpot;
+        _isOpenCell = _map.IsWalkableCell;
+        _boxDashArrived = OnBoxDashArrived;
+        _boxDashEntered = OnBoxDashEntered;
     }
 
     /// <summary>새 생애 · 풀 반환 · 사망 때 분열체를 거두고 구간 · 기다림 · 순찰 · 돌진 · 눈덩이 · 분열 상태와 표시를 처음으로 돌린다.</summary>
@@ -120,6 +164,8 @@ public sealed class MonsterPatternActions
     {
         RemoveClones();
         ClearSnowPath();
+        CreatureMovement.CellEntering -= _boxDashEntered;
+        HideBoxDashWarning();
         _presentation.Reset();
         if (IsSplitForm)
             _owner.transform.localScale = _fullScale;
@@ -132,6 +178,9 @@ public sealed class MonsterPatternActions
         _stepLeavesSnow = false;
         _dash = DashPhase.None;
         _dashesInSegment = 0;
+        _segmentStartedAt = 0f;
+        _boxDash = BoxDashPhase.None;
+        _boxDashReadyAt = 0f;
         _snow = SnowPhase.None;
         _isClone = false;
         _isSplitBody = false;
@@ -151,7 +200,7 @@ public sealed class MonsterPatternActions
         return deltaTime;
     }
 
-    /// <summary>시간표의 지금 구간을 따른다 — 구간이 바뀌었으면 막힘 재시도 · 돌진 회복 · 눈덩이 재시도 기다림을 지금으로 당기고, 구간의 돌진 수를 0부터 센다.</summary>
+    /// <summary>시간표의 지금 구간을 따른다 — 구간이 바뀌었으면 막힘 재시도 · 돌진 회복 · 눈덩이 재시도 기다림을 지금으로 당기고, 구간의 돌진 수를 0부터 세며, 구간이 시작된 시각을 기억한다.</summary>
     public void ApplySchedule()
     {
         MonsterPattern slot = _owner.PatternPlan.At(Now);
@@ -160,6 +209,14 @@ public sealed class MonsterPatternActions
         CurrentPattern = slot;
         _readyAt = Now;
         _dashesInSegment = 0;
+        _segmentStartedAt = Now;
+    }
+
+    /// <summary>순찰 한 칸 도착 · 분열 뒤 쉬는 시간이 남았는지 — pauseSeconds가 0이면 쉬지 않는다.</summary>
+    /// <param name="pauseSeconds">한 칸 도착 뒤 쉬는 시간(초)이다.</param>
+    public bool IsPatrolPausing(float pauseSeconds)
+    {
+        return pauseSeconds > 0f && Now < _patrolReadyAt;
     }
 
     /// <summary>새 행동을 시작할 수 있는지 — 행동 잠금 (스킬 · 기절 · 강제 이동)이 아니고, 한 칸을 기다리지 않으며, 기다림이 끝났다.</summary>
@@ -169,7 +226,7 @@ public sealed class MonsterPatternActions
     }
 
     /// <summary>
-    /// 도착 없이 끝난 한 칸 (양보 · 물리 정체)을 처리한다 — 눈덩이로 구르던 칸이면 기절하고, 돌진 칸이면 오른쪽으로 돌아 남은 돌진을 이어 가며 (Bounce), 탈출 중이면 경로를 다시 찾는다.
+    /// 도착 없이 끝난 한 칸 (양보 · 물리 정체)을 처리한다 — 눈덩이로 구르던 칸이면 기절하고, 돌진 칸이면 돌진을 끝내며 (StopBlockedDash), 박스 목표 돌진 칸이면 경직하고, 탈출 중이면 경로를 다시 찾는다.
     /// 분열 상태에서 막힌 칸 · 양보한 칸이면 충돌로 세고, 분열이 끝나지 않았으면 잠시 뒤에 다시 정한다.
     /// </summary>
     public void OnStepCancelled()
@@ -178,7 +235,9 @@ public sealed class MonsterPatternActions
         if (_snow == SnowPhase.Travel)
             Stun();
         else if (_dash == DashPhase.Travel)
-            Bounce();
+            StopBlockedDash();
+        else if (_boxDash == BoxDashPhase.Travel)
+            StopBoxDash(_boxDashSettings.StiffSeconds, "막힘");
         else if (_escape.State == MonsterMovementState.Escaping)
             _escape.BeginEscape(_stepper.CurrentCell);
         else if (IsSplitForm)
@@ -232,7 +291,7 @@ public sealed class MonsterPatternActions
     /// <param name="splitCooldownSeconds">분열한 뒤 다시 분열하기까지의 시간(초)이다.</param>
     public void Patrol(float pauseSeconds, float retrySeconds, bool leaveSnow, bool split, float splitCooldownSeconds)
     {
-        if (pauseSeconds > 0f && Now < _patrolReadyAt)
+        if (IsPatrolPausing(pauseSeconds))
             return;
 
         Vector2Int cell = _stepper.CurrentCell;
@@ -271,7 +330,7 @@ public sealed class MonsterPatternActions
     /// <param name="collisionLimit">분열 상태로 견디는 충돌 횟수다.</param>
     public void PatrolSplitForm(float pauseSeconds, float retrySeconds, int travelLimit, int collisionLimit)
     {
-        if (pauseSeconds > 0f && Now < _patrolReadyAt)
+        if (IsPatrolPausing(pauseSeconds))
             return;
 
         _splitTravelLimit = travelLimit;
@@ -453,8 +512,7 @@ public sealed class MonsterPatternActions
     #region 돌진
     /// <summary>
     /// 돌진을 시작한다 — 지금 시선 방향에 telegraphSeconds초 동안 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 간다.
-    /// 막히면 바라보는 방향에서 오른쪽으로 90도씩 돌며 (오른쪽 → 뒤 → 왼쪽) 처음 갈 수 있는 방향으로 남은 칸을 이어 간다 (Bounce).
-    /// 세 방향이 모두 막혔거나, 돈 뒤 한 칸도 도착하지 못하고 또 막히면 남은 칸과 상관없이 끝낸다. 끝나면 recoverySeconds 뒤에 다음 행동을 시작할 수 있다.
+    /// 막히면 방향을 바꾸지 않고 남은 칸과 상관없이 그 자리에서 끝낸다 (StopBlockedDash). 끝나면 recoverySeconds 뒤에 다음 행동을 시작할 수 있다.
     /// </summary>
     /// <param name="cells">갈 칸 수다.</param>
     /// <param name="telegraphSeconds">화살표를 보일 예고 시간(초)이다.</param>
@@ -464,7 +522,6 @@ public sealed class MonsterPatternActions
     {
         _dashDirection = _stepper.Facing;
         _dashRemaining = cells;
-        _bouncedWithoutArrival = false;
         _dashSpeedMultiplier = speedMultiplier;
         _dashRecoverySeconds = recoverySeconds;
         _dash = DashPhase.Warning;
@@ -497,42 +554,22 @@ public sealed class MonsterPatternActions
     {
         if (TryDashStep())
             return;
-        Bounce();
+        StopBlockedDash();
     }
 
     /// <summary>
-    /// 돌진 중 막혔을 때 (출발 실패 · 도착 없이 끝난 한 칸) 바라보는 방향에서 오른쪽으로 90도씩 돌며 (오른쪽 → 뒤 → 왼쪽) 처음 출발할 수 있는 방향으로 남은 칸을 이어 간다.
-    /// 세 방향이 모두 막혔거나, 돈 뒤 한 칸도 도착하지 못하고 또 막히면 남은 칸과 상관없이 끝낸다.
-    /// 기절 등 행동 잠금 중이면 돌지 않는다 — 잠금이 풀린 뒤 돌진 갱신(TickDash)이 가던 방향부터 다시 판단한다.
+    /// 돌진 중 막혔다 (출발 실패 · 도착 없이 끝난 한 칸) — 방향을 바꾸지 않고 남은 칸과 상관없이 이번 돌진을 끝낸다.
+    /// 기절 등 행동 잠금 중이면 끝내지 않는다 — 잠금이 풀린 뒤 돌진 갱신(TickDash)이 가던 방향으로 다시 출발해 본다.
     /// </summary>
-    private void Bounce()
+    private void StopBlockedDash()
     {
         if (_owner.HasActionLock)
             return;
-        if (_bouncedWithoutArrival)
-        {
-            EndDash();
-            return;
-        }
-
-        _bouncedWithoutArrival = true;
-        // direction은 바라보는 방향에서 오른쪽으로 한 번씩 돌려 볼 방향이다.
-        Vector2Int direction = _stepper.Facing;
-        for (int turn = 0; turn < 3; turn++)
-        {
-            direction = TilePatrolRule.TurnRight(direction);
-            _dashDirection = direction;
-            if (TryDashStep())
-                return;
-        }
-
-        // 세 방향이 모두 막히면 이동량을 소모하지 않고 이번 돌진을 끝낸다.
         EndDash();
     }
 
     private void OnDashArrived()
     {
-        _bouncedWithoutArrival = false;
         if (--_dashRemaining == 0)
             EndDash();
         else
@@ -543,6 +580,234 @@ public sealed class MonsterPatternActions
     {
         _dash = DashPhase.None;
         _readyAt = Now + _dashRecoverySeconds;
+    }
+    #endregion
+
+    #region 박스 목표 돌진
+    /// <summary>박스 목표 돌진을 준비한 라운드 시각 — 지난 돌진의 쿨다운이 끝난 때와 지금 구간이 시작된 때 가운데 늦은 쪽이다.</summary>
+    private float BoxDashReadySince => Mathf.Max(_boxDashReadyAt, _segmentStartedAt);
+
+    /// <summary>
+    /// 지금 칸에서 박스 목표 돌진을, 없으면 (준비된 지 CaptureAfterSeconds가 지났으면) 일반 점령 돌진을 고른다 — 고르면 그 방향으로 돌아 예고를 시작하고 참.
+    /// 박스 목표: 앞 · 오른쪽 · 왼쪽 · 뒤 가운데 BoxMinCells~BoxMaxCells칸 앞에 벽 없이 박스가 있고 예상 실점이 BoxMinLoss 이상인 방향 — 실점이 크고, 같으면 박스가 가까운 쪽.
+    /// 일반 점령: 예상 실점이 CaptureMinLoss 이상인 방향 가운데 가장 큰 쪽 (같으면 앞 · 오른쪽 · 왼쪽 · 뒤 차례). IsReady · IsBoxDashReady일 때 부른다.
+    /// </summary>
+    /// <param name="settings">박스 목표 돌진 노드의 값이다.</param>
+    public bool TryBeginBoxDash(in MonsterBoxDashSettings settings)
+    {
+        _boxDashSettings = settings;
+        Vector2Int cell = _stepper.CurrentCell;
+        bool boxTarget = TryFindBoxTarget(cell, out Vector2Int direction);
+        if (!boxTarget && (Now - BoxDashReadySince < settings.CaptureAfterSeconds || !TryFindCaptureDirection(cell, out direction)))
+            return false;
+        _boxDash = BoxDashPhase.Warning;
+        _boxDashDirection = direction;
+        _boxDashPhaseEndsAt = Now + settings.TelegraphSeconds;
+        _dashesInSegment++;
+        _stepper.SetFacing(direction);
+        _escape.Reset();
+        RefreshBoxDashWarning(true);
+        LogBoxDashBegin(boxTarget);
+        return true;
+    }
+
+    /// <summary>박스 목표 돌진을 쏠 수 있는 가장 가까운 칸으로 한 칸 간다 (길은 벽 · 박스를 피한다) — 그런 칸이 없으면 거짓. 첫 칸이 막혀 출발하지 못하면 RetrySeconds 뒤에 다시 정하고 참.</summary>
+    /// <param name="settings">박스 목표 돌진 노드의 값이다.</param>
+    public bool TrySeekBoxDashSpot(in MonsterBoxDashSettings settings)
+    {
+        _boxDashSettings = settings;
+        Vector2Int cell = _stepper.CurrentCell;
+        if (!_paths.TryFindPathToNearest(cell, _isBoxDashSpot, _isOpenCell, _boxDashPath))
+            return false;
+        if (!TryStartPatrolStep(_boxDashPath[0] - cell, settings.PauseSeconds, false))
+            _readyAt = Now + settings.RetrySeconds;
+        return true;
+    }
+
+    /// <summary>
+    /// 박스 목표 돌진 갱신 — 예고 중이면 범위 · 예상 실점을 다시 보고 예고가 끝나면 돌진을 시작하고, 돌진 중이면 다음 칸을 가며, 멈춤이 끝나면 쿨다운을 세고 시간표를 다시 본다.
+    /// 다음 행동을 이번 갱신에 시작해도 되면 참 — 박스 목표 돌진 중이거나 멈춤이 방금 끝났으면 거짓이다.
+    /// </summary>
+    public bool TickBoxDash()
+    {
+        switch (_boxDash)
+        {
+            case BoxDashPhase.Warning:
+                RefreshBoxDashWarning(false);
+                if (Now >= _boxDashPhaseEndsAt && !_owner.HasActionLock && !_stepper.IsAwaitingArrival)
+                    BeginBoxDashTravel();
+                break;
+            case BoxDashPhase.Travel:
+                if (!_owner.HasActionLock && !_stepper.IsAwaitingArrival)
+                    StartBoxDashStep();
+                break;
+            case BoxDashPhase.Stop:
+                if (Now < _boxDashPhaseEndsAt)
+                    break;
+                // 멈춤이 끝나는 프레임에는 다음 행동을 고르기 전에 현재 시간표만 확인한다.
+                _boxDash = BoxDashPhase.None;
+                _boxDashReadyAt = Now + _boxDashSettings.CooldownSeconds;
+                ApplySchedule();
+                return false;
+        }
+        return _boxDash == BoxDashPhase.None;
+    }
+
+    /// <summary>앞 · 오른쪽 · 왼쪽 · 뒤 차례의 index번째 방향이다.</summary>
+    private static Vector2Int RelativeDirection(Vector2Int facing, int index)
+    {
+        Vector2Int right = TilePatrolRule.TurnRight(facing);
+        return index switch
+        {
+            0 => facing,
+            1 => right,
+            2 => -right,
+            _ => -facing,
+        };
+    }
+
+    /// <summary>origin에서 박스 목표 돌진을 쏠 방향을 고른다 (TryBeginBoxDash 설명). O(4 × 범위 칸 수)</summary>
+    private bool TryFindBoxTarget(Vector2Int origin, out Vector2Int direction)
+    {
+        direction = default;
+        int bestLoss = -1;
+        int bestDistance = 0;
+        for (int i = 0; i < RELATIVE_DIRECTION_COUNT; i++)
+        {
+            Vector2Int candidate = RelativeDirection(_stepper.Facing, i);
+            // distance는 이 방향으로 처음 만나는 박스까지의 거리이며 벽이 먼저거나 박스가 없으면 0이다.
+            int distance = MonsterDashRange.BoxDistance(_map, origin, candidate, _boxDashSettings.BoxMaxCells);
+            if (distance < _boxDashSettings.BoxMinCells)
+                continue;
+            int loss = MonsterDashRange.Collect(_map, origin, candidate, _boxDashSettings.Cells, _boxDashSettings.SideCells, _boxDashProbe);
+            if (loss < _boxDashSettings.BoxMinLoss || loss < bestLoss || (loss == bestLoss && distance >= bestDistance))
+                continue;
+            bestLoss = loss;
+            bestDistance = distance;
+            direction = candidate;
+        }
+        return bestLoss >= 0;
+    }
+
+    /// <summary>origin에서 일반 점령 돌진을 쏠 방향을 고른다 (TryBeginBoxDash 설명). O(4 × 범위 칸 수)</summary>
+    private bool TryFindCaptureDirection(Vector2Int origin, out Vector2Int direction)
+    {
+        direction = default;
+        int bestLoss = -1;
+        for (int i = 0; i < RELATIVE_DIRECTION_COUNT; i++)
+        {
+            Vector2Int candidate = RelativeDirection(_stepper.Facing, i);
+            int loss = MonsterDashRange.Collect(_map, origin, candidate, _boxDashSettings.Cells, _boxDashSettings.SideCells, _boxDashProbe);
+            if (loss < _boxDashSettings.CaptureMinLoss || loss <= bestLoss)
+                continue;
+            bestLoss = loss;
+            direction = candidate;
+        }
+        return bestLoss >= 0;
+    }
+
+    /// <summary>자리 찾기의 목적지 — 이 칸에서 박스 목표 돌진을 쏠 수 있다.</summary>
+    private bool IsBoxDashSpot(Vector2Int cell)
+    {
+        return TryFindBoxTarget(cell, out _);
+    }
+
+    /// <summary>예고 범위와 예상 실점을 다시 계산해 보인다 — 박스 · 벽 배치나 땅 주인이 바뀌었을 때만 (force면 늘). 실점이 바뀌었으면 알린다.</summary>
+    private void RefreshBoxDashWarning(bool force)
+    {
+        if (!force && _boxDashTerritoryVersion == _map.TerritoryVersion && _boxDashTraversalVersion == _map.TraversalVersion)
+            return;
+        _boxDashTerritoryVersion = _map.TerritoryVersion;
+        _boxDashTraversalVersion = _map.TraversalVersion;
+        Vector2Int origin = _stepper.CurrentCell;
+        int loss = MonsterDashRange.Collect(_map, origin, _boxDashDirection, _boxDashSettings.Cells, _boxDashSettings.SideCells, _boxDashRange);
+        _presentation.ShowDashRange(_boxDashRange);
+        _presentation.ShowDashArrow(origin, _boxDashDirection);
+        if (loss == _boxDashShownLoss)
+            return;
+        _boxDashShownLoss = loss;
+        _map.NotifyDashWarning(_owner, origin, loss);
+    }
+
+    /// <summary>예고 범위 · 화살표를 숨기고, 예상 실점을 알렸으면 예고가 끝났음을 알린다.</summary>
+    private void HideBoxDashWarning()
+    {
+        _presentation.HideDashRange();
+        _presentation.HideArrows();
+        if (_boxDashShownLoss < 0)
+            return;
+        _boxDashShownLoss = -1;
+        _map.NotifyDashWarningEnded(_owner);
+    }
+
+    private void BeginBoxDashTravel()
+    {
+        HideBoxDashWarning();
+        _boxDash = BoxDashPhase.Travel;
+        _boxDashTraveled = 0;
+        CreatureMovement.CellEntering += _boxDashEntered;
+        StartBoxDashStep();
+    }
+
+    /// <summary>다음 한 칸을 간다 — Cells칸을 다 갔으면 숨 고르기, 바로 앞이 박스면 기절, 벽 · 맵 끝이거나 출발하지 못하면 (다른 몬스터 등) 경직한다.</summary>
+    private void StartBoxDashStep()
+    {
+        if (_boxDashTraveled >= _boxDashSettings.Cells)
+        {
+            StopBoxDash(_boxDashSettings.RestSeconds, "다 감");
+            return;
+        }
+        switch (_map.GetPatternBlock(_stepper.CurrentCell + _boxDashDirection))
+        {
+            case EPatternCellBlock.Box:
+                StopBoxDash(_boxDashSettings.StunSeconds, "박스");
+                return;
+            case EPatternCellBlock.Wall:
+                StopBoxDash(_boxDashSettings.StiffSeconds, "벽");
+                return;
+        }
+        if (!_stepper.TryStartStep(_boxDashDirection, _boxDashArrived, _boxDashSettings.SpeedMultiplier))
+            StopBoxDash(_boxDashSettings.StiffSeconds, "막힘");
+    }
+
+    private void OnBoxDashArrived()
+    {
+        _boxDashTraveled++;
+        _owner.ContinueBehavior();
+    }
+
+    /// <summary>돌진으로 칸에 들어간 순간 그 칸의 좌우 옆 칸을 몬스터 땅으로 만든다 — 들어간 칸은 몬스터의 이동이 점령한다.</summary>
+    private void OnBoxDashEntered(Vector2Int cell, CreatureMovement movement)
+    {
+        if (movement != _owner.Movement || _boxDash != BoxDashPhase.Travel)
+            return;
+        _boxDashProbe.Clear();
+        MonsterDashRange.AddSides(_map, cell, _boxDashDirection, _boxDashSettings.SideCells, _boxDashProbe);
+        for (int i = 0; i < _boxDashProbe.Count; i++)
+            _map.CapturePatternCell(_boxDashProbe[i]);
+    }
+
+    /// <summary>돌진을 멈추고 seconds초 동안 서 있는다 — 끝나면 쿨다운을 센다 (TickBoxDash).</summary>
+    private void StopBoxDash(float seconds, string reason)
+    {
+        CreatureMovement.CellEntering -= _boxDashEntered;
+        _boxDash = BoxDashPhase.Stop;
+        _boxDashPhaseEndsAt = Now + seconds;
+        LogBoxDashStop(reason, seconds);
+    }
+
+    /// <summary>편집기 로그 — 예고를 시작한 돌진의 종류 · 방향 · 예상 실점</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private void LogBoxDashBegin(bool boxTarget)
+    {
+        LogPrinter.Log($"[박스 돌진] {_owner.name} {(boxTarget ? "박스 목표" : "일반 점령")} {_boxDashDirection} | 예상 실점 {_boxDashShownLoss}");
+    }
+
+    /// <summary>편집기 로그 — 돌진이 멈춘 이유 · 간 칸 수 · 멈춘 시간</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private void LogBoxDashStop(string reason, float seconds)
+    {
+        LogPrinter.Log($"[박스 돌진] {_owner.name} 멈춤: {reason} | {_boxDashTraveled}칸 | {seconds}초");
     }
     #endregion
 

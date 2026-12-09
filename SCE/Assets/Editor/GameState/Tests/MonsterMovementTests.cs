@@ -192,6 +192,10 @@ public partial class MonsterMovementIntegrationTests
 {
     /// <summary>테스트가 사용하는 공통 물리 갱신 간격이다.</summary>
     private const float STEP = 0.02f;
+    /// <summary>패턴 테스트 몬스터의 이동 속도 스탯 (칸/초) — 패턴 시험의 시각은 이 속도 (한 칸 0.25초)로 잡혀 있다.</summary>
+    private const float PATTERN_MONSTER_MOVE_SPEED = 4f;
+    /// <summary>속도 비교의 허용 오차 — 스탯에서 다시 계산한 속도와 실제 한 칸 속도의 부동소수 오차를 허용한다.</summary>
+    private const float SPEED_EPSILON = 0.0001f;
     /// <summary>슬라임 패턴 몬스터가 쓰는 행동 트리 파일이다.</summary>
     internal const string SLIME_TREE_PATH = "Assets/@Resources/Data/JsonData/BehaviorTrees/Monster_Slime.json";
     /// <summary>눈사람 패턴 몬스터가 쓰는 행동 트리 파일이다.</summary>
@@ -328,24 +332,29 @@ public partial class MonsterMovementIntegrationTests
         Assert.IsFalse(second.IsMoving);
     }
 
-    /// <summary>먼저 움직인 몬스터도 같은 빈 칸을 향하는 플레이어에게 양보하는지 확인한다.</summary>
+    /// <summary>같은 빈 칸으로 향한 몬스터와 플레이어가 서로 양보하지 않고 함께 도착하며 닿음을 한 번 알리는지 확인한다 — 몬스터 충돌체는 실제 몬스터 프리팹처럼 트리거다.</summary>
     [Test]
-    public void Movement_PlayerWinsAgainstEarlierMonsterIntent()
+    public void Movement_PlayerAndMonsterShareDestinationAndReportContactOnce()
     {
         // 플레이어보다 먼저 목적지로 출발할 몬스터다.
         MonsterBase monster = CreateMonster(new Vector2Int(0, 1));
+        monster.GetComponent<BoxCollider2D>().isTrigger = true;
         // 반대편 출발 칸에서 같은 목적지를 선택할 플레이어 이동 컴포넌트다.
         CreatureMovement playerMovement = CreateMover(new Vector2Int(2, 1));
-        // 플레이어 우선권과 기본 배율을 제공할 실제 Villager 컴포넌트다.
+        // 플레이어 쪽 선점과 기본 배율을 제공할 실제 Villager 컴포넌트다.
         Villager player = playerMovement.gameObject.AddComponent<Villager>();
         ConfigureStats(player);
         playerMovement.SetInfo(player);
-        Assert.AreEqual(12f, playerMovement.EffectiveMoveSpeed);
+        // contacts는 닿음 알림을 받은 횟수다.
+        int contacts = 0;
+        _map.CreatureContact += (cell, contactPlayer, contactMonster) => contacts++;
+        Assert.AreEqual(4f * Villager.DEFAULT_MOVE_SPEED_WEIGHT, playerMovement.EffectiveMoveSpeed);
         Assert.IsTrue(monster.Movement.TryMoveToCell(new Vector2Int(1, 1)));
         Assert.IsTrue(playerMovement.TryMoveToCell(new Vector2Int(1, 1)));
         Tick(100);
         Assert.AreEqual(new Vector2Int(1, 1), playerMovement.CurrentCell);
-        Assert.AreEqual(new Vector2Int(0, 1), monster.Movement.CurrentCell);
+        Assert.AreEqual(new Vector2Int(1, 1), monster.Movement.CurrentCell);
+        Assert.AreEqual(1, contacts);
     }
 
     /// <summary>현재 라운드에서 제외된 칸은 공통 진입 판정에서도 막히는지 확인한다.</summary>
@@ -376,9 +385,9 @@ public partial class MonsterMovementIntegrationTests
     }
 
     [Test]
-    public void SlimeDash_WarnsAndBouncesWithinSevenCellsAtTripleSpeedWithoutPausing()
+    public void SlimeDash_WarnsThenStopsAtBlockedCellWithoutTurning()
     {
-        MonsterBase slime = CreateMonster(new Vector2Int(0, 1));
+        MonsterBase slime = CreateMonster(new Vector2Int(0, 1), PATTERN_MONSTER_MOVE_SPEED);
         ConfigurePattern(slime, SLIME_TREE_PATH, 1, ERound.B);
         _map.BeginTerritoryRound();
         // Stage 1 · B 줄은 15초부터 돌진 구간 (A)이고, 돌진은 차징 1초 뒤에 출발한다.
@@ -386,24 +395,22 @@ public partial class MonsterMovementIntegrationTests
         UpdatePattern(slime, 15.99);
         Assert.IsFalse(slime.Movement.IsMoving);
         UpdatePattern(slime, 16);
-        Assert.AreEqual(12f, slime.Movement.EffectiveMoveSpeed);
+        // 돌진 속도 = 스탯 MoveSpeed × 몬스터 기본 배율 × 트리의 돌진 배율 3
+        Assert.AreEqual(slime.MoveSpeed * MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT * 3f, slime.Movement.EffectiveMoveSpeed, SPEED_EPSILON);
 
-        // 라운드 시계를 진행하지 않아도 한 칸씩 이어서 반동하고 총 7칸을 완료해야 한다.
-        Tick(18);
-        Assert.AreEqual(Vector2Int.left, slime.Stepper.Facing);
-        Assert.IsTrue(slime.Movement.IsMoving);
-        Assert.AreEqual(12f, slime.Movement.EffectiveMoveSpeed);
+        // 라운드 시계를 진행하지 않아도 한 칸씩 이어 가다가, 맵 끝에 막히면 방향을 바꾸지 않고 그 자리에서 끝난다 (7칸 가운데 3칸).
         Tick(42);
-        Assert.AreEqual(new Vector2Int(1, 1), slime.Movement.CurrentCell, "3 → 3 → 1칸");
+        Assert.AreEqual(new Vector2Int(3, 1), slime.Movement.CurrentCell, "오른쪽 3칸 뒤 맵 끝");
         Assert.AreEqual(Vector2Int.right, slime.Stepper.Facing);
         Assert.IsFalse(slime.Movement.IsMoving);
+        Assert.IsFalse(slime.PatternActions.IsDashing);
     }
 
     [Test]
     public void SnowPath_PlayerFootstepStillBlocksAfterLeaving()
     {
         SetMap(6, 4);
-        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
+        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1), PATTERN_MONSTER_MOVE_SPEED);
         ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 2, ERound.A);
         CreatureMovement player = CreatePatternPlayer(new Vector2Int(4, 1));
         _map.BeginTerritoryRound();
@@ -418,7 +425,7 @@ public partial class MonsterMovementIntegrationTests
         }
         UpdatePattern(snowman, 18);
         Assert.IsFalse(snowman.CanBeLured);
-        Assert.AreEqual(snowman.MoveSpeed * 0.7f, snowman.Movement.EffectiveMoveSpeed);
+        Assert.AreEqual(snowman.MoveSpeed * MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT * 0.7f, snowman.Movement.EffectiveMoveSpeed, SPEED_EPSILON);
         Tick(30);
         Assert.AreEqual(new Vector2Int(1, 1), snowman.Movement.CurrentCell);
         Assert.IsTrue(snowman.CanBeLured);
@@ -430,7 +437,7 @@ public partial class MonsterMovementIntegrationTests
     public void SnowPath_RollsAcrossTheTelegraphedRouteWithoutPausing()
     {
         SetMap(6, 4);
-        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
+        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1), PATTERN_MONSTER_MOVE_SPEED);
         ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 2, ERound.A);
         CreatureMovement player = CreatePatternPlayer(new Vector2Int(4, 1));
         _map.BeginTerritoryRound();
@@ -442,7 +449,7 @@ public partial class MonsterMovementIntegrationTests
         Assert.AreEqual(new Vector2Int(1, 1), snowman.Movement.CurrentCell);
         Assert.AreEqual(new Vector2Int(2, 1), snowman.Movement.TargetCell);
         Assert.IsTrue(snowman.Movement.IsMoving);
-        Assert.AreEqual(snowman.MoveSpeed * 0.7f, snowman.Movement.EffectiveMoveSpeed);
+        Assert.AreEqual(snowman.MoveSpeed * MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT * 0.7f, snowman.Movement.EffectiveMoveSpeed, SPEED_EPSILON);
 
         Tick(65);
         Assert.AreEqual(new Vector2Int(4, 1), snowman.Movement.CurrentCell);
@@ -453,7 +460,7 @@ public partial class MonsterMovementIntegrationTests
     [Test]
     public void Blizzard_SnowStaysAfterThePatternAndRequiresASecondPlayerEntry()
     {
-        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1));
+        MonsterBase snowman = CreateMonster(new Vector2Int(0, 1), PATTERN_MONSTER_MOVE_SPEED);
         ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 3, ERound.A);
         CreatureMovement player = CreatePatternPlayer(new Vector2Int(1, 0));
         var snowy = new Vector2Int(1, 1);
@@ -478,7 +485,7 @@ public partial class MonsterMovementIntegrationTests
     {
         SetMap(24, 24);
         _map.SetCellBlocked(new Vector2Int(22, 1), true);
-        MonsterBase snowman = CreateMonster(new Vector2Int(1, 1));
+        MonsterBase snowman = CreateMonster(new Vector2Int(1, 1), PATTERN_MONSTER_MOVE_SPEED);
         ConfigurePattern(snowman, SNOWMAN_TREE_PATH, 3, ERound.A);
         UpdatePattern(snowman, 0);
 
@@ -500,12 +507,12 @@ public partial class MonsterMovementIntegrationTests
     [TestCase(3, SNOWMAN_TREE_PATH, false)]
     public void PatrolAndBlizzard_UseNormalStepSpeedWithPauseOnlyInPatrol(int stage, string treePath, bool waits)
     {
-        MonsterBase monster = CreateMonster(new Vector2Int(0, 1));
+        MonsterBase monster = CreateMonster(new Vector2Int(0, 1), PATTERN_MONSTER_MOVE_SPEED);
         ConfigurePattern(monster, treePath, stage, ERound.A);
         _map.BeginTerritoryRound();
 
         UpdatePattern(monster, 0);
-        Assert.AreEqual(monster.MoveSpeed, monster.Movement.EffectiveMoveSpeed);
+        Assert.AreEqual(monster.MoveSpeed * MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT, monster.Movement.EffectiveMoveSpeed, SPEED_EPSILON);
         Tick(14);
         Assert.AreEqual(new Vector2Int(1, 1), monster.Movement.CurrentCell);
         Assert.AreEqual(!waits, monster.Movement.IsMoving);
@@ -518,7 +525,7 @@ public partial class MonsterMovementIntegrationTests
 
         Assert.IsTrue(monster.Movement.IsMoving);
         Assert.AreEqual(new Vector2Int(2, 1), monster.Movement.TargetCell);
-        Assert.AreEqual(monster.MoveSpeed, monster.Movement.EffectiveMoveSpeed);
+        Assert.AreEqual(monster.MoveSpeed * MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT, monster.Movement.EffectiveMoveSpeed, SPEED_EPSILON);
     }
 
     [Test]
@@ -526,7 +533,7 @@ public partial class MonsterMovementIntegrationTests
     {
         var start = new Vector2Int(0, 1);
         var exit = new Vector2Int(1, 1);
-        MonsterBase slime = CreateMonster(start);
+        MonsterBase slime = CreateMonster(start, PATTERN_MONSTER_MOVE_SPEED);
         ConfigurePattern(slime, SLIME_TREE_PATH, 1, ERound.C);
         _map.SetCellBlocked(start + Vector2Int.up, true);
         _map.SetCellBlocked(start + Vector2Int.down, true);
@@ -551,13 +558,13 @@ public partial class MonsterMovementIntegrationTests
         UpdatePattern(slime, 11.2);
         Assert.IsTrue(slime.Movement.IsMoving);
         Assert.AreEqual(new Vector2Int(2, 1), slime.Movement.TargetCell);
-        Assert.AreEqual(slime.MoveSpeed, slime.Movement.EffectiveMoveSpeed);
+        Assert.AreEqual(slime.MoveSpeed * MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT, slime.Movement.EffectiveMoveSpeed, SPEED_EPSILON);
     }
 
     [Test]
     public void ScheduledPatrol_EscapesAfterThreeLapsAndFourSecondWarning()
     {
-        MonsterBase slime = CreateMonster(new Vector2Int(0, 3));
+        MonsterBase slime = CreateMonster(new Vector2Int(0, 3), PATTERN_MONSTER_MOVE_SPEED);
         // Stage 3 · A 줄은 30초까지 돌진 구간 (A)이 없다 — 분열 순찰 (B) · 기본 구간만 지난다.
         ConfigurePattern(slime, SLIME_TREE_PATH, 3, ERound.A);
         UpdatePattern(slime, 0);
@@ -675,14 +682,15 @@ public partial class MonsterMovementIntegrationTests
 
     /// <summary>몬스터 생존과 이동에 필요한 최소 스탯만 구성한 테스트 몬스터를 생성한다.</summary>
     /// <param name="cell">처음 선점할 테스트 타일이다.</param>
-    private MonsterBase CreateMonster(Vector2Int cell)
+    /// <param name="moveSpeed">이동 속도 스탯이다 — 칸 이동 (패턴)으로 움직이는 테스트는 PATTERN_MONSTER_MOVE_SPEED를 쓴다.</param>
+    private MonsterBase CreateMonster(Vector2Int cell, float moveSpeed = 4f)
     {
         // 독립 물리 장면에서 몬스터가 사용할 실제 오브젝트다.
         GameObject instance = CreateBody(cell);
         // 행동 제어기에 전달할 몬스터 컴포넌트다.
         MonsterBase monster = instance.AddComponent<MonsterBase>();
         monster.Init();
-        ConfigureStats(monster);
+        ConfigureStats(monster, moveSpeed);
         monster.Movement.Init();
         monster.Movement.SetInfo(monster);
         _movers.Add(monster.Movement);
@@ -691,14 +699,15 @@ public partial class MonsterMovementIntegrationTests
 
     /// <summary>실제 캐릭터의 생존과 이동을 조회할 최소 스탯을 게임 리소스 없이 구성한다.</summary>
     /// <param name="creature">기본 체력과 이동 속도를 부여할 테스트 캐릭터다.</param>
-    private static void ConfigureStats(CreatureBase creature)
+    /// <param name="moveSpeed">이동 속도 스탯이다.</param>
+    private static void ConfigureStats(CreatureBase creature, float moveSpeed = 4f)
     {
         // 생존 여부와 이동 속도를 제공할 최소 기본 스탯이다.
         var stats = new CreatureStatDefine();
         stats.InitDefineStat(new List<StatData>
         {
             new() { sType = EStatType.MaxHp, sValue = 10f },
-            new() { sType = EStatType.MoveSpeed, sValue = 4f }
+            new() { sType = EStatType.MoveSpeed, sValue = moveSpeed }
         });
         // IsDead가 정상 조회할 수 있는 현재 체력 자원이다.
         var resources = new CreatureStatResource();

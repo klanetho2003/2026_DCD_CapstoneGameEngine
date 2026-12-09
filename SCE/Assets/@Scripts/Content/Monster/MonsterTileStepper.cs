@@ -27,7 +27,7 @@ public sealed class MonsterTileStepper
     /// <summary>몬스터가 지금 선점한 타일이다.</summary>
     public Vector2Int CurrentCell => _owner.Movement.CurrentCell;
 
-    /// <summary>순찰 방향 규칙 · 탈출 BFS · 유인 이동에 넘길 이 몬스터의 공통 통행 조회이며 생성 시 한 번만 만든다. 다른 캐릭터가 이미 오는 중인 칸도 막힌 칸으로 본다 (MapManager.CanStartStep).</summary>
+    /// <summary>순찰 방향 규칙 · 탈출 BFS · 유인 이동에 넘길 이 몬스터의 공통 통행 조회이며 생성 시 한 번만 만든다. 다른 몬스터가 서 있거나 이미 오는 중인 칸은 막힌 칸으로 보고, 플레이어가 있는 칸은 지나갈 수 있다 (MapManager.CanStartStep).</summary>
     public Func<Vector2Int, bool> CanEnter { get; }
 
     /// <summary>도착 후 Dictionary의 키로 기록할 실제 출발 타일이다.</summary>
@@ -56,7 +56,10 @@ public sealed class MonsterTileStepper
             Facing = Vector2Int.right;
     }
 
-    /// <summary>한 칸 이동의 기록 후보를 보관하고 플레이어의 실제 속도에 맞춰 이동을 요청한다.</summary>
+    /// <summary>
+    /// 한 칸 이동의 기록 후보를 보관하고 이동을 요청한다 — 속도 = 이 몬스터의 MoveSpeed (MonsterData) × 몬스터 기본 배율 (MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT) × speedMultiplier.
+    /// 플레이어 쪽 속도 (빙의 대상의 MoveSpeed · Villager 기본 배율 · 가속)는 읽지 않는다.
+    /// </summary>
     /// <param name="direction">현재 칸에서 도착하려는 인접 칸의 방향이다.</param>
     /// <param name="onArrived">선점까지 완료한 실제 도착 뒤 한 번 실행할 통지이며 없으면 null이다.</param>
     /// <param name="speedMultiplier">기본 칸 이동 속도에 적용할 이번 이동의 배율이다.</param>
@@ -69,13 +72,8 @@ public sealed class MonsterTileStepper
         LastStepArrived = false;
         _onArrived = onArrived;
 
-        // 플레이어의 현재 최종 이동 속도를 비교할 빙의 대상이다.
-        Villager player = Managers.Object.PossessedTarget;
-        // 플레이어가 없으면 기본 속도, 있으면 동일한 실제 속도를 적용할 배율이다.
-        float speedWeight = player != null && player.Movement != null
-            ? player.Movement.EffectiveMoveSpeed / _owner.MoveSpeed : 1f;
         IsAwaitingArrival = _owner.Movement.TryMoveToCell(
-            StepOrigin + direction, speedWeight * speedMultiplier, _onMovementArrived);
+            StepOrigin + direction, MonsterBase.DEFAULT_MOVE_SPEED_WEIGHT * speedMultiplier, _onMovementArrived);
         if (IsAwaitingArrival)
             Facing = direction;
         else

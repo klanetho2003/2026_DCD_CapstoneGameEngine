@@ -42,8 +42,9 @@ public static class InteractionNodeCatalog
         InteractionNodeRegistry.RegisterEffect<CameraOrthographicSizeEffect>();
         InteractionNodeRegistry.RegisterEffect<RoundYarnEffect>();
         InteractionNodeRegistry.RegisterEffect<RoundMeteorShowerEffect>();
+        InteractionNodeRegistry.RegisterEffect<RoundSpeedUpEffect>();
 
-        // Periods — 라운드 기믹 효과(털실 · 유성우)의 period 칸에 끼우는 부품
+        // Periods — 라운드 기믹 효과(털실 · 유성우 · 가속)의 period 칸에 끼우는 부품
         InteractionNodeRegistry.RegisterPeriod<SecondsPeriod>();
         InteractionNodeRegistry.RegisterPeriod<PlayerStepsPeriod>();
     }

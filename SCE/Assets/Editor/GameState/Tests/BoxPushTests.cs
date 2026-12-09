@@ -12,6 +12,9 @@ using static Define;
 /// <summary>실제 2D 물리와 상호작용 노드로 박스 밀기, 차단, 취소 및 입력 복귀를 검증한다.</summary>
 public partial class MonsterMovementIntegrationTests
 {
+    /// <summary>박스 밀기 시험 플레이어의 이동 속도 스탯 (칸/초) — 박스 밀기 시험의 물리 갱신 수는 이 속도 (한 칸 1/12초)로 잡혀 있다.</summary>
+    private const float BOX_PLAYER_MOVE_SPEED = 12f;
+
     /// <summary>상하좌우 모두 플레이어와 박스가 정확히 한 칸 이동하는지 확인한다.</summary>
     /// <param name="x">검증할 밀기 방향의 가로 성분이다.</param>
     /// <param name="y">검증할 밀기 방향의 세로 성분이다.</param>
@@ -253,7 +256,7 @@ public partial class MonsterMovementIntegrationTests
         // player는 프리팹 없이도 Init에서 밀기 컴포넌트를 준비하는 실제 플레이어 클래스다.
         Villager player = movement.gameObject.AddComponent<Villager>();
         player.Init();
-        ConfigureStats(player);
+        ConfigureStats(player, BOX_PLAYER_MOVE_SPEED);
         movement.SetInfo(player);
         player.BoxPush.SetInfo(player);
         SetField(typeof(ObjectManager), Managers.Object, "<PossessedTarget>k__BackingField", player);

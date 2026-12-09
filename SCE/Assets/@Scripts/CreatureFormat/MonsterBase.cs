@@ -15,6 +15,12 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     /// <summary>MonsterData.BehaviorTreeId가 비어 있을 때 쓰는 연속 순찰과 탈출의 기본 트리 Id(트리 JSON의 Addressable 주소)다.</summary>
     public const string DEFAULT_BEHAVIOR_TREE_ID = "Monster_TileDefault";
 
+    /// <summary>
+    /// 몬스터 칸 이동의 기본 속도 배율이다 — 1이면 MonsterData MoveSpeed (칸/초) 그대로 간다. 실제 속도 = MoveSpeed × 이 값 × 패턴 배율 (MonsterTileStepper).
+    /// 플레이어 쪽 속도 (빙의 대상의 MoveSpeed · Villager 기본 배율 · 가속)와 따로 둔다.
+    /// </summary>
+    public const float DEFAULT_MOVE_SPEED_WEIGHT = 1f;
+
     /// <summary>현재 몬스터의 템플릿에서 읽은 전용 데이터다.</summary>
     public MonsterData Data { get; private set; }
 
@@ -240,7 +246,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     #region 행동 트리 (IBehaviorTileAgent)
     /// <summary>
     /// 사망이나 라운드 정지 중에는 진행 중인 한 칸을 칸 중앙으로 되돌리고 트리 시계와 예고 시간을 멈춘다. 새 생애면 실행기를 묶는다.
-    /// 패턴 몬스터는 패턴 갱신 (UpdatePatternBehavior)을 하고, 그 밖은 맵 배치가 바뀌면 탈출 기록을 비운 뒤, 켜진 유인 객체를 따라가는 중이면 트리 대신 유인 이동을, 라운드 털실이 있으면 털실 쪽 이동을, 아니면 예고 시간과 트리를 갱신한다.
+    /// 패턴 몬스터는 패턴 갱신 (UpdatePatternBehavior)을 하고, 그 밖은 맵 배치가 바뀌면 탈출 기록을 비운 뒤, 켜진 유인 객체를 따라가는 중이면 트리 대신 유인 이동을, 아니면 예고 시간과 트리를 갱신한다.
     /// </summary>
     private void UpdateBehavior()
     {
@@ -268,8 +274,6 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
         }
         if (Lure.Tick(HasActionLock))
             return; // 유인 이동 중 — 행동 트리 시계 · 탈출 예고 시간은 멈춘다
-        if (Managers.Map.TryFollowRoundYarn(this, HasActionLock))
-            return; // 털실을 따라가는 중 — 행동 트리 시계 · 탈출 예고 시간은 멈춘다
         EscapeTracker.TickPreparation(Time.deltaTime);
         _behaviorClock += Time.deltaTime;
         BehaviorRunner.Tick(_behaviorClock);
@@ -277,7 +281,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
 
     /// <summary>
     /// 패턴 몬스터의 갱신 — 칸이 없으면 쉰다. 체크메이트를 다시 보고, 분열 상태가 아니면 맵 배치가 바뀐 탈출 기록을 비우며 (최근 순환을 남길지는 트리의 패턴 시간표 설정), 도착 없이 끝난 한 칸을 처리한다.
-    /// 유인 이동 중이면 트리 대신 유인 이동을 한다. 분열 · 돌진 · 눈덩이 중이 아니면 (한 칸을 기다리지 않을 때) 시간표의 지금 구간을 따르고 켜진 유인을 맡을지, 라운드 털실을 따라갈지 본 뒤,
+    /// 유인 이동 중이면 트리 대신 유인 이동을 한다. 분열 · 돌진 · 눈덩이 중이 아니면 (한 칸을 기다리지 않을 때) 시간표의 지금 구간을 따르고 켜진 유인을 맡을지 본 뒤,
     /// 탈출 예고 시간을 줄이고 트리를 라운드 시계로 갱신한다.
     /// </summary>
     private void UpdatePatternBehavior()
@@ -302,8 +306,6 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
             patterns.ApplySchedule();
         if (canChange && Lure.Tick(actionLocked))
             return;
-        if (canChange && Managers.Map.TryFollowRoundYarn(this, actionLocked))
-            return; // 털실을 따라가는 중 — 트리 · 탈출 예고 시간은 멈춘다
         EscapeTracker.TickPreparation(deltaTime);
         // 트리 갱신 안에서 출발한 한 칸이 곧바로 도착을 알려도 실행기를 다시 부르지 않는다 (ContinueBehavior).
         _updatingBehavior = true;

@@ -8,11 +8,22 @@ public partial class MapManager
 
     internal void NotifyRoundEventArrival(CreatureMovement mover) => _roundEvents?.OnArrival(mover);
 
-    internal bool TryFollowRoundYarn(MonsterBase monster, bool actionLocked) =>
-        _roundEvents != null && _roundEvents.TryFollowYarn(monster, actionLocked);
+    /// <summary>입력 이동이 막힌 것을 라운드 기믹에 알린다 — 가속 중인 플레이어가 벽 · 밀리지 않는 박스 쪽이면 속도가 기본으로 돌아간다.</summary>
+    /// <param name="mover">입력으로 다음 칸에 가려다 막힌 이동 주체다.</param>
+    /// <param name="direction">가려던 한 칸 방향이다.</param>
+    internal void NotifyRoundEventBlocked(CreatureMovement mover, Vector2Int direction) => _roundEvents?.OnBlocked(mover, direction);
 
     /// <summary>
-    /// 라운드 기믹 — 털실 · 유성우. 규칙은 상호작용 효과(털실 · 유성우)가 켜고 끄며 (Push · Remove), 켠 주체마다 하나를 두고 가장 나중 규칙을 쓴다.
+    /// 가속 기믹이 플레이어의 속도를 바꿨다 — 인자 = 플레이어 이동 주체, 그 칸, 가속했으면 참 (기본 속도로 돌아갔으면 거짓).
+    /// UI(MapFeedbackPresenter)가 듣는다. 라운드가 끝나 조용히 되돌린 것은 알리지 않는다.
+    /// </summary>
+    public event System.Action<CreatureMovement, Vector2Int, bool> PlayerSpeedChanged;
+
+    private void NotifyPlayerSpeedChanged(CreatureMovement player, bool boosted) =>
+        PlayerSpeedChanged?.Invoke(player, player.CurrentCell, boosted);
+
+    /// <summary>
+    /// 라운드 기믹 — 털실 · 유성우 · 가속. 규칙은 상호작용 효과(털실 · 유성우 · 가속)가 켜고 끄며 (Push · Remove), 켠 주체마다 하나를 두고 가장 나중 규칙을 쓴다.
     /// 규칙이 없는 기믹은 일어나지 않는다. 차례는 규칙의 주기 부품이 정한다 — 시각 차례는 Tick, 걸음 차례는 플레이어 도착(OnArrival)에서 본다.
     /// StageManager가 라운드 시작에 Begin, Playing 동안 매 프레임 Tick을 부르고, 라운드 끝 · 라운드 전환 · 맵 정리에 MapManager가 Stop을 부른다.
     /// </summary>
@@ -33,6 +44,23 @@ public partial class MapManager
                 Period = period;
                 SpawnRange = spawnRange;
                 CaptureRange = captureRange;
+            }
+        }
+
+        /// <summary>가속 규칙 하나 — 가속 효과가 켤 때 넘긴 부품과 값이다.</summary>
+        private readonly struct SpeedRule
+        {
+            public readonly RoundEventPeriod Period;
+            /// <summary>아이템 하나에 더하는 속도 가중치다.</summary>
+            public readonly float WeightStep;
+            /// <summary>더한 가중치의 합 상한이다.</summary>
+            public readonly float MaxWeightBonus;
+
+            public SpeedRule(RoundEventPeriod period, float weightStep, float maxWeightBonus)
+            {
+                Period = period;
+                WeightStep = weightStep;
+                MaxWeightBonus = maxWeightBonus;
             }
         }
 
@@ -72,6 +100,8 @@ public partial class MapManager
         private readonly OverrideStack<YarnRule> _yarnRules = new(2);
         /// <summary>켜진 유성우 규칙 — 켠 효과마다 하나이며 가장 나중 규칙을 쓴다.</summary>
         private readonly OverrideStack<MeteorRule> _meteorRules = new(2);
+        /// <summary>켜진 가속 규칙 — 켠 효과마다 하나이며 가장 나중 규칙을 쓴다.</summary>
+        private readonly OverrideStack<SpeedRule> _speedRules = new(2);
         /// <summary>유성에 맞은 크리처를 맡길 라운드의 기절 추적기이며 Begin에서 StageManager가 넘긴다.</summary>
         private StunTracker _stuns;
 
@@ -79,11 +109,17 @@ public partial class MapManager
         private int _playerSteps;
         private bool _hasYarn;
         private SpriteRenderer _yarnMarker;
+        private bool _hasSpeedItem;
+        /// <summary>놓인 가속 아이템의 칸이다.</summary>
+        private Vector2Int _speedItemCell;
+        private SpriteRenderer _speedItemMarker;
         private float _duration;
         /// <summary>마지막 Tick의 라운드 진행 시간(초)이다 — 걸음 차례가 예고를 시작하는 시각이다.</summary>
         private float _now;
         /// <summary>다음 털실 차례(0부터)이다.</summary>
         private int _yarnTurn;
+        /// <summary>다음 가속 아이템 차례(0부터)이다.</summary>
+        private int _speedTurn;
         /// <summary>아직 예고하지 않은 다음 유성우 차례(0부터)이다.</summary>
         private int _meteorTurn;
         private bool _meteorWarned;
@@ -95,7 +131,7 @@ public partial class MapManager
 
         public RoundEventGimmicks(MapManager map) => _map = map;
 
-        /// <summary>라운드 시작 — 켜진 규칙의 털실 · 유성우를 차례 0부터 센다. 유성에 맞은 크리처는 stuns에 맡겨 기절시킨다.</summary>
+        /// <summary>라운드 시작 — 켜진 규칙의 털실 · 유성우 · 가속 아이템을 차례 0부터 센다. 유성에 맞은 크리처는 stuns에 맡겨 기절시킨다.</summary>
         /// <param name="duration">라운드 길이(초)이며 이 시각을 넘는 유성은 예고하지 않는다.</param>
         /// <param name="stuns">StageManager가 라운드마다 두는 기절 추적기다.</param>
         public void Begin(float duration, StunTracker stuns)
@@ -106,9 +142,11 @@ public partial class MapManager
             _now = 0f;
             _yarnTurn = 0;
             _meteorTurn = 0;
+            _speedTurn = 0;
             _active = true;
         }
 
+        /// <summary>라운드 끝 · 전환 · 맵 정리 — 놓인 털실 · 가속 아이템과 예고 중인 유성을 거두고 플레이어 속도를 기본으로 되돌린다.</summary>
         public void Stop()
         {
             if (!_active)
@@ -117,6 +155,8 @@ public partial class MapManager
             _playerSteps = 0;
             _meteorWarned = false;
             RemoveYarn();
+            RemoveSpeedItem();
+            ClearSpeedBoost();
             ClearMeteorMarkers();
         }
 
@@ -141,6 +181,28 @@ public partial class MapManager
             object before = _yarnRules.TopToken;
             if (_yarnRules.Remove(token) && !ReferenceEquals(before, _yarnRules.TopToken))
                 OnYarnRuleChanged();
+        }
+
+        /// <summary>token이 끌 때까지 가속 규칙을 켠다. 쓰는 규칙이 바뀌면 지난 차례는 건너뛰고 다음 차례부터 센다.</summary>
+        /// <param name="token">켜고 끄는 주체다 (같은 참조로 RemoveSpeedRule을 부른다).</param>
+        /// <param name="period">가속 아이템이 돌아오는 주기다.</param>
+        /// <param name="weightStep">아이템 하나에 더하는 속도 가중치다.</param>
+        /// <param name="maxWeightBonus">더한 가중치의 합 상한이다.</param>
+        public void PushSpeedRule(object token, RoundEventPeriod period, float weightStep, float maxWeightBonus)
+        {
+            object before = _speedRules.TopToken;
+            _speedRules.Push(token, new SpeedRule(period, weightStep, maxWeightBonus));
+            if (!ReferenceEquals(before, _speedRules.TopToken))
+                OnSpeedRuleChanged();
+        }
+
+        /// <summary>token이 켠 가속 규칙을 끈다. 남은 규칙이 없으면 놓인 아이템을 거두고 플레이어 속도를 기본으로 되돌린다.</summary>
+        /// <param name="token">PushSpeedRule에 넘긴 주체다.</param>
+        public void RemoveSpeedRule(object token)
+        {
+            object before = _speedRules.TopToken;
+            if (_speedRules.Remove(token) && !ReferenceEquals(before, _speedRules.TopToken))
+                OnSpeedRuleChanged();
         }
 
         /// <summary>token이 끌 때까지 유성우 규칙을 켠다. 쓰는 규칙이 바뀌면 예고 중인 유성을 거두고 지난 차례는 건너뛴다.</summary>
@@ -179,6 +241,18 @@ public partial class MapManager
                 return;
             }
             _yarnTurn = FirstTurnFrom(rule.Period, _now, _playerSteps);
+        }
+
+        /// <summary>쓰는 가속 규칙이 바뀌었다 — 규칙이 없으면 아이템을 거두고 플레이어 속도를 기본으로 되돌리며, 있으면 이미 지난 차례를 건너뛴다.</summary>
+        private void OnSpeedRuleChanged()
+        {
+            if (!_speedRules.TryPeek(out SpeedRule rule))
+            {
+                RemoveSpeedItem();
+                ClearSpeedBoost();
+                return;
+            }
+            _speedTurn = FirstTurnFrom(rule.Period, _now, _playerSteps);
         }
 
         /// <summary>쓰는 유성우 규칙이 바뀌었다 — 예고 중인 유성을 거두고, 규칙이 있으면 이미 지난 차례를 건너뛴다.</summary>
@@ -230,6 +304,9 @@ public partial class MapManager
             if (!isPlayer)
                 return;
             _playerSteps++;
+            bool hadSpeedItem = _hasSpeedItem;
+            if (hadSpeedItem && mover.CurrentCell == _speedItemCell)
+                PickUpSpeedItem(mover);
 
             // 걸음 주기의 차례 — 시각 주기는 StepsOf가 늘 int.MaxValue라 여기서 오지 않는다
             if (_yarnRules.TryPeek(out YarnRule yarn) && _playerSteps >= yarn.Period.StepsOf(_yarnTurn))
@@ -245,24 +322,31 @@ public partial class MapManager
                 if (!_meteorWarned && landAt <= _duration) // 떨어지는 중이거나 라운드 안에 떨어지지 못하면 이 차례는 건너뛴다
                     WarnMeteors(meteor, landAt);
             }
+            if (_speedRules.TryPeek(out SpeedRule speed) && _playerSteps >= speed.Period.StepsOf(_speedTurn))
+            {
+                _speedTurn = NextTurn(speed.Period, _speedTurn, _now, _playerSteps);
+                if (!hadSpeedItem)
+                    SpawnSpeedItem(mover.CurrentCell);
+            }
         }
 
-        public bool TryFollowYarn(MonsterBase monster, bool actionLocked)
+        /// <summary>
+        /// 입력 이동이 막혔다 — 가속 중인 플레이어가 벽 · 맵 끝 · 영역 밖이나 밀 수 없는 박스 쪽으로 가려 했으면 속도를 기본으로 되돌린다.
+        /// 밀 수 있는 박스면 밀기가 이어지므로 그대로 둔다. 막힌 동안 매 물리 갱신마다 올 수 있다 — 가속 중이 아니면 바로 돌아간다.
+        /// </summary>
+        /// <param name="mover">입력으로 다음 칸에 가려다 막힌 이동 주체다.</param>
+        /// <param name="direction">가려던 한 칸 방향이다.</param>
+        public void OnBlocked(CreatureMovement mover, Vector2Int direction)
         {
-            if (!_hasYarn || !monster.Movement.HasCell)
-                return false;
-
-            MonsterTileStepper stepper = monster.Stepper;
-            Vector2Int cell = stepper.CurrentCell;
-            if (!_yarnDistances.TryGetDistance(_map, cell, out int distance) || distance == 0)
-                return false;
-            if (actionLocked || (stepper.IsAwaitingArrival && !stepper.TryConsumeCancelled()))
-                return true;
-
-            if (_yarnDistances.TryGetStep(_map, cell, stepper.CanEnter, out Vector2Int direction) &&
-                stepper.TryStartStep(direction, null))
-                monster.EscapeTracker.Reset();
-            return true;
+            if (!_active || mover.SpeedWeightBonus <= 0f || mover != Managers.Object.PossessedTarget?.Movement)
+                return;
+            Vector2Int cell = mover.CurrentCell + direction;
+            bool blocked = !_map.IsTerrainCellWalkable(cell) ||
+                (_map.TryGetBox(cell, out GridBox box) && !_map.CanPushBox(box, mover, direction));
+            if (!blocked)
+                return;
+            mover.SetSpeedWeightBonus(0f);
+            _map.NotifyPlayerSpeedChanged(mover, false);
         }
 
         public void Tick(float elapsed)
@@ -275,7 +359,22 @@ public partial class MapManager
                 ClearMeteorMarkers();
 
             TickYarn(elapsed);
+            TickSpeedItem(elapsed);
             TickMeteors(elapsed);
+        }
+
+        /// <summary>시각 주기의 가속 아이템 차례 — 걸음 주기는 OnArrival에서 본다. 아이템이 이미 있으면 그 차례는 건너뛴다.</summary>
+        private void TickSpeedItem(float elapsed)
+        {
+            if (!_speedRules.TryPeek(out SpeedRule rule) || elapsed < rule.Period.SecondsOf(_speedTurn))
+                return;
+            _speedTurn = NextTurn(rule.Period, _speedTurn, elapsed, _playerSteps);
+            if (_hasSpeedItem)
+                return;
+
+            CreatureMovement player = Managers.Object.PossessedTarget?.Movement;
+            if (player != null && player.HasCell)
+                SpawnSpeedItem(player.CurrentCell);
         }
 
         /// <summary>시각 주기의 털실 차례 — 걸음 주기는 SecondsOf가 늘 PositiveInfinity라 여기서 오지 않는다. 털실이 이미 있으면 그 차례는 건너뛴다.</summary>
@@ -329,7 +428,7 @@ public partial class MapManager
                 return;
             _playerDistances.SetGoal(playerCell);
 
-            // 플레이어와 같은 연결 구역에 몬스터가 있어야 털실로 유도할 수 있다.
+            // 플레이어와 같은 연결 구역에 몬스터가 있을 때만 놓는다.
             bool hasReachableMonster = false;
             foreach (CreatureMovement mover in _map._occupants.Values)
             {
@@ -396,6 +495,66 @@ public partial class MapManager
             _hasYarn = false;
             DestroyMarker(_yarnMarker);
             _yarnMarker = null;
+        }
+
+        /// <summary>
+        /// 가속 아이템을 놓는다 — 라운드 영역에서 플레이어가 걸어서 갈 수 있는 빈 칸 가운데 하나를 무작위로 고른다.
+        /// 캐릭터가 있거나 오는 중인 칸 · 박스 칸 · 털실 칸 · 예고 중인 유성 범위는 빠진다. 고를 칸이 없으면 놓지 않는다.
+        /// O(영역 칸 수) — 플레이어 기준 거리 BFS 한 번
+        /// </summary>
+        /// <param name="playerCell">아이템 차례가 온 때 플레이어가 있는 칸이며 걸어서 갈 수 있는지의 기준이다.</param>
+        private void SpawnSpeedItem(Vector2Int playerCell)
+        {
+            if (_map.Area == null)
+                return;
+            _playerDistances.SetGoal(playerCell);
+            _candidates.Clear();
+            foreach (Vector2Int cell in _map.Area.Bounds.allPositionsWithin)
+            {
+                if (_map.CanStartStep(cell, null) && !(_hasYarn && cell == _yarnDistances.Goal) &&
+                    !(_meteorWarned && _impactCells.Contains(cell)) && _playerDistances.TryGetDistance(_map, cell, out _))
+                    _candidates.Add(cell);
+            }
+            if (_candidates.Count == 0)
+                return;
+
+            _speedItemCell = _candidates[Random.Range(0, _candidates.Count)];
+            _hasSpeedItem = true;
+            _speedItemMarker = CreateMarker(_speedItemCell, MonsterPatternMark.SpeedItem, 7);
+        }
+
+        /// <summary>플레이어가 가속 아이템을 줍는다 — 아이템을 거두고 지금 규칙만큼 속도 가중치를 더한다 (상한까지). 상한이면 줍기만 한다.</summary>
+        /// <param name="player">아이템 칸에 도착한 플레이어 이동 주체다.</param>
+        private void PickUpSpeedItem(CreatureMovement player)
+        {
+            RemoveSpeedItem();
+            if (!_speedRules.TryPeek(out SpeedRule rule))
+                return;
+            float bonus = Mathf.Min(player.SpeedWeightBonus + rule.WeightStep, rule.MaxWeightBonus);
+            if (bonus <= player.SpeedWeightBonus)
+                return;
+            player.SetSpeedWeightBonus(bonus);
+            _map.NotifyPlayerSpeedChanged(player, true);
+        }
+
+        private void RemoveSpeedItem()
+        {
+            _hasSpeedItem = false;
+            DestroyMarker(_speedItemMarker);
+            _speedItemMarker = null;
+        }
+
+        /// <summary>
+        /// 가속 가중치를 더한 이동 주체의 속도를 알리지 않고 기본으로 되돌린다 — 라운드 끝 · 규칙이 꺼질 때.
+        /// 가중치는 이동 주체에만 두므로 선점 목록으로 훑는다 (빙의가 바뀌어 예전 플레이어가 가속한 채 남은 경우도 되돌린다). O(캐릭터 수)
+        /// </summary>
+        private void ClearSpeedBoost()
+        {
+            foreach (CreatureMovement mover in _map._occupants.Values)
+            {
+                if (mover != null && mover.SpeedWeightBonus > 0f)
+                    mover.SetSpeedWeightBonus(0f);
+            }
         }
 
         /// <summary>유성 자리를 정해 예고하고 landAt에 떨어지게 한다 — 무작위 위치면 걸을 수 있는 칸 가운데 rule.Count곳, 아니면 지정 위치가 든 칸마다 (WarnPlacedMeteors).</summary>

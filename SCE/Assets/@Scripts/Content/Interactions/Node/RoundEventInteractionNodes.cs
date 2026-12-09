@@ -130,6 +130,55 @@ public sealed class RoundMeteorShowerEffect : InteractionEffect, IInteractionNod
     }
 }
 
+/// <summary>
+/// 켜져 있는 동안 라운드에 가속 아이템이 돌아오게 하는 효과다. Latched 전용 — 꺼지면 가속 규칙이 빠지고 놓인 아이템을 거두며 플레이어 속도를 기본으로 되돌린다.
+/// 여러 가속 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
+/// </summary>
+[Serializable]
+[InteractionNode("RoundSpeedUp", "가속", "켜져 있는 동안 주기마다 가속 아이템이 없으면 라운드 영역에서 플레이어가 걸어서 갈 수 있는 빈 칸에 하나를 놓는다 — 플레이어가 그 칸에 도착하면 이동 속도 가중치가 오른다 (상한까지). 가속 중 벽 · 맵 끝 · 밀리지 않는 박스 쪽으로 가려 하면 기본 속도로 돌아간다. Latched 전용")]
+public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoadHook
+{
+    [Tooltip("가속 아이템이 돌아오는 주기 — 초 주기 또는 걸음 주기. 차례가 왔을 때 아이템이 이미 있으면 그 차례는 건너뛴다")]
+    [JsonProperty("period"), SerializeReference]
+    public RoundEventPeriod Period = new SecondsPeriod { FirstSeconds = 5f, EverySeconds = 5f };
+
+    [Tooltip("아이템 하나에 더하는 속도 가중치 — 이동 속도 = MoveSpeed (칸/초) × (기본 가중치 1 + 더한 가중치). MoveSpeed 6이면 0.2가 +1.2칸/초. 0보다 커야 한다")]
+    [JsonProperty("speedWeightStep"), Min(0.01f)]
+    public float SpeedWeightStep = 0.2f;
+
+    [Tooltip("더할 수 있는 가중치의 합 상한 — MoveSpeed 6이면 0.5가 최대 9칸/초 (6 × 1.5). 0보다 커야 한다")]
+    [JsonProperty("maxSpeedWeightBonus"), Min(0.01f)]
+    public float MaxSpeedWeightBonus = 0.5f;
+
+    [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
+
+    [JsonIgnore] public override bool RequiresLatched { get { return true; } }
+
+    /// <summary>JSON을 손으로 고쳐 들어온 빈 부품 · 잘못된 값을 로드 때 막는다.</summary>
+    public void OnLoad(StateKeyRegistry stateKeys, string where, List<string> errors)
+    {
+        RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
+        if (!(SpeedWeightStep > 0f) || float.IsInfinity(SpeedWeightStep))
+            errors.Add($"{where}.speedWeightStep: 0보다 큰 유한한 값이어야 함 (현재 {SpeedWeightStep})");
+        if (!(MaxSpeedWeightBonus > 0f) || float.IsInfinity(MaxSpeedWeightBonus))
+            errors.Add($"{where}.maxSpeedWeightBonus: 0보다 큰 유한한 값이어야 함 (현재 {MaxSpeedWeightBonus})");
+    }
+
+    /// <summary>이 효과 인스턴스를 열쇠로 가속 규칙을 켠다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnActivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.PushSpeedRule(this, Period, SpeedWeightStep, MaxSpeedWeightBonus);
+    }
+
+    /// <summary>이 효과 인스턴스가 켠 가속 규칙을 끈다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnDeactivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.RemoveSpeedRule(this);
+    }
+}
+
 /// <summary>라운드 기믹 효과들이 함께 쓰는 부품 검사 — 빈 부품은 오류, 아니면 부품 자신의 검사를 부른다.</summary>
 internal static class RoundEventRuleChecks
 {

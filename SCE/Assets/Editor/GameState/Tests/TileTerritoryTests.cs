@@ -84,7 +84,7 @@ public partial class MonsterMovementIntegrationTests
         Assert.AreEqual(TileOwner.Neutral, _map.GetTileOwner(player.CurrentCell));
         _map.BeginTerritoryRound();
         Assert.AreEqual(TileOwner.Player, _map.GetTileOwner(player.CurrentCell));
-        Assert.AreEqual(12f, player.EffectiveMoveSpeed);
+        Assert.AreEqual(4f * Villager.DEFAULT_MOVE_SPEED_WEIGHT, player.EffectiveMoveSpeed);
         // monster는 라운드가 열린 뒤 추가 스폰될 몬스터다.
         MonsterBase monster = CreateMonster(new Vector2Int(3, 1));
         Assert.AreEqual(TileOwner.Monster, _map.GetTileOwner(monster.Movement.CurrentCell));
@@ -172,23 +172,27 @@ public partial class MonsterMovementIntegrationTests
         Assert.AreEqual(2, _map.PlayerTerritoryCount);
     }
 
-    /// <summary>같은 목적지를 향할 때 양보하는 몬스터가 먼저 점령하지 않는지 확인한다.</summary>
+    /// <summary>몬스터가 선 칸에 플레이어가 들어가 함께 서고, 나중에 들어간 쪽이 그 칸을 점령하는지 확인한다 — 몬스터 충돌체는 실제 몬스터 프리팹처럼 트리거다.</summary>
     [Test]
-    public void Territory_SameDestinationUsesExistingPlayerPriority()
+    public void Territory_SharedCellBelongsToLaterEntrant()
     {
-        // monster는 같은 빈 칸으로 먼저 이동을 요청할 몬스터다.
+        // monster는 먼저 가운데 칸에 들어가 점령할 몬스터다.
         MonsterBase monster = CreateMonster(new Vector2Int(0, 1));
-        // player는 기존 동시 진입 규칙에 따라 우선권을 얻을 플레이어다.
+        monster.GetComponent<BoxCollider2D>().isTrigger = true;
+        // player는 몬스터가 선 칸에 나중에 들어가 점령할 플레이어다.
         CreatureMovement player = CreateTerritoryPlayer(new Vector2Int(2, 1));
         _map.BeginTerritoryRound();
-        monster.Movement.TryMoveToCell(new Vector2Int(1, 1));
-        player.TryMoveToCell(new Vector2Int(1, 1));
-        Tick(4);
-        Assert.AreEqual(TileOwner.Player, _map.GetTileOwner(new Vector2Int(1, 1)));
-        Assert.AreEqual(1, _map.MonsterTerritoryCount);
-        Tick(40);
+        Assert.IsTrue(monster.Movement.TryMoveToCell(new Vector2Int(1, 1)));
+        Tick(30);
+        Assert.AreEqual(new Vector2Int(1, 1), monster.Movement.CurrentCell);
+        Assert.AreEqual(TileOwner.Monster, _map.GetTileOwner(new Vector2Int(1, 1)));
+        Assert.IsTrue(player.TryMoveToCell(new Vector2Int(1, 1)));
+        Tick(30);
         Assert.AreEqual(new Vector2Int(1, 1), player.CurrentCell);
-        Assert.AreEqual(new Vector2Int(0, 1), monster.Movement.CurrentCell);
+        Assert.AreEqual(new Vector2Int(1, 1), monster.Movement.CurrentCell);
+        Assert.AreEqual(TileOwner.Player, _map.GetTileOwner(new Vector2Int(1, 1)));
+        Assert.AreEqual(2, _map.PlayerTerritoryCount);
+        Assert.AreEqual(1, _map.MonsterTerritoryCount);
     }
 
     /// <summary>원격 좌표나 벽과 상대 선점 칸을 임의로 점령하지 못하는지 확인한다.</summary>

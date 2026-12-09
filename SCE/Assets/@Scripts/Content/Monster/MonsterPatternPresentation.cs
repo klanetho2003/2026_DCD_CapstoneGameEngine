@@ -6,6 +6,10 @@ internal sealed class MonsterPatternPresentation
     private readonly MonsterBase _owner;
     private readonly MapManager _map;
     private readonly List<SpriteRenderer> _arrows = new();
+    /// <summary>박스 목표 돌진의 예고 범위 칸 표시이며 다시 쓴다.</summary>
+    private readonly List<SpriteRenderer> _rangeMarks = new();
+    /// <summary>예고 범위 칸의 색이다 (돌진 화살표와 같은 주황).</summary>
+    private static readonly Color DashRangeTint = new Color(1f, 0.42f, 0.23f, 0.75f);
     private SpriteRenderer _snowball;
     private SpriteRenderer[] _body;
     private bool[] _bodyWasEnabled;
@@ -20,6 +24,39 @@ internal sealed class MonsterPatternPresentation
     {
         Vector2 position = _map.CellCenterToWorld(origin) + (Vector2)facing * _map.Grid.CellSize * 0.5f;
         ShowArrow(0, position, facing, new Color(1f, 0.42f, 0.23f), 1f);
+    }
+
+    /// <summary>박스 목표 돌진의 예고 범위 칸을 보인다 — 칸 수가 줄면 남는 표시는 숨긴다.</summary>
+    /// <param name="cells">보일 범위 칸이다.</param>
+    public void ShowDashRange(IReadOnlyList<Vector2Int> cells)
+    {
+        if (_map.PatternVisualRoot == null)
+            return;
+        for (int i = 0; i < cells.Count; i++)
+        {
+            if (i == _rangeMarks.Count)
+                _rangeMarks.Add(MonsterPatternVisuals.Create(_map.PatternVisualRoot, MonsterPatternMark.MeteorTile, 3));
+            SpriteRenderer mark = _rangeMarks[i];
+            mark.transform.position = _map.CellCenterToWorld(cells[i]);
+            mark.transform.localScale = Vector3.one * _map.Grid.CellSize;
+            mark.color = DashRangeTint;
+            mark.enabled = true;
+        }
+        for (int i = cells.Count; i < _rangeMarks.Count; i++)
+        {
+            if (_rangeMarks[i] != null)
+                _rangeMarks[i].enabled = false;
+        }
+    }
+
+    /// <summary>박스 목표 돌진의 예고 범위 칸을 숨긴다.</summary>
+    public void HideDashRange()
+    {
+        foreach (SpriteRenderer mark in _rangeMarks)
+        {
+            if (mark != null)
+                mark.enabled = false;
+        }
     }
 
     public void ShowSnowPath(Vector2Int start, IReadOnlyList<Vector2Int> path)
@@ -91,15 +128,22 @@ internal sealed class MonsterPatternPresentation
     {
         SetSnowball(false);
         HideArrows();
-        foreach (SpriteRenderer arrow in _arrows)
+        DestroyMarks(_arrows);
+        DestroyMarks(_rangeMarks);
+    }
+
+    /// <summary>만든 표시를 모두 없애고 목록을 비운다.</summary>
+    private static void DestroyMarks(List<SpriteRenderer> marks)
+    {
+        foreach (SpriteRenderer mark in marks)
         {
-            if (arrow == null)
+            if (mark == null)
                 continue;
             if (Application.isPlaying)
-                Object.Destroy(arrow.gameObject);
+                Object.Destroy(mark.gameObject);
             else
-                Object.DestroyImmediate(arrow.gameObject);
+                Object.DestroyImmediate(mark.gameObject);
         }
-        _arrows.Clear();
+        marks.Clear();
     }
 }

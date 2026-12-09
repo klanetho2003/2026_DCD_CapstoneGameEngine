@@ -29,7 +29,7 @@
         },
         {
           "sType": 4,
-          "sValue": 2.0
+          "sValue": 6.0
         },
         {
           "sType": 5,
@@ -75,7 +75,7 @@
         },
         {
           "sType": 4,
-          "sValue": 2.0
+          "sValue": 6.0
         },
         {
           "sType": 5,
@@ -95,7 +95,7 @@
       ]
     },
     {
-      "BehaviorTreeId": "Monster_Slime",
+      "BehaviorTreeId": "Monster_SlimeBoxDash",
       "hurtboxLayoutKey": "DEV_temp_hurtbox",
       "SkillIDs": [],
       "templateID": 200,
@@ -121,7 +121,7 @@
         },
         {
           "sType": 4,
-          "sValue": 2.0
+          "sValue": 6.0
         },
         {
           "sType": 5,
@@ -167,7 +167,7 @@
         },
         {
           "sType": 4,
-          "sValue": 2.0
+          "sValue": 6.0
         },
         {
           "sType": 5,
@@ -213,7 +213,7 @@
         },
         {
           "sType": 4,
-          "sValue": 2.0
+          "sValue": 6.0
         },
         {
           "sType": 5,

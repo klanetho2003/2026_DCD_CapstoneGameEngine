@@ -2,14 +2,14 @@ using UnityEngine;
 
 internal enum MonsterPatternMark
 {
-    Arrow, Snow, Snowball, Yarn, MeteorTile, Meteor
+    Arrow, Snow, Snowball, Yarn, MeteorTile, Meteor, SpeedItem
 }
 
-/// <summary>패턴 테스트의 방향, 눈, 눈덩이를 그리는 공유 스프라이트다.</summary>
+/// <summary>패턴 테스트의 방향, 눈, 눈덩이와 라운드 기믹 (털실 · 유성 · 가속 아이템)을 그리는 공유 스프라이트다.</summary>
 internal static class MonsterPatternVisuals
 {
     private const int Size = 16;
-    private static readonly Sprite[] Sprites = new Sprite[(int)MonsterPatternMark.Meteor + 1];
+    private static readonly Sprite[] Sprites = new Sprite[(int)MonsterPatternMark.SpeedItem + 1];
     private static readonly string[] YarnPixels =
     {
         "................",
@@ -28,6 +28,26 @@ internal static class MonsterPatternVisuals
         "..drrdddddd.....",
         ".dhdd...........",
         "..dd............",
+    };
+    /// <summary>가속 아이템 — 번개 (d 테두리 · y 노랑 · h 밝은 빛)</summary>
+    private static readonly string[] SpeedItemPixels =
+    {
+        "........dddd....",
+        ".......dhyyyd...",
+        "......dhyyyd....",
+        "......dhyyyd....",
+        ".....dhyyyd.....",
+        ".....dhyydddd...",
+        "....dhyyyyyyyd..",
+        "...dhyyyyyyyd...",
+        "...dyyyyyyyd....",
+        "....dddyyyd.....",
+        "......dyyd......",
+        "......dyd.......",
+        ".....dyyd.......",
+        ".....dyd........",
+        "....dyd.........",
+        ".....d..........",
     };
 
     public static SpriteRenderer Create(Transform parent, MonsterPatternMark mark, int sortingOrder)
@@ -76,6 +96,16 @@ internal static class MonsterPatternVisuals
                 'd' => new Color32(91, 22, 30, 255),
                 'r' => new Color32(192, 38, 43, 255),
                 'h' => new Color32(255, 105, 88, 255),
+                _ => default,
+            };
+        }
+        if (mark == MonsterPatternMark.SpeedItem)
+        {
+            return SpeedItemPixels[Size - 1 - y][x] switch
+            {
+                'd' => new Color32(74, 44, 0, 255),
+                'y' => new Color32(255, 204, 51, 255),
+                'h' => new Color32(255, 246, 179, 255),
                 _ => default,
             };
         }

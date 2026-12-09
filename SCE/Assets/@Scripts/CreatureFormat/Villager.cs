@@ -124,8 +124,8 @@ public class Villager : CombatCreature, IMovable
     #endregion
 
     #region IMovable
-    /// <summary>기존 플레이어 조작의 기본 속도 배율이며 몬스터 속도 비교에도 같은 기준을 사용한다.</summary>
-    public const float DEFAULT_MOVE_SPEED_WEIGHT = 3f;
+    /// <summary>플레이어 조작의 기본 속도 배율이다 — 1이면 MoveSpeed (칸/초) 그대로 간다. 가속 기믹은 여기에 가중치를 더한다.</summary>
+    public const float DEFAULT_MOVE_SPEED_WEIGHT = 1f;
     /// <summary>현재 플레이어 캐릭터의 기본 이동 속도 스탯이다.</summary>
     public float MoveSpeed { get { return GetStatValue(EStatType.MoveSpeed).Value; } }
 

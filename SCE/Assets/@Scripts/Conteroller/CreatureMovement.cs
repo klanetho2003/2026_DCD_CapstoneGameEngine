@@ -17,6 +17,9 @@ public class CreatureMovement : InitBase
     /// <summary>일반 입력으로 시작할 다음 한 칸 이동의 속도 배율이다.</summary>
     private float _inputSpeedWeight = 1f;
 
+    /// <summary>일반 입력 이동의 속도 배율에 더하는 가속 가중치다 — 라운드 기믹 (가속)이 정하고 새 생애에 0으로 돌아간다.</summary>
+    private float _speedWeightBonus;
+
     /// <summary>현재 한 칸 이동의 보간 기준이 되는 고정 시작 위치다.</summary>
     private Vector2 _startPosition;
 
@@ -50,7 +53,7 @@ public class CreatureMovement : InitBase
     /// <summary>실제 도착을 완료하여 현재 선점하고 있는 타일이다.</summary>
     private Vector2Int _currentCell;
 
-    /// <summary>이번 한 칸 이동이 향하는 타일이다. 출발 시 선점하지 않지만, 도착 전까지 플레이어가 아닌 다른 캐릭터는 이 칸으로 출발하지 못한다 (MapManager.CanStartStep).</summary>
+    /// <summary>이번 한 칸 이동이 향하는 타일이다. 출발 시 선점하지 않지만, 도착 전까지 같은 쪽의 다른 캐릭터는 이 칸으로 출발하지 못한다 — 플레이어는 늘 출발할 수 있고, 플레이어와 몬스터는 서로 막지 않는다 (MapManager.CanStartStep).</summary>
     private Vector2Int _targetCell;
 
     /// <summary>공격용 트리거를 제외하고 실제 타일 진입을 감지할 이동 충돌체다.</summary>
@@ -80,7 +83,7 @@ public class CreatureMovement : InitBase
     /// <summary>충돌이나 진입 거절 이후 원래 선점한 칸으로 복귀 중인지 나타낸다.</summary>
     public bool IsReturning { get; private set; }
 
-    /// <summary>동일 목적지 충돌 시 플레이어에게 우선권을 주기 위한 소유자 분류다.</summary>
+    /// <summary>선점 쪽 분류다 — 플레이어 쪽과 몬스터 쪽은 같은 칸에 함께 있을 수 있어 같은 쪽끼리만 서로 막고, 플레이어는 목적지를 양보하지 않는다 (MapManager).</summary>
     public bool IsPlayerControlled => _owner is Villager;
 
     /// <summary>점령에 사용할 진영이며 플레이어와 몬스터가 아닌 이동 주체는 중립이다.</summary>
@@ -116,8 +119,18 @@ public class CreatureMovement : InitBase
     /// <summary>소유 캐릭터의 스탯에서 제공하는 기본 이동 속도다.</summary>
     public float MoveSpeed => _owner.MoveSpeed;
 
-    /// <summary>진행 중인 한 칸 또는 다음 일반 입력에 적용하는 실제 월드 이동 속도다.</summary>
-    public float EffectiveMoveSpeed => IsMoving ? _stepSpeed : MoveSpeed * _inputSpeedWeight;
+    /// <summary>진행 중인 한 칸 또는 다음 일반 입력에 적용하는 실제 월드 이동 속도다 — 일반 입력은 MoveSpeed × (입력 배율 + 가속 가중치).</summary>
+    public float EffectiveMoveSpeed => IsMoving ? _stepSpeed : MoveSpeed * (_inputSpeedWeight + _speedWeightBonus);
+
+    /// <summary>일반 입력 이동의 속도 배율에 더하고 있는 가속 가중치다 (0이면 가속하지 않음).</summary>
+    public float SpeedWeightBonus => _speedWeightBonus;
+
+    /// <summary>일반 입력 이동의 속도 배율에 더할 가속 가중치를 정한다 — 다음 한 칸부터 적용한다 (박스 밀기도 같은 속도).</summary>
+    /// <param name="bonus">더할 가중치이며 음수면 0으로 본다.</param>
+    internal void SetSpeedWeightBonus(float bonus)
+    {
+        _speedWeightBonus = Mathf.Max(0f, bonus);
+    }
 
     /// <summary>애니메이션에서 사용할 실제 이동 방향이며, 소유자가 없으면 0이다.</summary>
     public Vector2 CacheMoveDirection =>
@@ -153,6 +166,7 @@ public class CreatureMovement : InitBase
         _map = Managers.Map;
         _boxPushController = GetComponent<BoxPushController>();
         _inputSpeedWeight = owner is Villager ? Villager.DEFAULT_MOVE_SPEED_WEIGHT : 1f;
+        _speedWeightBonus = 0f;
 
         if (RB2D != null && _map.IsLoaded)
         {
@@ -201,7 +215,7 @@ public class CreatureMovement : InitBase
             TryMoveToCell(_map.WorldToCell(destination), speedWeight, onComplete);
     }
 
-    /// <summary>인접 타일 이동을 시작할 수 있는지 반환하며 완료 전에는 목적지를 선점하지 않는다. 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸으로는 출발하지 않고, 기절 중이면 출발하지 않는다.</summary>
+    /// <summary>인접 타일 이동을 시작할 수 있는지 반환하며 완료 전에는 목적지를 선점하지 않는다. 플레이어가 아니면 같은 쪽의 다른 캐릭터가 이미 오는 중인 칸으로는 출발하지 않고, 기절 중이면 출발하지 않는다.</summary>
     /// <param name="targetCell">이번에 실제로 도착하려는 인접 타일이다.</param>
     /// <param name="speedWeight">이번 이동에 적용할 기본 속도 배율이다.</param>
     /// <param name="onComplete">선점 갱신까지 성공한 실제 도착 후 실행할 콜백이다.</param>
@@ -355,11 +369,15 @@ public class CreatureMovement : InitBase
         // 현재 타일에서 선택한 방향으로 한 칸 떨어진 목적지 타일이다.
         Vector2Int targetCell = currentCell + offset;
         if (!CanStartStep(targetCell))
+        {
+            // 막힌 입력은 라운드 기믹에 알린다 — 가속 중 벽 · 밀리지 않는 박스 쪽이면 속도가 기본으로 돌아간다
+            _map.NotifyRoundEventBlocked(this, offset);
             return;
+        }
 
         // 목적지 타일의 중앙에 해당하는 월드 좌표다.
         Vector2 destination = _map.CellCenterToWorld(targetCell);
-        ForceMoveTo(destination, _inputSpeedWeight);
+        ForceMoveTo(destination, _inputSpeedWeight + _speedWeightBonus);
 
         // 일반 입력으로 시작했으므로 도착 후에도 입력 유지 여부를 확인한다.
         _isInputDriven = true;
@@ -449,7 +467,7 @@ public class CreatureMovement : InitBase
         return _map != null && _map.CanEnterCell(cell, this);
     }
 
-    /// <summary>이 칸으로 한 칸 이동을 시작할 수 있는지 반환한다 — 진입 가능하고, 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸이 아니어야 한다.</summary>
+    /// <summary>이 칸으로 한 칸 이동을 시작할 수 있는지 반환한다 — 진입 가능하고, 플레이어가 아니면 같은 쪽의 다른 캐릭터가 이미 오는 중인 칸이 아니어야 한다.</summary>
     /// <param name="cell">출발할 인접 타일의 정수 좌표다.</param>
     private bool CanStartStep(Vector2Int cell)
     {

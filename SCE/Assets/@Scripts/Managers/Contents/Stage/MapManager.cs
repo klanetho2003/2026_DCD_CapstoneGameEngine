@@ -27,8 +27,23 @@ public partial class MapManager
     /// <summary>맵에서 지정한 플레이어 스폰 타일 정보다.</summary>
     private ETileType[,] _playerSpawnPoint;
 
-    /// <summary>도착을 완료하여 각 타일을 선점한 캐릭터의 이동 컴포넌트다.</summary>
-    private readonly Dictionary<Vector2Int, CreatureMovement> _occupants = new();
+    /// <summary>
+    /// 도착을 완료하여 각 타일을 선점한 캐릭터의 이동 컴포넌트다. 키는 (칸, 플레이어 쪽인지)다 —
+    /// 플레이어 쪽과 몬스터 쪽은 같은 칸에 함께 있을 수 있고, 같은 쪽끼리만 서로 막는다.
+    /// </summary>
+    private readonly Dictionary<(Vector2Int Cell, bool PlayerSide), CreatureMovement> _occupants = new();
+
+    /// <summary>플레이어와 몬스터가 닿았다고 알린 뒤 다음 닿음을 알리지 않는 시간(초)이다.</summary>
+    private const float CONTACT_IGNORE_SECONDS = 1f;
+
+    /// <summary>이 시각(Time.time) 전의 닿음은 알리지 않는다. 맵을 내리거나 라운드가 바뀌면 처음으로 돌아간다.</summary>
+    private float _contactIgnoredUntil = float.NegativeInfinity;
+
+    /// <summary>
+    /// 플레이어와 몬스터가 같은 칸에 함께 서게 된 순간 (한쪽이 다른 쪽이 선점한 칸에 도착) 알린다 — 벌칙은 없고 표시용이다.
+    /// 알린 뒤 CONTACT_IGNORE_SECONDS 동안의 닿음은 알리지 않는다. 인자 = 닿은 칸, 플레이어, 몬스터.
+    /// </summary>
+    public event System.Action<Vector2Int, CreatureMovement, CreatureMovement> CreatureContact;
 
     /// <summary>현재 라운드의 플레이어 시작 칸(SpawnPoint)이며 라운드 전에는 null이다. 박스가 이 칸에 등록되지 않게 한다.</summary>
     private Vector2Int? _roundPlayerSpawn;
@@ -63,12 +78,12 @@ public partial class MapManager
         _territory.BeginRound();
         _view.ClearTerritory();
         // entry는 라운드 시작에 현재 위치를 점령할 선점 타일과 이동 주체다.
-        foreach (KeyValuePair<Vector2Int, CreatureMovement> entry in _occupants)
+        foreach (KeyValuePair<(Vector2Int Cell, bool PlayerSide), CreatureMovement> entry in _occupants)
         {
             if (entry.Value == null || !entry.Value.CanOccupyCell)
                 continue;
             entry.Value.CancelToCurrentCell();
-            TryCaptureCell(entry.Key, entry.Value);
+            TryCaptureCell(entry.Key.Cell, entry.Value);
         }
     }
 
@@ -76,19 +91,19 @@ public partial class MapManager
     public TerritoryScore FinishTerritoryRound()
     {
         _roundEvents?.Stop();
-        // entry는 마지막 물리 진행부터 정산 사이에 발생한 실제 진입을 먼저 반영할 주체다.
-        foreach (KeyValuePair<Vector2Int, CreatureMovement> entry in _occupants)
+        // mover는 마지막 물리 진행부터 정산 사이에 발생한 실제 진입을 먼저 반영할 주체다.
+        foreach (CreatureMovement mover in _occupants.Values)
         {
-            if (entry.Value != null)
-                entry.Value.CaptureCurrentTileEntry();
+            if (mover != null)
+                mover.CaptureCurrentTileEntry();
         }
         // score는 이동 취소와 디스폰 이후에도 유지할 정산 순간의 소유 수다.
         TerritoryScore score = _territory.FinishRound();
-        // entry는 결과 화면에서 이동과 남은 입력을 정리할 현재 선점 주체다.
-        foreach (KeyValuePair<Vector2Int, CreatureMovement> entry in _occupants)
+        // mover는 결과 화면에서 이동과 남은 입력을 정리할 현재 선점 주체다.
+        foreach (CreatureMovement mover in _occupants.Values)
         {
-            if (entry.Value != null)
-                entry.Value.CancelToCurrentCell();
+            if (mover != null)
+                mover.CancelToCurrentCell();
         }
         return score;
     }
@@ -130,30 +145,74 @@ public partial class MapManager
         return IsTerrainCellWalkable(cell) && IsBoxCellAccessible(cell, null);
     }
 
-    /// <summary>정적 장애물과 다른 캐릭터의 도착 후 선점을 함께 검사한다.</summary>
+    /// <summary>
+    /// 정적 장애물과 다른 캐릭터의 도착 후 선점을 함께 검사한다. 플레이어 쪽과 몬스터 쪽은 서로의 선점 칸에 들어갈 수 있어 같은 쪽의 선점만 막고,
+    /// 주체가 없으면 (스폰 · 박스 판단) 어느 쪽의 선점이든 막는다.
+    /// </summary>
     /// <param name="cell">진입을 시도할 타일 좌표다.</param>
-    /// <param name="requester">자신의 선점은 장애물로 취급하지 않을 이동 주체다.</param>
+    /// <param name="requester">자신의 선점은 장애물로 취급하지 않을 이동 주체이며 없으면 null이다.</param>
     public bool CanEnterCell(Vector2Int cell, CreatureMovement requester)
     {
-        // occupant는 검사 칸에 실제 도착하여 선점한 이동 주체다.
-        return IsTerrainCellWalkable(cell) && IsBoxCellAccessible(cell, requester) &&
-            (!_occupants.TryGetValue(cell, out CreatureMovement occupant) ||
-             occupant == null || !occupant.CanOccupyCell || occupant == requester);
+        if (!IsTerrainCellWalkable(cell) || !IsBoxCellAccessible(cell, requester))
+            return false;
+        return requester != null
+            ? IsClaimFree(cell, requester.IsPlayerControlled, requester)
+            : IsClaimFree(cell, false, null) && IsClaimFree(cell, true, null);
     }
 
-    /// <summary>출발 시 예약하지 않고 실제 도착 또는 스폰 시점에 타일 선점을 등록한다.</summary>
+    /// <summary>한쪽 (플레이어 쪽 · 몬스터 쪽)의 선점이 이 칸에 없거나, 죽은 캐릭터 · 요청한 자신의 것인지 확인한다.</summary>
+    /// <param name="cell">검사할 타일 좌표다.</param>
+    /// <param name="playerSide">참이면 플레이어 쪽, 거짓이면 몬스터 쪽 선점을 본다.</param>
+    /// <param name="requester">자신의 선점은 장애물로 취급하지 않을 이동 주체이며 없으면 null이다.</param>
+    private bool IsClaimFree(Vector2Int cell, bool playerSide, CreatureMovement requester)
+    {
+        // occupant는 검사 칸의 그쪽에 실제 도착하여 선점한 이동 주체다.
+        return !_occupants.TryGetValue((cell, playerSide), out CreatureMovement occupant) ||
+            occupant == null || !occupant.CanOccupyCell || occupant == requester;
+    }
+
+    /// <summary>출발 시 예약하지 않고 실제 도착 또는 스폰 시점에 자기 쪽의 타일 선점을 등록한다. 다른 쪽 캐릭터가 선점한 칸이면 닿음을 알린다 (CreatureContact).</summary>
     /// <param name="cell">현재 캐릭터가 도착한 타일 좌표다.</param>
     /// <param name="requester">해당 칸을 선점하려는 이동 주체다.</param>
     public bool TryClaimCell(Vector2Int cell, CreatureMovement requester)
     {
         if (requester == null || !CanEnterCell(cell, requester))
             return false;
+        // key는 요청한 주체 쪽의 선점 자리다.
+        (Vector2Int, bool) key = (cell, requester.IsPlayerControlled);
         // occupant는 같은 칸의 중복 등록 여부를 확인할 기존 소유자다.
-        if (_occupants.TryGetValue(cell, out CreatureMovement occupant) && occupant == requester)
+        if (_occupants.TryGetValue(key, out CreatureMovement occupant) && occupant == requester)
             return true;
-        _occupants[cell] = requester;
+        _occupants[key] = requester;
         OccupancyVersion++;
+        NotifyContact(cell, requester);
         return true;
+    }
+
+    /// <summary>방금 선점한 칸에 다른 쪽 (플레이어 ↔ 몬스터)의 생존 캐릭터가 선점해 있으면 닿음을 알린다. 마지막 알림 뒤 CONTACT_IGNORE_SECONDS 안이면 알리지 않는다.</summary>
+    /// <param name="cell">방금 선점한 칸이다.</param>
+    /// <param name="arrived">방금 그 칸을 선점한 이동 주체다.</param>
+    private void NotifyContact(Vector2Int cell, CreatureMovement arrived)
+    {
+        // other는 같은 칸의 다른 쪽에 먼저 선점해 있던 캐릭터다.
+        if (!_occupants.TryGetValue((cell, !arrived.IsPlayerControlled), out CreatureMovement other) ||
+            other == null || !other.CanOccupyCell || !arrived.CanOccupyCell)
+            return;
+        // player · monster는 닿은 두 캐릭터를 쪽에 따라 나눈 것이며 몬스터가 아닌 주체와의 겹침은 알리지 않는다.
+        CreatureMovement player = arrived.IsPlayerControlled ? arrived : other;
+        CreatureMovement monster = arrived.IsPlayerControlled ? other : arrived;
+        if (monster.Monster == null || Time.time < _contactIgnoredUntil)
+            return;
+        _contactIgnoredUntil = Time.time + CONTACT_IGNORE_SECONDS;
+        LogContact(cell, monster);
+        CreatureContact?.Invoke(cell, player, monster);
+    }
+
+    /// <summary>편집기 로그 — 닿은 칸과 몬스터</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private static void LogContact(Vector2Int cell, CreatureMovement monster)
+    {
+        LogPrinter.Log($"[충돌] {cell} | {monster.name}");
     }
 
     /// <summary>요청한 캐릭터가 실제로 소유한 선점만 해제하여 다른 캐릭터의 기록을 보호한다.</summary>
@@ -161,52 +220,68 @@ public partial class MapManager
     /// <param name="requester">해당 선점을 해제하려는 이동 주체다.</param>
     public void ReleaseCell(Vector2Int cell, CreatureMovement requester)
     {
+        if (requester == null)
+            return;
+        // key는 요청한 주체 쪽의 선점 자리다.
+        (Vector2Int, bool) key = (cell, requester.IsPlayerControlled);
         // occupant는 타인의 선점이 해제되지 않도록 비교할 현재 소유자다.
-        if (_occupants.TryGetValue(cell, out CreatureMovement occupant) && occupant == requester)
+        if (_occupants.TryGetValue(key, out CreatureMovement occupant) && occupant == requester)
         {
-            _occupants.Remove(cell);
+            _occupants.Remove(key);
             OccupancyVersion++;
         }
     }
 
     /// <summary>
-    /// 이동 중인 주체가 목적지를 양보해야 하는지 확인한다. 플레이어가 아닌 주체는 같은 칸으로 오는 다른 캐릭터가 있으면 양보하고, 플레이어는 양보하지 않는다.
-    /// 플레이어가 아닌 주체는 다른 캐릭터가 오는 중인 칸으로 출발하지 못하므로(CanStartStep) 나중에 같은 칸으로 출발하는 것은 플레이어뿐이다. O(캐릭터 수)
+    /// 이동 중인 주체가 목적지를 양보해야 하는지 확인한다. 플레이어가 아닌 주체는 같은 칸으로 오는 같은 쪽의 다른 캐릭터가 있으면 양보하고, 플레이어는 양보하지 않는다.
+    /// 플레이어와 몬스터는 같은 칸에 함께 도착할 수 있어 서로 양보하지 않는다. O(캐릭터 수)
     /// </summary>
     /// <param name="requester">현재 목적지 충돌을 검사하는 이동 주체다.</param>
     /// <param name="target">아직 도착 선점하지 않은 이동 목적지다.</param>
     public bool ShouldYieldDestination(CreatureMovement requester, Vector2Int target)
     {
-        return requester != null && !requester.IsPlayerControlled && HasIncomingCreature(target, requester);
+        return requester != null && !requester.IsPlayerControlled && HasIncoming(target, requester, true);
     }
 
     /// <summary>
-    /// 이 칸으로 한 칸 이동을 시작할 수 있는지 확인한다. 진입 가능(CanEnterCell)해야 하고, 플레이어가 아니면 다른 캐릭터가 이미 오는 중인 칸이 아니어야 한다 —
-    /// 먼저 출발한 쪽이 우선이고 플레이어는 항상 우선이다. 순찰 · 탈출 BFS · 유인 이동의 통행 판단과 스폰 빈 칸 판단도 이 규칙을 쓴다. O(캐릭터 수)
+    /// 이 칸으로 한 칸 이동을 시작할 수 있는지 확인한다. 진입 가능(CanEnterCell)해야 하고, 플레이어가 아니면 같은 쪽의 다른 캐릭터가 이미 오는 중인 칸이 아니어야 한다 —
+    /// 같은 쪽끼리는 먼저 출발한 쪽이 우선이고, 플레이어와 몬스터는 서로 막지 않는다. 주체가 없으면 어느 쪽이든 서 있거나 오는 중인 칸은 막힌다.
+    /// 순찰 · 탈출 BFS · 유인 이동의 통행 판단과 스폰 빈 칸 판단도 이 규칙을 쓴다. O(캐릭터 수)
     /// </summary>
     /// <param name="cell">한 칸 이동의 목적지 후보다.</param>
     /// <param name="requester">출발하려는 이동 주체이며 스폰 판단처럼 주체가 없으면 null이다.</param>
     public bool CanStartStep(Vector2Int cell, CreatureMovement requester)
     {
         return CanEnterCell(cell, requester) &&
-            ((requester != null && requester.IsPlayerControlled) || !HasIncomingCreature(cell, requester));
+            ((requester != null && requester.IsPlayerControlled) || !HasIncoming(cell, requester, true));
     }
 
     /// <summary>
-    /// 다른 캐릭터가 아직 도착하지 않은 채 이 칸으로 오고 있는지 확인한다 (복귀 중 · 사망은 제외).
+    /// 다른 캐릭터가 아직 도착하지 않은 채 이 칸으로 오고 있는지 확인한다 (복귀 중 · 사망은 제외, 플레이어 쪽 · 몬스터 쪽 모두).
     /// 이동 목적지는 각 이동 주체에만 두고 선점 목록으로 훑는다 — 이동 중에도 출발 칸 선점은 유지되므로 모든 이동 주체가 목록에 있다. O(캐릭터 수)
     /// </summary>
     /// <param name="cell">도착 예정 여부를 확인할 칸이다.</param>
     /// <param name="except">검사에서 뺄 자기 자신이며 없으면 null이다.</param>
     public bool HasIncomingCreature(Vector2Int cell, CreatureMovement except)
     {
-        // entry는 실제 칸을 선점하고 있는 모든 캐릭터의 이동 상태다.
-        foreach (KeyValuePair<Vector2Int, CreatureMovement> entry in _occupants)
+        return HasIncoming(cell, except, false);
+    }
+
+    /// <summary>HasIncomingCreature와 같고, sameSideOnly가 참이면 except와 같은 쪽 (플레이어 쪽 · 몬스터 쪽) 캐릭터만 센다 — except가 없으면 어느 쪽이든 센다. O(캐릭터 수)</summary>
+    /// <param name="cell">도착 예정 여부를 확인할 칸이다.</param>
+    /// <param name="except">검사에서 뺄 자기 자신이며 없으면 null이다.</param>
+    /// <param name="sameSideOnly">참이면 except와 같은 쪽 캐릭터만 센다.</param>
+    private bool HasIncoming(Vector2Int cell, CreatureMovement except, bool sameSideOnly)
+    {
+        // sideFilter는 한쪽만 셀지이며 playerSide는 그때 셀 쪽이다.
+        bool sideFilter = sameSideOnly && except != null;
+        bool playerSide = sideFilter && except.IsPlayerControlled;
+        // movement는 실제 칸을 선점하고 있으며 아직 도착하지 않은 목적지가 겹치는지 검사할 주체다.
+        foreach (CreatureMovement movement in _occupants.Values)
         {
-            // movement는 아직 도착하지 않은 목적지가 겹치는지 검사할 주체다.
-            CreatureMovement movement = entry.Value;
             if (movement != null && movement != except && movement.CanOccupyCell &&
-                movement.IsMoving && !movement.IsReturning && movement.TargetCell == cell)
+                movement.IsMoving && !movement.IsReturning && movement.TargetCell == cell &&
+                (!sideFilter || movement.IsPlayerControlled == playerSide))
                 return true;
         }
         return false;
@@ -327,6 +402,7 @@ public partial class MapManager
         _area = null;
         _roundPlayerSpawn = null;
         _occupants.Clear();
+        _contactIgnoredUntil = float.NegativeInfinity;
         _blockedCells.Clear();
         _boxes.Clear();
         _boxDestinations.Clear();
@@ -354,6 +430,7 @@ public partial class MapManager
         ClearPatternSnow();
         _area = area;
         _roundPlayerSpawn = playerSpawn;
+        _contactIgnoredUntil = float.NegativeInfinity;
         _blockedCells.Clear(); // 추가 차단(없앤 발판 칸 등)은 라운드 수명 — 라운드마다 다른 영역을 쓴다
         _view.ShowRound(round);
         _view.ResetBoxes(this);

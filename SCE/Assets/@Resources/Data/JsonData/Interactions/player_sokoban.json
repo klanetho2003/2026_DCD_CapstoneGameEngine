@@ -22,6 +22,33 @@
       ]
     },
     {
+      "id": "SpeedUp",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 1,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundSpeedUp",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 5.0
+          },
+          "speedWeightStep": 0.2,
+          "maxSpeedWeightBonus": 0.5
+        }
+      ]
+    },
+    {
       "id": "setting_camera_size_1_A",
       "trigger": "Tick",
       "mode": "Latched",

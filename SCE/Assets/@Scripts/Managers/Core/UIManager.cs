@@ -223,12 +223,15 @@ public class UIManager
     #endregion
 
     #region WorldUI
-    public T MakeWorldSpaceUI<T>(Transform parent = null, string key = null) where T : UI_Base
+    /// <summary>key 프리팹(없으면 T 이름)을 월드 공간 UI로 만든다. pooling이면 풀에서 꺼내고, 프리팹을 찾지 못하면 null이다.</summary>
+    public T MakeWorldSpaceUI<T>(Transform parent = null, string key = null, bool pooling = false) where T : UI_Base
     {
         if (string.IsNullOrEmpty(key))
             key = typeof(T).Name;
 
-        GameObject go = Managers.Resource.Instantiate(key, parent);
+        GameObject go = Managers.Resource.Instantiate(key, parent, pooling);
+        if (go == null)
+            return null;
 
         Canvas canvas = go.GetOrAddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;

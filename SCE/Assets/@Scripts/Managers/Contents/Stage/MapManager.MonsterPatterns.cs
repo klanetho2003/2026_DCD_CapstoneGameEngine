@@ -1,11 +1,59 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>몬스터 패턴이 칸을 볼 때 막힌 이유 — 캐릭터는 보지 않는다.</summary>
+internal enum EPatternCellBlock : byte
+{
+    /// <summary>막히지 않았다.</summary>
+    None,
+    /// <summary>벽 · 맵 밖 · 라운드 영역 밖 · 외부 차단 칸이다.</summary>
+    Wall,
+    /// <summary>박스이거나 밀려 가는 박스가 도착할 칸이다.</summary>
+    Box,
+}
+
 public partial class MapManager
 {
     private readonly Dictionary<Vector2Int, SpriteRenderer> _snow = new();
 
     internal Transform PatternVisualRoot => _view.RootTransform;
+
+    /// <summary>박스 목표 돌진의 예고가 시작되거나 예상 실점이 바뀔 때 알린다 — 인자 = 몬스터, 몬스터가 선 칸, 예상 실점(범위 안 플레이어 땅 칸 수). 예고가 끝나면 DashWarningEnded를 알린다.</summary>
+    public event System.Action<MonsterBase, Vector2Int, int> DashWarningChanged;
+
+    /// <summary>박스 목표 돌진의 예고가 끝났을 때(돌진 시작 · 몬스터 정리) 알린다 — 인자 = 몬스터.</summary>
+    public event System.Action<MonsterBase> DashWarningEnded;
+
+    /// <summary>몬스터의 박스 목표 돌진 예고 · 예상 실점을 알린다.</summary>
+    internal void NotifyDashWarning(MonsterBase monster, Vector2Int cell, int expectedLoss)
+    {
+        DashWarningChanged?.Invoke(monster, cell, expectedLoss);
+    }
+
+    /// <summary>몬스터의 박스 목표 돌진 예고가 끝났음을 알린다.</summary>
+    internal void NotifyDashWarningEnded(MonsterBase monster)
+    {
+        DashWarningEnded?.Invoke(monster);
+    }
+
+    /// <summary>패턴이 칸을 볼 때 막힌 이유 — 벽 · 맵 밖 · 영역 밖 · 외부 차단이면 Wall, 박스 · 박스 도착 예정이면 Box, 아니면 None이다. 캐릭터는 보지 않는다.</summary>
+    /// <param name="cell">볼 칸이다.</param>
+    internal EPatternCellBlock GetPatternBlock(Vector2Int cell)
+    {
+        if (!IsTerrainCellWalkable(cell))
+            return EPatternCellBlock.Wall;
+        return IsBoxCellAccessible(cell, null) ? EPatternCellBlock.None : EPatternCellBlock.Box;
+    }
+
+    /// <summary>몬스터 패턴이 칸 하나를 몬스터 땅으로 만든다 — 걸을 수 있는 칸이고 점령이 열려 있을 때만. 주인이 바뀌었으면 참.</summary>
+    /// <param name="cell">몬스터 땅으로 만들 칸이다.</param>
+    internal bool CapturePatternCell(Vector2Int cell)
+    {
+        if (!IsTerrainCellWalkable(cell) || !_territory.TryCapture(cell, TileOwner.Monster))
+            return false;
+        _view.SetTerritoryOwner(cell, TileOwner.Monster);
+        return true;
+    }
 
     // 움직이는 캐릭터나 박스의 목적지 예약으로 체크메이트를 선언하지 않는다.
     internal bool IsPocketTerrain(Vector2Int cell)
@@ -16,7 +64,7 @@ public partial class MapManager
     internal bool IsPatternObstacle(Vector2Int cell)
     {
         return !IsWalkableCell(cell) ||
-            (_occupants.TryGetValue(cell, out CreatureMovement occupant) &&
+            (_occupants.TryGetValue((cell, true), out CreatureMovement occupant) &&
              occupant != null && occupant.CanOccupyCell && occupant.IsPlayerControlled);
     }
 
@@ -27,8 +75,8 @@ public partial class MapManager
             for (int x = -1; x <= 1; x++)
             {
                 Vector2Int cell = center + new Vector2Int(x, y);
-                if (cell != center && IsTerrainCellWalkable(cell) && _territory.TryCapture(cell, TileOwner.Monster))
-                    _view.SetTerritoryOwner(cell, TileOwner.Monster);
+                if (cell != center)
+                    CapturePatternCell(cell);
             }
         }
     }
