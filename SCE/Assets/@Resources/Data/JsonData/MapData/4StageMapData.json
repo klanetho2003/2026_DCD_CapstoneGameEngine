@@ -1,0 +1,273 @@
+{
+  "Name": "4StageMapData",
+  "Grid": {
+    "OriginX": -12.0,
+    "OriginY": -14.0,
+    "CellSize": 1.0,
+    "Width": 25,
+    "Height": 19
+  },
+  "CollisionRows": [
+    "WWWWWWWWWWWWWWWWWWWWWWWWW",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "W00000000000000000000000W",
+    "WWWWWWWWWWWWWWWWWWWWWWWWW"
+  ],
+  "Stages": [
+    {
+      "Key": 1,
+      "Settings": {
+        "ZoneType": "Village",
+        "DisplayName": "temp_11111"
+      },
+      "HasPlayerSpawn": false,
+      "PlayerSpawnInfo": {
+        "ObjectType": "Villager",
+        "DataId": 0,
+        "Cell": {
+          "x": 0,
+          "y": 0,
+          "magnitude": 0.0,
+          "sqrMagnitude": 0
+        }
+      },
+      "AlwaysSpawn": [],
+      "Waves": [],
+      "Rounds": [
+        {
+          "Round": "A",
+          "Waves": [
+            [
+              {
+                "ObjectType": "Monster",
+                "DataId": 200,
+                "CellX": 14,
+                "CellY": 10
+              },
+              {
+                "ObjectType": "Monster",
+                "DataId": 200,
+                "CellX": 4,
+                "CellY": 16
+              }
+            ],
+            []
+          ],
+          "Area": {
+            "MinX": 4,
+            "MinY": 10,
+            "Rows": [
+              "11111011111",
+              "11111111111",
+              "11111011111",
+              "11111111111",
+              "11111011111",
+              "11111111111",
+              "11111011111"
+            ]
+          },
+          "HasPlayerSpawn": true,
+          "PlayerSpawnInfo": {
+            "ObjectType": "Villager",
+            "DataId": 10,
+            "Cell": {
+              "x": 9,
+              "y": 13,
+              "magnitude": 15.811388,
+              "sqrMagnitude": 250
+            }
+          },
+          "AlwaysSpawn": []
+        },
+        {
+          "Round": "B",
+          "Waves": [
+            [
+              {
+                "ObjectType": "Monster",
+                "DataId": 200,
+                "CellX": 16,
+                "CellY": 10
+              },
+              {
+                "ObjectType": "Monster",
+                "DataId": 200,
+                "CellX": 2,
+                "CellY": 16
+              }
+            ],
+            []
+          ],
+          "Area": {
+            "MinX": 2,
+            "MinY": 10,
+            "Rows": [
+              "111111111111111",
+              "111101010101111",
+              "111111111111111",
+              "111100010001111",
+              "111111111111111",
+              "111101010101111",
+              "111111111111111"
+            ]
+          },
+          "HasPlayerSpawn": true,
+          "PlayerSpawnInfo": {
+            "ObjectType": "Villager",
+            "DataId": 10,
+            "Cell": {
+              "x": 9,
+              "y": 13,
+              "magnitude": 15.811388,
+              "sqrMagnitude": 250
+            }
+          },
+          "AlwaysSpawn": [
+            {
+              "ObjectType": "NPC",
+              "DataId": 5002,
+              "CellX": 2,
+              "CellY": 12
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5001,
+              "CellX": 9,
+              "CellY": 12
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5001,
+              "CellX": 9,
+              "CellY": 14
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5002,
+              "CellX": 16,
+              "CellY": 14
+            }
+          ]
+        },
+        {
+          "Round": "C",
+          "Waves": [
+            [
+              {
+                "ObjectType": "Monster",
+                "DataId": 100,
+                "CellX": 8,
+                "CellY": 8
+              },
+              {
+                "ObjectType": "Monster",
+                "DataId": 100,
+                "CellX": 14,
+                "CellY": 8
+              },
+              {
+                "ObjectType": "Monster",
+                "DataId": 100,
+                "CellX": 4,
+                "CellY": 16
+              }
+            ],
+            []
+          ],
+          "Area": {
+            "MinX": 3,
+            "MinY": 8,
+            "Rows": [
+              "0111110111110",
+              "0111110111111",
+              "0111111111110",
+              "0111110111110",
+              "0111111111110",
+              "0111110111110",
+              "0111111111110",
+              "1111110111110",
+              "0111110111110"
+            ]
+          },
+          "HasPlayerSpawn": true,
+          "PlayerSpawnInfo": {
+            "ObjectType": "Villager",
+            "DataId": 10,
+            "Cell": {
+              "x": 4,
+              "y": 12,
+              "magnitude": 12.6491108,
+              "sqrMagnitude": 160
+            }
+          },
+          "AlwaysSpawn": [
+            {
+              "ObjectType": "NPC",
+              "DataId": 5001,
+              "CellX": 8,
+              "CellY": 8
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5002,
+              "CellX": 15,
+              "CellY": 9
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5002,
+              "CellX": 3,
+              "CellY": 15
+            },
+            {
+              "ObjectType": "NPC",
+              "DataId": 5001,
+              "CellX": 10,
+              "CellY": 16
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "MapObjects": [],
+  "StageRegionRows": [
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    "....11111.11111..........",
+    "....11111.111111.........",
+    "..111111111111111........",
+    "..111111111111111........",
+    "..111111111111111........",
+    "..111111111111111........",
+    "..111111111111111........",
+    "..111111111111111........",
+    "..111111111111111........",
+    ".........................",
+    "........................."
+  ],
+  "StageRegionLegend": {
+    "1": 1
+  }
+}

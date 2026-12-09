@@ -87,6 +87,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: babf54d8f0895be4ba242e9519986ff9
+    m_Address: 4StageMap
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d5997df859eb27546968f82f1ccbdc6b
     m_Address: DEV_Nola
     m_ReadOnly: 0
