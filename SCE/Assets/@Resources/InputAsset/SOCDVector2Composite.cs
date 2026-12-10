@@ -56,4 +56,11 @@ public class SOCDVector2Composite : InputBindingComposite<Vector2>
 
         return new Vector2(x, y).normalized;
     }
+
+    /// <summary>합성한 방향의 입력 세기를 반환한다 — 한 방향이라도 누르고 있으면 1, 아무것도 누르지 않았거나 반대 방향끼리 상쇄되면 0이다. 같은 이동 동작에 묶인 게임패드 · 조이스틱 입력과 세기를 견줄 때 쓴다.</summary>
+    /// <param name="context">각 방향 버튼의 현재 입력 상태를 읽을 문맥이다.</param>
+    public override float EvaluateMagnitude(ref InputBindingCompositeContext context)
+    {
+        return ReadValue(ref context).magnitude;
+    }
 }

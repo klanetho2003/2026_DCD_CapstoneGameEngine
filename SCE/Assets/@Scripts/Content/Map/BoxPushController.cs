@@ -46,7 +46,7 @@ public sealed class BoxPushController : MonoBehaviour
         _map = Managers.Map;
     }
 
-    /// <summary>다음 한 칸 방향 (누르고 있는 방향, 키를 뗐으면 바라보는 방향)으로 앞의 박스 하나를 밀 수 있는지 부작용 없이 검사한다. 도착 뒤 멈춤 중이면 밀지 않는다.</summary>
+    /// <summary>현재 유지 중인 방향으로 앞의 박스 하나를 밀 수 있는지 부작용 없이 검사한다. 도착 뒤 멈춤 중이면 밀지 않는다.</summary>
     public bool CanPush()
     {
         if (IsPushing || _owner == null || !_owner.IsPossessed || _owner.IsDead ||
@@ -54,20 +54,20 @@ public sealed class BoxPushController : MonoBehaviour
             _map == null || !_map.IsLoaded || Managers.Stage.Phase != EStagePhase.Playing ||
             _owner.HasTag(ECreatureTag.UsingSkill | ECreatureTag.Stunned | ECreatureTag.ForceMoving))
             return false;
-        // direction은 플레이어가 다음 한 칸을 갈 방향이다 (키를 뗐으면 바라보는 방향).
-        Vector2Int direction = Vector2Int.RoundToInt(_movement.StepDirection);
+        // direction은 입력 해제 시 0으로 돌아가는 실제 현재 방향이다.
+        Vector2Int direction = Vector2Int.RoundToInt(_movement.InputDirection);
         // box는 플레이어 앞 한 칸에 실제로 등록되어 있는 박스다.
         return direction != Vector2Int.zero &&
             _map.TryGetBox(_movement.CurrentCell + direction, out GridBox box) &&
             _map.CanPushBox(box, _movement, direction);
     }
 
-    /// <summary>다음 한 칸 방향과 빈 목적지를 다시 확인한 뒤 한 칸 밀기를 시작한다.</summary>
+    /// <summary>유효한 방향 입력과 빈 목적지를 다시 확인한 뒤 한 칸 밀기를 시작한다.</summary>
     public bool TryPush()
     {
         if (!CanPush())
             return false;
-        _direction = Vector2Int.RoundToInt(_movement.StepDirection);
+        _direction = Vector2Int.RoundToInt(_movement.InputDirection);
         if (!_map.TryGetBox(_movement.CurrentCell + _direction, out _box) ||
             !_map.TryReserveBoxPush(_box, _movement, _direction))
         {
