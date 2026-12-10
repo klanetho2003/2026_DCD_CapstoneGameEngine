@@ -21,7 +21,7 @@
             "speedMultiplier": 3.0,
             "boxMinCells": 5,
             "boxMaxCells": 8,
-            "stunSeconds": 2.0,
+            "stunSeconds": 4.0,
             "stiffSeconds": 0.75,
             "restSeconds": 0.5,
             "cooldownSeconds": 6.0,
@@ -105,27 +105,11 @@
                 "segments": [
                   {
                     "slot": "Basic",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "B",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "Basic",
-                    "seconds": 10.0
+                    "seconds": 6.0
                   },
                   {
                     "slot": "A",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "Basic",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 10.0
+                    "seconds": 6.0
                   }
                 ]
               },
@@ -134,76 +118,54 @@
                 "round": "A",
                 "segments": [
                   {
-                    "slot": "B",
-                    "seconds": 15.0
-                  },
-                  {
                     "slot": "Basic",
-                    "seconds": 15.0
+                    "seconds": 6.0
                   },
                   {
                     "slot": "A",
-                    "seconds": 15.0
-                  },
-                  {
-                    "slot": "B",
-                    "seconds": 15.0
+                    "seconds": 6.0
                   }
                 ]
               },
               {
-                "stageId": 3,
+                "stageId": 2,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 6.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 6.0
+                  }
+                ]
+              },
+              {
+                "stageId": 2,
                 "round": "B",
                 "segments": [
                   {
-                    "slot": "B",
-                    "seconds": 12.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 12.0
-                  },
-                  {
                     "slot": "Basic",
-                    "seconds": 12.0
-                  },
-                  {
-                    "slot": "B",
-                    "seconds": 12.0
+                    "seconds": 6.0
                   },
                   {
                     "slot": "A",
-                    "seconds": 12.0
+                    "seconds": 6.0
                   }
                 ]
               },
               {
-                "stageId": 3,
+                "stageId": 2,
                 "round": "C",
                 "segments": [
                   {
-                    "slot": "B",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "B",
-                    "seconds": 10.0
-                  },
-                  {
                     "slot": "Basic",
-                    "seconds": 10.0
+                    "seconds": 6.0
                   },
                   {
                     "slot": "A",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "B",
-                    "seconds": 10.0
+                    "seconds": 6.0
                   }
                 ]
               }

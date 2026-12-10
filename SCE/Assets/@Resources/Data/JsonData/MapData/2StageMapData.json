@@ -112,14 +112,8 @@
               {
                 "ObjectType": "Monster",
                 "DataId": 200,
-                "CellX": 13,
-                "CellY": 12
-              },
-              {
-                "ObjectType": "Monster",
-                "DataId": 200,
-                "CellX": 10,
-                "CellY": 15
+                "CellX": 12,
+                "CellY": 14
               }
             ],
             []

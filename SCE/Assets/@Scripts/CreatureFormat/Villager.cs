@@ -127,7 +127,7 @@ public class Villager : CombatCreature, IMovable
     /// <summary>플레이어 조작의 기본 속도 배율이다 — 1이면 MoveSpeed (칸/초) 그대로 간다. 가속 기믹은 여기에 가중치를 더한다.</summary>
     public const float DEFAULT_MOVE_SPEED_WEIGHT = 1f;
     /// <summary>조종 캐릭터가 한 칸에 도착한 뒤 움직이지 못하는 시간(초)이다 — 지나도 방향키를 누르고 있을 때만 다음 한 칸을 간다 (박스 밀기 포함). 몬스터에는 쓰지 않는다 (CreatureMovement).</summary>
-    public const float ARRIVAL_PAUSE_SECONDS = 0.5f;
+    public const float ARRIVAL_PAUSE_SECONDS = 0.05f;
     /// <summary>현재 플레이어 캐릭터의 기본 이동 속도 스탯이다.</summary>
     public float MoveSpeed { get { return GetStatValue(EStatType.MoveSpeed).Value; } }
 
