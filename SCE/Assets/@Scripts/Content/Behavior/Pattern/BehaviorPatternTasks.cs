@@ -131,7 +131,8 @@ public sealed class BehaviorPatternSplitPatrolTask : BehaviorTask
 }
 
 /// <summary>
-/// 돌진 — 시간표 구간 하나에서 count번까지 돌진한다. 시선 방향에 telegraphSeconds초 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 가고,
+/// 돌진 — 시간표 구간 하나에서 count번까지 돌진한다. 상하좌우의 막힌 칸 (벽 · 맵 밖 · 영역 밖 · 박스)을 피하는 방향으로 돌아서서 telegraphSeconds초 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 가고,
+/// 방향은 막힌 칸의 반대쪽 가운데 열린 쪽, 반대쪽도 모두 막혔으면 (통로) 열린 쪽을 앞 · 오른쪽 · 왼쪽 · 뒤 차례로 고르고, 막힌 칸이 없거나 네 면이 막혔으면 바라보는 방향이다 (MonsterPatternActions.ChooseDashDirection).
 /// 막히면 방향을 바꾸지 않고 그 자리에서 끝난다 (남은 칸은 버린다). 끝나면 recoverySeconds 쉬고 다음 돌진을 한다.
 /// 이번 구간의 count번째 돌진이 끝나면 성공하고, 이번 구간에 이미 count번 했으면 들어오자마자 실패한다 (Selector는 다음 가지로 넘어간다). count가 0이면 끝나지 않는다.
 /// 돌진 수는 몸이 구간마다 센다 (MonsterPatternActions.DashesInSegment) — 다른 가지가 끼어들었다 돌아와도 이어서 세고, 같은 구간이 이어지면 하나로 본다.
@@ -139,7 +140,7 @@ public sealed class BehaviorPatternSplitPatrolTask : BehaviorTask
 /// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternDash", "돌진", "예고 뒤 cells칸을 빠르게 돌진하고 (막히면 방향을 바꾸지 않고 그 자리에서 멈춘다) 회복 뒤 되풀이 — 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
+[BehaviorNode("PatternDash", "돌진", "상하좌우의 벽 · 박스를 피하는 방향으로 예고 뒤 cells칸을 빠르게 돌진하고 (막히면 방향을 바꾸지 않고 그 자리에서 멈춘다) 회복 뒤 되풀이 — 막힌 칸이 없거나 네 면이 막혔으면 바라보는 방향. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
 public sealed class BehaviorPatternDashTask : BehaviorTask
 {
     [Tooltip("돌진할 칸 수 — 1 이상. 막히면 방향을 바꾸지 않고 남은 칸은 버린다")]
@@ -218,7 +219,8 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
 
 /// <summary>
 /// 박스 목표 돌진 — 시간표 구간 하나에서 count번까지 돌진한다 (돌진 수는 돌진 노드와 함께 몸이 구간마다 센다).
-/// 돌진할 차례 (구간이 시작될 때 · 지난 돌진이 멈추고 cooldownSeconds가 지났을 때 가운데 늦은 때)가 되면 한 칸 움직일 차례에 바라보는 방향으로 예고를 시작한다 — 방향은 고르지 않는다.
+/// 돌진할 차례 (구간이 시작될 때 · 지난 돌진이 멈추고 cooldownSeconds가 지났을 때 가운데 늦은 때)가 되면 한 칸 움직일 차례에 예고를 시작한다 —
+/// 바라보는 방향 일직선 boxMinCells~boxMaxCells칸에 박스가 보이면 그쪽, 아니면 돌진 노드와 같이 상하좌우의 막힌 칸 (벽 · 맵 밖 · 영역 밖 · 박스)을 피하는 방향으로 돌아선다.
 /// telegraphSeconds초 동안 범위 칸과 예상 실점을 보이고 (박스가 밀리거나 땅 주인이 바뀌면 다시 센다), 가운데 줄을 speedMultiplier배 속도로 간다.
 /// 들어간 칸과 그 양옆 sideCells칸은 들어가는 순간 몬스터 땅이 된다. 바로 앞이 박스 · 벽 · 맵 끝이면 부딪혀 stunSeconds 기절 (맵에 알린다), 다른 몬스터 등에 막히면 stiffSeconds 경직, cells칸을 다 가면 restSeconds 숨 고르기로 멈춘다.
 /// 돌진 사이 (cooldownSeconds)에는 자리 찾기를 한다 — boxMinCells~boxMaxCells칸 앞 일직선에 벽 없이 박스가 보이는 칸이면 그 박스 쪽을 바라보고 제자리에서 기다리고, 아니면 그런 칸 가운데 가장 가까운 칸으로 한 칸 간다. 그런 칸이 없으면 순찰 한 칸.
@@ -227,7 +229,7 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
 /// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "바라보는 방향으로 cooldownSeconds마다 예고 뒤 돌진 — 박스 · 벽에 부딪히면 기절. 돌진 사이에는 박스가 일직선에 보이는 자리로 가서 그쪽을 보고 기다린다. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
+[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "cooldownSeconds마다 예고 뒤 돌진 — 바라보는 방향 일직선에 박스가 보이면 그쪽, 아니면 상하좌우의 벽 · 박스를 피하는 방향 (막힌 칸이 없거나 네 면이 막혔으면 바라보는 방향). 박스 · 벽에 부딪히면 기절. 돌진 사이에는 박스가 일직선에 보이는 자리로 가서 그쪽을 보고 기다린다. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
 public sealed class BehaviorPatternBoxDashTask : BehaviorTask
 {
     [Tooltip("돌진할 최대 칸 수 (가운데 줄 길이) — 1 이상. 벽 · 맵 끝 · 박스를 만나면 그 앞에서 멈춘다")]
@@ -236,7 +238,7 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     [Tooltip("범위의 옆 폭 — 가운데 줄의 각 칸에서 좌우로 넓힐 칸 수 (2면 폭 5칸). 벽 · 박스를 만나면 그쪽으로 더 넓히지 않는다. 0 이상")]
     [JsonProperty("sideCells")] public BehaviorInt SideCells = new BehaviorInt(2);
 
-    [Tooltip("예고 시간 (초) — 제자리에서 바라보는 방향의 범위와 예상 실점을 보이는 시간. 방향은 바뀌지 않고 취소되지 않는다. 0 이상")]
+    [Tooltip("예고 시간 (초) — 돌진 방향으로 돌아서서 제자리에서 그 범위와 예상 실점을 보이는 시간. 방향은 바뀌지 않고 취소되지 않는다. 0 이상")]
     [JsonProperty("telegraphSeconds")] public BehaviorFloat TelegraphSeconds = new BehaviorFloat(2.5f);
 
     [Tooltip("돌진 속도 배율 — 0보다 커야 한다. 1이면 이 몬스터의 평소 이동 속도 (MonsterData MoveSpeed, 칸/초)와 같다")]
@@ -257,7 +259,7 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     [Tooltip("cells칸을 다 갔을 때 숨 고르는 시간 (초) — 0 이상")]
     [JsonProperty("restSeconds")] public BehaviorFloat RestSeconds = new BehaviorFloat(0.5f);
 
-    [Tooltip("돌진 사이 시간 (초) — 멈춤 (기절 · 경직 · 숨 고르기)이 끝나고 이만큼 지나면 바라보는 방향으로 다음 돌진. 그동안 자리 찾기 · 순찰한다. 구간이 시작될 때 이 시간이 지나 있으면 바로 첫 돌진. 0 이상")]
+    [Tooltip("돌진 사이 시간 (초) — 멈춤 (기절 · 경직 · 숨 고르기)이 끝나고 이만큼 지나면 다음 돌진. 그동안 자리 찾기 · 순찰한다. 구간이 시작될 때 이 시간이 지나 있으면 바로 첫 돌진. 0 이상")]
     [JsonProperty("cooldownSeconds")] public BehaviorFloat CooldownSeconds = new BehaviorFloat(6f);
 
     [Tooltip("돌진 횟수 — 시간표 구간 하나에서 시작할 돌진 수 (돌진 노드와 함께 센다). 다 하면 이 노드가 끝난다 (마지막 돌진이 끝나면 성공, 그 구간에 다시 들어오면 실패). 0이면 끝나지 않는다 (구간이 바뀔 때까지 되풀이)")]
@@ -314,7 +316,7 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
         return OnUpdate(runner);
     }
 
-    /// <summary>돌진 중이면 이어 가고, 이번 구간의 돌진 수를 다 썼으면 끝 (이번 실행에서 돌진했으면 성공). 아니면 한 칸 움직일 차례에 돌진할 차례면 바라보는 방향으로 돌진하고, 아니면 자리 찾기 · 순찰 가운데 하나를 한다</summary>
+    /// <summary>돌진 중이면 이어 가고, 이번 구간의 돌진 수를 다 썼으면 끝 (이번 실행에서 돌진했으면 성공). 아니면 한 칸 움직일 차례에 돌진할 차례면 돌진하고, 아니면 자리 찾기 · 순찰 가운데 하나를 한다</summary>
     public override EBehaviorStatus OnUpdate(BehaviorTreeRunner runner)
     {
         if (BehaviorPatternChecks.TryGetActions(runner, out MonsterPatternActions actions) == false)

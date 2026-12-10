@@ -13,7 +13,7 @@ public readonly struct MonsterBoxDashSettings
     public readonly int BoxMinCells;
     /// <summary>자리 찾기가 찾는 박스까지의 가장 먼 거리(칸)다.</summary>
     public readonly int BoxMaxCells;
-    /// <summary>제자리에서 바라보는 방향의 범위와 예상 실점을 보이는 시간(초)이다.</summary>
+    /// <summary>돌진 방향으로 돌아서서 제자리에서 그 범위와 예상 실점을 보이는 시간(초)이다.</summary>
     public readonly float TelegraphSeconds;
     /// <summary>기본 칸 이동 속도에 곱할 돌진 속도 배율이다.</summary>
     public readonly float SpeedMultiplier;

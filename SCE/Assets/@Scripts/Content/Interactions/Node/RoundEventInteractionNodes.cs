@@ -135,12 +135,16 @@ public sealed class RoundMeteorShowerEffect : InteractionEffect, IInteractionNod
 /// 여러 가속 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
 /// </summary>
 [Serializable]
-[InteractionNode("RoundSpeedUp", "가속", "켜져 있는 동안 주기마다 가속 아이템이 없으면 라운드 영역에서 플레이어가 걸어서 갈 수 있는 빈 칸에 하나를 놓는다 — 플레이어가 그 칸에 도착하면 이동 속도 가중치가 오른다 (상한까지). 가속 중 벽 · 맵 끝 · 밀리지 않는 박스 쪽으로 가려 하면 기본 속도로 돌아간다. Latched 전용")]
+[InteractionNode("RoundSpeedUp", "가속", "켜져 있는 동안 주기마다 가속 아이템이 없으면 플레이어 둘레 놓는 범위 안에서 플레이어가 걸어서 갈 수 있는 빈 칸에 하나를 놓는다 — 플레이어가 그 칸에 도착하면 이동 속도 가중치가 오른다 (상한까지). 가속 중 벽 · 맵 끝 · 밀리지 않는 박스 쪽으로 가려 하면 기본 속도로 돌아간다. Latched 전용")]
 public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoadHook
 {
     [Tooltip("가속 아이템이 돌아오는 주기 — 초 주기 또는 걸음 주기. 차례가 왔을 때 아이템이 이미 있으면 그 차례는 건너뛴다")]
     [JsonProperty("period"), SerializeReference]
     public RoundEventPeriod Period = new SecondsPeriod { FirstSeconds = 5f, EverySeconds = 5f };
+
+    [Tooltip("가속 아이템을 놓는 범위 — 아이템 차례가 온 때 플레이어가 있는 칸 기준. 플레이어가 걸어서 갈 수 있는 빈 칸 가운데 하나를 골라 그 칸 가운데에 놓는다 (플레이어 칸 · 라운드 영역 밖은 빠지므로 반지름 0이면 놓이지 않는다)")]
+    [JsonProperty("spawnRange")]
+    public TileRange SpawnRange = new TileRange();
 
     [Tooltip("아이템 하나에 더하는 속도 가중치 — 이동 속도 = MoveSpeed (칸/초) × (기본 가중치 1 + 더한 가중치). MoveSpeed 6이면 0.2가 +1.2칸/초. 0보다 커야 한다")]
     [JsonProperty("speedWeightStep"), Min(0.01f)]
@@ -158,6 +162,7 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
     public void OnLoad(StateKeyRegistry stateKeys, string where, List<string> errors)
     {
         RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
+        RoundEventRuleChecks.Range(SpawnRange, $"{where}.spawnRange", errors);
         if (!(SpeedWeightStep > 0f) || float.IsInfinity(SpeedWeightStep))
             errors.Add($"{where}.speedWeightStep: 0보다 큰 유한한 값이어야 함 (현재 {SpeedWeightStep})");
         if (!(MaxSpeedWeightBonus > 0f) || float.IsInfinity(MaxSpeedWeightBonus))
@@ -168,7 +173,7 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
     /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
     public override void OnActivate(in InteractionContext ctx)
     {
-        Managers.Map?.RoundEvents.PushSpeedRule(this, Period, SpeedWeightStep, MaxSpeedWeightBonus);
+        Managers.Map?.RoundEvents.PushSpeedRule(this, Period, SpawnRange, SpeedWeightStep, MaxSpeedWeightBonus);
     }
 
     /// <summary>이 효과 인스턴스가 켠 가속 규칙을 끈다.</summary>

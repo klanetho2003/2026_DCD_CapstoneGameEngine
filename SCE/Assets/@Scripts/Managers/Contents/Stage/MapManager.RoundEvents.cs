@@ -56,14 +56,17 @@ public partial class MapManager
         private readonly struct SpeedRule
         {
             public readonly RoundEventPeriod Period;
+            /// <summary>아이템 차례가 온 때 플레이어가 있는 칸 기준으로 아이템을 놓는 범위다.</summary>
+            public readonly TileRange SpawnRange;
             /// <summary>아이템 하나에 더하는 속도 가중치다.</summary>
             public readonly float WeightStep;
             /// <summary>더한 가중치의 합 상한이다.</summary>
             public readonly float MaxWeightBonus;
 
-            public SpeedRule(RoundEventPeriod period, float weightStep, float maxWeightBonus)
+            public SpeedRule(RoundEventPeriod period, TileRange spawnRange, float weightStep, float maxWeightBonus)
             {
                 Period = period;
+                SpawnRange = spawnRange;
                 WeightStep = weightStep;
                 MaxWeightBonus = maxWeightBonus;
             }
@@ -195,12 +198,13 @@ public partial class MapManager
         /// <summary>token이 끌 때까지 가속 규칙을 켠다. 쓰는 규칙이 바뀌면 지난 차례는 건너뛰고 다음 차례부터 센다.</summary>
         /// <param name="token">켜고 끄는 주체다 (같은 참조로 RemoveSpeedRule을 부른다).</param>
         /// <param name="period">가속 아이템이 돌아오는 주기다.</param>
+        /// <param name="spawnRange">아이템 차례가 온 때 플레이어가 있는 칸 기준으로 아이템을 놓는 범위다.</param>
         /// <param name="weightStep">아이템 하나에 더하는 속도 가중치다.</param>
         /// <param name="maxWeightBonus">더한 가중치의 합 상한이다.</param>
-        public void PushSpeedRule(object token, RoundEventPeriod period, float weightStep, float maxWeightBonus)
+        public void PushSpeedRule(object token, RoundEventPeriod period, TileRange spawnRange, float weightStep, float maxWeightBonus)
         {
             object before = _speedRules.TopToken;
-            _speedRules.Push(token, new SpeedRule(period, weightStep, maxWeightBonus));
+            _speedRules.Push(token, new SpeedRule(period, spawnRange, weightStep, maxWeightBonus));
             if (!ReferenceEquals(before, _speedRules.TopToken))
                 OnSpeedRuleChanged();
         }
@@ -343,7 +347,7 @@ public partial class MapManager
             {
                 _speedTurn = NextTurn(speed.Period, _speedTurn, _now, _playerSteps);
                 if (!hadSpeedItem)
-                    SpawnSpeedItem(mover.CurrentCell);
+                    SpawnSpeedItem(speed, mover.CurrentCell);
             }
             if (_ballRules.TryPeek(out BallRule ball) && _ballCycleStarted && _playerSteps - _ballCycleSteps >= ball.Period.StepsOf(_ballTurn))
             {
@@ -398,7 +402,7 @@ public partial class MapManager
 
             CreatureMovement player = Managers.Object.PossessedTarget?.Movement;
             if (player != null && player.HasCell)
-                SpawnSpeedItem(player.CurrentCell);
+                SpawnSpeedItem(rule, player.CurrentCell);
         }
 
         /// <summary>시각 주기의 털실 차례 — 걸음 주기는 SecondsOf가 늘 PositiveInfinity라 여기서 오지 않는다. 털실이 이미 있으면 그 차례는 건너뛴다.</summary>
@@ -524,18 +528,24 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 가속 아이템을 놓는다 — 라운드 영역에서 플레이어가 걸어서 갈 수 있는 빈 칸 (IsFreeItemCell) 가운데 하나를 무작위로 고른다.
-        /// 고를 칸이 없으면 놓지 않는다. O(영역 칸 수 × (캐릭터 수 + 공 수)) — 플레이어 기준 거리 BFS 한 번
+        /// 가속 아이템을 놓는다 — 플레이어 칸 기준 놓는 범위 안에서 플레이어가 걸어서 갈 수 있는 빈 칸 (IsFreeItemCell) 가운데 하나를 무작위로 고른다
+        /// (플레이어 칸 · 라운드 영역 밖은 빠진다). 고를 칸이 없으면 놓지 않는다. O(격자 칸 수 + 범위 칸 수 × (캐릭터 수 + 공 수)) — 플레이어 기준 거리 BFS 한 번
         /// </summary>
-        /// <param name="playerCell">아이템 차례가 온 때 플레이어가 있는 칸이며 걸어서 갈 수 있는지의 기준이다.</param>
-        private void SpawnSpeedItem(Vector2Int playerCell)
+        /// <param name="rule">지금 쓰는 가속 규칙이다.</param>
+        /// <param name="playerCell">아이템 차례가 온 때 플레이어가 있는 칸이며 놓는 범위와 걸어서 갈 수 있는지의 기준이다.</param>
+        private void SpawnSpeedItem(SpeedRule rule, Vector2Int playerCell)
         {
             if (_map.Area == null)
                 return;
             _playerDistances.SetGoal(playerCell);
+            TileRange range = rule.SpawnRange;
             _candidates.Clear();
-            foreach (Vector2Int cell in _map.Area.Bounds.allPositionsWithin)
+            for (int y = -range.Radius; y <= range.Radius; y++)
+            for (int x = -range.Radius; x <= range.Radius; x++)
             {
+                if (!range.Contains(x, y))
+                    continue;
+                Vector2Int cell = playerCell + new Vector2Int(x, y);
                 if (IsFreeItemCell(cell) && _playerDistances.TryGetDistance(_map, cell, out _))
                     _candidates.Add(cell);
             }

@@ -43,6 +43,10 @@
             "firstSeconds": 5.0,
             "everySeconds": 5.0
           },
+          "spawnRange": {
+            "radius": 2,
+            "shape": "Square"
+          },
           "speedWeightStep": 0.2,
           "maxSpeedWeightBonus": 0.5
         }

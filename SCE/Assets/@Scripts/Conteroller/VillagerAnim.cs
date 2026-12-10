@@ -34,7 +34,8 @@ public class VillagerAnim : BaseCreatureAnim, IAnimationEventInvoker
     private Vector2 _lastMove = new Vector2(-999, -999);
 
     /// <summary>
-    /// 매 프레임 시선과 이동 벡터를 평가하여 Animator에 전달.
+    /// 매 프레임 방향키 입력으로 Idle · Locomotion을 고르고 이동 방향을 Animator에 전달한다 — 누르고 있으면 (칸에 도착한 뒤 멈춤 · 막힘 중에도) Locomotion,
+    /// 떼었거나 반대 방향끼리 상쇄되어 입력이 0이면 Idle이다. 실제로 한 칸을 가고 있는지는 보지 않는다.
     /// </summary>
     public void UpdateLocomotion()
     {
@@ -43,7 +44,8 @@ public class VillagerAnim : BaseCreatureAnim, IAnimationEventInvoker
             return;
 
         var villager = GetOwnerAsVillger;
-        Vector2 moveDir = villager.Movement.CacheMoveDirection;
+        // 지금 이동에 쓰는 상하좌우 방향키 입력이며 떼거나 상쇄되면 0이다.
+        Vector2 moveDir = villager.Movement.InputDirection;
         if (moveDir == Vector2.zero)
         {
             _animationHash.TryGetValue((int)EUserbleAnimState.Idle, out var hash);

@@ -25,6 +25,16 @@ public sealed class MonsterPatternActions
         None, Warning, Travel, Stop
     }
 
+    /// <summary>돌진 방향을 고른 이유 — 편집기 로그에 쓴다.</summary>
+    private enum EDashDirectionReason : byte
+    {
+        NoBlock,       // 상하좌우에 막힌 칸이 없어 바라보는 방향
+        AllBlocked,    // 네 면이 모두 막혀 바라보는 방향
+        AwayFromBlock, // 막힌 칸의 반대쪽
+        OpenSide,      // 막힌 칸의 반대쪽도 모두 막혀 (통로) 열린 쪽
+        AlignedBox,    // 바라보는 방향 일직선에 박스가 보여 그쪽 (박스 목표 돌진)
+    }
+
     /// <summary>앞 · 오른쪽 · 왼쪽 · 뒤 차례로 볼 방향의 수다.</summary>
     private const int RELATIVE_DIRECTION_COUNT = 4;
 
@@ -507,7 +517,7 @@ public sealed class MonsterPatternActions
 
     #region 돌진
     /// <summary>
-    /// 돌진을 시작한다 — 지금 시선 방향에 telegraphSeconds초 동안 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 간다.
+    /// 돌진을 시작한다 — 상하좌우의 막힌 칸을 피하는 방향 (ChooseDashDirection)으로 돌아서서 telegraphSeconds초 동안 화살표를 보인 뒤 cells칸을 speedMultiplier배 속도로 간다.
     /// 막히면 방향을 바꾸지 않고 남은 칸과 상관없이 그 자리에서 끝낸다 (StopBlockedDash). 끝나면 recoverySeconds 뒤에 다음 행동을 시작할 수 있다.
     /// </summary>
     /// <param name="cells">갈 칸 수다.</param>
@@ -516,7 +526,9 @@ public sealed class MonsterPatternActions
     /// <param name="recoverySeconds">돌진이 끝난 뒤 쉴 시간(초)이다.</param>
     public void BeginDash(int cells, float telegraphSeconds, float speedMultiplier, float recoverySeconds)
     {
-        _dashDirection = _stepper.Facing;
+        Vector2Int facingBefore = _stepper.Facing;
+        _dashDirection = ChooseDashDirection(_stepper.CurrentCell, out EDashDirectionReason reason);
+        _stepper.SetFacing(_dashDirection);
         _dashRemaining = cells;
         _dashSpeedMultiplier = speedMultiplier;
         _dashRecoverySeconds = recoverySeconds;
@@ -524,6 +536,7 @@ public sealed class MonsterPatternActions
         _dashReadyAt = Now + telegraphSeconds;
         _dashesInSegment++;
         _presentation.ShowDashArrow(_stepper.CurrentCell, _dashDirection);
+        LogDashBegin(reason, facingBefore);
     }
 
     /// <summary>돌진 갱신 — 예고가 끝났으면 화살표를 숨기고 한 칸 출발한다. 행동 잠금 · 이동 중 · 예고 중이면 기다린다. 돌진 중이 아니면 참.</summary>
@@ -577,21 +590,37 @@ public sealed class MonsterPatternActions
         _dash = DashPhase.None;
         _readyAt = Now + _dashRecoverySeconds;
     }
+
+    /// <summary>편집기 로그 — 돌진의 방향 · 고른 이유 · 바라보던 방향</summary>
+    /// <param name="reason">방향을 고른 이유다.</param>
+    /// <param name="facingBefore">돌아서기 전에 바라보던 방향이다.</param>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private void LogDashBegin(EDashDirectionReason reason, Vector2Int facingBefore)
+    {
+        LogPrinter.Log($"[돌진] {_owner.name} 방향 {_dashDirection} ({DashDirectionReasonText(reason)} · 바라보던 방향 {facingBefore})");
+    }
     #endregion
 
     #region 박스 목표 돌진
-    /// <summary>바라보는 방향으로 박스 목표 돌진의 예고를 시작한다 — 방향은 고르지 않는다. IsReady · IsBoxDashReady일 때 부른다.</summary>
+    /// <summary>
+    /// 박스 목표 돌진의 예고를 시작한다 — 바라보는 방향 일직선 BoxMinCells~BoxMaxCells칸에 박스가 보이면 (자리 찾기) 그쪽으로,
+    /// 아니면 상하좌우의 막힌 칸을 피하는 방향 (ChooseDashDirection)으로 돌아선다. 방향은 여기서 정하고 바뀌지 않는다. IsReady · IsBoxDashReady일 때 부른다.
+    /// </summary>
     /// <param name="settings">박스 목표 돌진 노드의 값이다.</param>
     public void BeginBoxDash(in MonsterBoxDashSettings settings)
     {
         _boxDashSettings = settings;
         _boxDash = BoxDashPhase.Warning;
-        _boxDashDirection = _stepper.Facing;
+        Vector2Int origin = _stepper.CurrentCell;
+        Vector2Int facingBefore = _stepper.Facing;
+        EDashDirectionReason reason = EDashDirectionReason.AlignedBox;
+        _boxDashDirection = IsAlignedBox(origin, facingBefore) ? facingBefore : ChooseDashDirection(origin, out reason);
+        _stepper.SetFacing(_boxDashDirection);
         _boxDashPhaseEndsAt = Now + settings.TelegraphSeconds;
         _dashesInSegment++;
         _escape.Reset();
         RefreshBoxDashWarning(true);
-        LogBoxDashBegin();
+        LogBoxDashBegin(reason, facingBefore);
         UISound.Play(Sfx.DashWarn); // 돌진 예고 시작
     }
 
@@ -660,6 +689,56 @@ public sealed class MonsterPatternActions
             2 => -right,
             _ => -facing,
         };
+    }
+
+    /// <summary>
+    /// 돌진 방향을 고른다 — origin의 상하좌우 가운데 막힌 칸 (벽 · 맵 밖 · 영역 밖 · 박스)이 있으면 막힌 칸의 반대 방향 가운데 열린 쪽을,
+    /// 반대 방향도 모두 막혔으면 (통로) 열린 방향 가운데 하나를 바라보는 방향에 가까운 차례 (앞 · 오른쪽 · 왼쪽 · 뒤)로 고른다.
+    /// 막힌 칸이 없거나 네 면이 모두 막혔으면 바라보는 방향이다. 캐릭터는 막힌 칸으로 보지 않는다. O(4)
+    /// </summary>
+    /// <param name="origin">돌진을 시작할 칸이다.</param>
+    /// <param name="reason">고른 이유이며 편집기 로그에 쓴다.</param>
+    private Vector2Int ChooseDashDirection(Vector2Int origin, out EDashDirectionReason reason)
+    {
+        Vector2Int facing = _stepper.Facing;
+        // blocked의 i번째 비트는 앞 · 오른쪽 · 왼쪽 · 뒤 차례의 i번째 방향 칸이 막혔는지다.
+        int blocked = 0;
+        for (int i = 0; i < RELATIVE_DIRECTION_COUNT; i++)
+        {
+            if (_map.GetPatternBlock(origin + RelativeDirection(facing, i)) != EPatternCellBlock.None)
+                blocked |= 1 << i;
+        }
+        if (blocked == 0)
+        {
+            reason = EDashDirectionReason.NoBlock;
+            return facing;
+        }
+        // i번째 방향의 반대는 RELATIVE_DIRECTION_COUNT - 1 - i번째다 (앞 ↔ 뒤, 오른쪽 ↔ 왼쪽).
+        for (int i = 0; i < RELATIVE_DIRECTION_COUNT; i++)
+        {
+            if ((blocked & (1 << i)) == 0 && (blocked & (1 << (RELATIVE_DIRECTION_COUNT - 1 - i))) != 0)
+            {
+                reason = EDashDirectionReason.AwayFromBlock;
+                return RelativeDirection(facing, i);
+            }
+        }
+        for (int i = 0; i < RELATIVE_DIRECTION_COUNT; i++)
+        {
+            if ((blocked & (1 << i)) == 0)
+            {
+                reason = EDashDirectionReason.OpenSide;
+                return RelativeDirection(facing, i);
+            }
+        }
+        // 네 면이 모두 막혔다.
+        reason = EDashDirectionReason.AllBlocked;
+        return facing;
+    }
+
+    /// <summary>origin에서 direction으로 BoxMinCells~BoxMaxCells칸 앞에 벽 없이 박스가 보이는지 — 자리 찾기 (TryFindAlignedBox)와 같은 판정이다. O(BoxMaxCells)</summary>
+    private bool IsAlignedBox(Vector2Int origin, Vector2Int direction)
+    {
+        return MonsterDashRange.BoxDistance(_map, origin, direction, _boxDashSettings.BoxMaxCells) >= _boxDashSettings.BoxMinCells;
     }
 
     /// <summary>origin에서 앞 · 오른쪽 · 왼쪽 · 뒤 가운데 BoxMinCells~BoxMaxCells칸 앞에 벽 없이 박스가 있는 방향을 고른다 — 박스가 가까운 쪽, 같으면 앞 · 오른쪽 · 왼쪽 · 뒤 차례. O(4 × BoxMaxCells)</summary>
@@ -780,11 +859,26 @@ public sealed class MonsterPatternActions
         UISound.Play(reason == "박스" ? Sfx.DashCrash : Sfx.Hit); // 박스에 막힘 = 쾅, 벽 · 맵 끝 = 부딪힘
     }
 
-    /// <summary>편집기 로그 — 예고를 시작한 돌진의 방향 (바라보는 방향) · 예상 실점</summary>
+    /// <summary>편집기 로그 — 예고를 시작한 돌진의 방향 · 고른 이유 · 바라보던 방향 · 예상 실점</summary>
+    /// <param name="reason">방향을 고른 이유다.</param>
+    /// <param name="facingBefore">돌아서기 전에 바라보던 방향이다.</param>
     [System.Diagnostics.Conditional("UNITY_EDITOR")]
-    private void LogBoxDashBegin()
+    private void LogBoxDashBegin(EDashDirectionReason reason, Vector2Int facingBefore)
     {
-        LogPrinter.Log($"[박스 돌진] {_owner.name} 바라보는 방향 {_boxDashDirection} | 예상 실점 {_boxDashShownLoss}");
+        LogPrinter.Log($"[박스 돌진] {_owner.name} 방향 {_boxDashDirection} ({DashDirectionReasonText(reason)} · 바라보던 방향 {facingBefore}) | 예상 실점 {_boxDashShownLoss}");
+    }
+
+    /// <summary>편집기 로그에 쓸, 돌진 방향을 고른 이유의 글이다.</summary>
+    private static string DashDirectionReasonText(EDashDirectionReason reason)
+    {
+        return reason switch
+        {
+            EDashDirectionReason.AlignedBox => "박스가 보임",
+            EDashDirectionReason.AwayFromBlock => "막힌 칸의 반대쪽",
+            EDashDirectionReason.OpenSide => "반대쪽도 막혀 열린 쪽",
+            EDashDirectionReason.AllBlocked => "네 면이 막혀 바라보는 방향",
+            _ => "막힌 칸 없음",
+        };
     }
 
     /// <summary>편집기 로그 — 자리 찾기로 일직선에 박스가 보이는 칸에 닿아 그 박스 쪽으로 돌아섰다</summary>
