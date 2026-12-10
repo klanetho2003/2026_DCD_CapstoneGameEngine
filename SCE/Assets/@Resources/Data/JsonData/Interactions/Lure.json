@@ -19,7 +19,8 @@
       ],
       "effects": [
         {
-          "type": "DeactivateLure"
+          "type": "DeactivateLure",
+          "stunSeconds": 3.0
         }
       ]
     }

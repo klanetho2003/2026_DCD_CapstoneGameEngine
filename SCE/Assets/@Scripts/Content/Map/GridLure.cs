@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 유인 객체의 활성 상태와 그림, 몬스터가 따라갈 거리 지도. 상호작용 보유자(유인 NPC)에 붙인다 — 짝 버튼의 Set(유인 켜기)이 Activate를, 자기 Set(유인 끄기)이 Deactivate를 부른다.
 /// 켜지는 순간 있던 모든 몬스터가 이 칸으로 한 칸씩 걸어오고 (MonsterLureFollower), 꺼지면 이 객체로 오던 몬스터는 모두 원래 행동 트리로 돌아간다.
-/// 라운드가 바뀌면 꺼진 상태로 돌아간다.
+/// 켤 때 사라짐 시간을 받았으면 그만큼 (라운드 시간) 뒤 저절로 꺼진다 — 적이 도착해 끈 것과 같은 소멸 연출이다. 라운드가 바뀌면 꺼진 상태로 돌아간다.
 /// 그림(SpriteRenderer)과 등장 · 소멸 연출(BoxAppearFx)은 자식 Visual에 둔다 — 연출이 그림만 움직여 칸 계산 · 충돌체는 흔들리지 않는다.
 /// </summary>
 [DisallowMultipleComponent]
@@ -28,6 +28,10 @@ public sealed class GridLure : MonoBehaviour
     private Action _onRoundChanged;
     /// <summary>이 객체의 칸까지 몬스터가 따라갈 거리 지도다.</summary>
     private readonly TileDistanceField _field = new TileDistanceField();
+    /// <summary>사라질 시각을 재는 라운드 시계이며 비활성화 중 전역 매니저를 다시 만들지 않도록 보관한다.</summary>
+    private StageManager _stage;
+    /// <summary>저절로 꺼질 라운드 시각(초)이며 저절로 꺼지지 않으면 음수다.</summary>
+    private float _despawnAt = -1f;
 
     /// <summary>켜져 있는 유인 객체 수다. 하나라도 켜져 있는 동안 츄르 테마를 반복한다.</summary>
     private static int s_activeCount;
@@ -66,9 +70,21 @@ public sealed class GridLure : MonoBehaviour
     {
         _map = Managers.Map;
         _objects = Managers.Object;
+        _stage = Managers.Stage;
         _map.RoundChanged += _onRoundChanged;
         IsActive = false;
+        _despawnAt = -1f;
         ResetVisual();
+    }
+
+    /// <summary>켜진 뒤 정한 시간 (라운드 시간)이 지나면 저절로 끈다. 기다리는 사라짐이 없으면 비교 한 번으로 끝난다.</summary>
+    private void Update()
+    {
+        if (_despawnAt < 0f || _stage == null || _stage.RoundElapsedSeconds < _despawnAt)
+            return;
+        _despawnAt = -1f;
+        LogPrinter.Log($"[유인] {name} 시간이 다 되어 사라짐");
+        Deactivate();
     }
 
     /// <summary>디스폰 시 따라오던 몬스터를 놓아주고 연출 없이 꺼진 모습으로 돌린 뒤 구독을 해제한다. 보관한 매니저만 쓴다.</summary>
@@ -79,8 +95,9 @@ public sealed class GridLure : MonoBehaviour
             _map.RoundChanged -= _onRoundChanged;
     }
 
-    /// <summary>켠다 — 지금 있는 모든 몬스터가 이 칸으로 오기 시작한다. 이미 켜졌으면 아무 일도 없다. O(몬스터 수)</summary>
-    public void Activate()
+    /// <summary>켠다 — 지금 있는 모든 몬스터가 이 칸으로 오기 시작한다. 이미 켜졌으면 아무 일도 없다 (사라질 시각도 그대로). O(몬스터 수)</summary>
+    /// <param name="despawnSeconds">0보다 크면 지금부터 그만큼 (라운드 시간) 뒤 저절로 꺼진다. 0이면 적이 도착하거나 라운드가 바뀔 때까지 켜져 있다.</param>
+    public void Activate(float despawnSeconds = 0f)
     {
         if (IsActive || _map == null || !_map.IsLoaded)
             return;
@@ -88,6 +105,7 @@ public sealed class GridLure : MonoBehaviour
         if (!_field.TryGetDistance(_map, Cell, out _))
             LogPrinter.LogWarning($"[GridLure] '{name}' — 유인 칸 {Cell}에 갈 수 없어 몬스터가 오지 않음 (벽 · 박스 · 라운드 영역 확인)");
         IsActive = true;
+        _despawnAt = despawnSeconds > 0f && _stage != null ? _stage.RoundElapsedSeconds + despawnSeconds : -1f;
         ApplySprite();
         // 그림: 문양 → 박스로 바꾼 뒤 아래 변을 고정한 채 솟아오르는 등장 연출
         if (_fx != null)
@@ -105,7 +123,7 @@ public sealed class GridLure : MonoBehaviour
     }
 
     /// <summary>
-    /// 끈다 (적이 유인 칸에 도착) — 이 객체로 오던 몬스터는 모두 원래 행동 트리로 돌아간다. 이미 꺼졌으면 아무 일도 없다. O(몬스터 수)
+    /// 끈다 (적이 유인 칸에 도착하거나 사라질 시각이 됨) — 이 객체로 오던 몬스터는 모두 원래 행동 트리로 돌아간다. 이미 꺼졌으면 아무 일도 없다. O(몬스터 수)
     /// 박스는 소멸 지연(BoxAppearFx의 최솟값~최댓값) 뒤 사라지고, 라운드가 바뀌거나 다시 켜질 때까지 숨겨진다.
     /// </summary>
     public void Deactivate()
@@ -125,9 +143,10 @@ public sealed class GridLure : MonoBehaviour
         ResetVisual();
     }
 
-    /// <summary>켜진 상태를 끄고 테마와 따라오던 몬스터를 정리한다. 이미 꺼져 있었으면 거짓이다. O(몬스터 수)</summary>
+    /// <summary>켜진 상태를 끄고 기다리던 사라짐 · 테마 · 따라오던 몬스터를 정리한다. 이미 꺼져 있었으면 거짓이다. O(몬스터 수)</summary>
     private bool TurnOff()
     {
+        _despawnAt = -1f;
         if (!IsActive)
             return false;
         IsActive = false;

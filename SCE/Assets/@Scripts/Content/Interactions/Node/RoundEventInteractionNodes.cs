@@ -184,7 +184,7 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
 /// 여러 공 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
 /// </summary>
 [Serializable]
-[InteractionNode("RoundBall", "공", "켜져 있는 동안 라운드 시작 뒤 startSeconds부터 생성 주기를 시작해, 주기마다 지정 위치 (월드 좌표)가 든 칸마다 그 칸이 비어 있으면 (공 · 박스 · 캐릭터 · 털실 · 가속 아이템이 없으면) 칸 가운데에 공을 하나 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 공이 생길 지정 칸에 띄운다. 멈춘 공 칸에 플레이어 · 몬스터가 도착하면 공이 그 이동 방향으로 굴러간다 — 속도는 도착한 한 칸의 속도 × speedMultiplier. 굴러가다 앞 칸이 박스면 그 차례는 제자리에서 오른쪽으로 꺾고, 벽 · 맵 끝 · 영역 밖이면 사라진다. 굴러가는 공이 들어간 칸의 플레이어 · 몬스터는 움직이지 못한다 (기절). Latched 전용")]
+[InteractionNode("RoundBall", "공", "켜져 있는 동안 라운드 시작 뒤 startSeconds부터 생성 주기를 시작해, 주기마다 지정 위치 (월드 좌표)가 든 칸마다 그 칸이 비어 있으면 (공 · 박스 · 캐릭터 · 털실 · 가속 아이템이 없으면) 칸 가운데에 공을 하나 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 공이 생길 지정 칸에 띄운다. 멈춘 공 칸에 플레이어가 도착하면 공이 그 이동 방향으로 굴러간다 — 속도는 도착한 한 칸의 속도 × speedMultiplier. 굴러가다 앞 칸이 박스면 그 차례는 제자리에서 오른쪽으로 꺾고, 벽 · 맵 끝 · 영역 밖이면 사라진다. 굴러가는 공과 같은 칸이 된 플레이어 · 몬스터는 움직이지 못한다 (기절). 몬스터와 같은 칸이 되면 공은 사라진다 (멈춘 공도 — 몬스터는 공을 차지 않는다). Latched 전용")]
 public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHook
 {
     [Tooltip("생성 주기 시작 (초) — 라운드 시작 뒤 이 초가 지나야 생성 주기를 시작한다. 그 전에는 남은 초도 띄우지 않고 공도 놓지 않는다. 주기의 차례는 이때부터 센다 (시작 10초 · 초 주기 7 · 7이면 10초부터 7 → 1을 띄우고 17초에 처음 놓는다). 걸음 주기면 이때부터 걸음을 센다. 0 이상")]
@@ -199,7 +199,7 @@ public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHoo
     [JsonProperty("positions")]
     public List<WorldPoint> Positions = new List<WorldPoint>();
 
-    [Tooltip("공 속도 배율 — 굴러가는 속도 = 멈춘 공 칸에 도착한 플레이어 · 몬스터가 방금 간 한 칸의 속도 × 이 값 (6칸/초로 도착했으면 1.5배는 9칸/초). 0보다 커야 한다")]
+    [Tooltip("공 속도 배율 — 굴러가는 속도 = 멈춘 공 칸에 도착한 플레이어가 방금 간 한 칸의 속도 × 이 값 (6칸/초로 도착했으면 1.5배는 9칸/초). 0보다 커야 한다")]
     [JsonProperty("speedMultiplier"), Min(0.01f)]
     public float SpeedMultiplier = 1.5f;
 
@@ -207,7 +207,7 @@ public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHoo
     [JsonProperty("playerStunSeconds"), Min(0f)]
     public float PlayerStunSeconds = 2f;
 
-    [Tooltip("굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간 (초) — 0이면 기절시키지 않는다")]
+    [Tooltip("굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간 (초) — 그 뒤 공은 사라진다. 0이면 기절시키지 않고 공만 사라진다")]
     [JsonProperty("monsterStunSeconds"), Min(0f)]
     public float MonsterStunSeconds = 5f;
 

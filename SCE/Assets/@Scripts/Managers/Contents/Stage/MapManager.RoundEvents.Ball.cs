@@ -27,11 +27,11 @@ public partial class MapManager
             public readonly RoundEventPeriod Period;
             /// <summary>공이 생기는 월드 좌표 목록이며 좌표가 든 칸에 놓는다.</summary>
             public readonly IReadOnlyList<WorldPoint> Positions;
-            /// <summary>공 칸에 도착한 캐릭터가 방금 간 한 칸의 속도에 곱해 굴러가는 속도로 쓰는 배율이다.</summary>
+            /// <summary>멈춘 공 칸에 도착한 플레이어가 방금 간 한 칸의 속도에 곱해 굴러가는 속도로 쓰는 배율이다.</summary>
             public readonly float SpeedMultiplier;
             /// <summary>굴러가는 공과 같은 칸이 된 플레이어가 움직이지 못하는 시간(초)이다.</summary>
             public readonly float PlayerStunSeconds;
-            /// <summary>굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다.</summary>
+            /// <summary>굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다 — 그 뒤 공은 사라진다.</summary>
             public readonly float MonsterStunSeconds;
 
             public BallRule(float startSeconds, RoundEventPeriod period, IReadOnlyList<WorldPoint> positions, float speedMultiplier,
@@ -48,7 +48,7 @@ public partial class MapManager
 
         /// <summary>
         /// 놓인 공 하나 — 멈춤(idle)이면 Cell에 머물고, 굴러감(move)이면 차례마다 Direction으로 한 칸 가거나 (앞 칸이 박스면) 제자리에서 오른쪽으로 꺾는다.
-        /// 차례 하나의 길이는 칸 한 변 ÷ 속도다. 거둔 공은 풀에 두고 다시 쓴다.
+        /// 차례 하나의 길이는 칸 한 변 ÷ 속도다. 몬스터와 같은 칸이 되면 (멈춤 · 굴러감 모두) 사라진다. 거둔 공은 풀에 두고 다시 쓴다.
         /// </summary>
         private sealed class Ball
         {
@@ -96,9 +96,9 @@ public partial class MapManager
         /// <param name="startSeconds">라운드 시작 뒤 생성 주기를 시작하는 시각(초)이다.</param>
         /// <param name="period">공이 생기는 주기이며 차례는 생성 주기가 시작된 때부터 센다.</param>
         /// <param name="positions">공이 생기는 월드 좌표 목록이며 좌표가 든 칸에 놓는다.</param>
-        /// <param name="speedMultiplier">공 칸에 도착한 캐릭터가 방금 간 한 칸의 속도에 곱해 굴러가는 속도로 쓰는 배율이다.</param>
+        /// <param name="speedMultiplier">멈춘 공 칸에 도착한 플레이어가 방금 간 한 칸의 속도에 곱해 굴러가는 속도로 쓰는 배율이다.</param>
         /// <param name="playerStunSeconds">굴러가는 공과 같은 칸이 된 플레이어가 움직이지 못하는 시간(초)이다.</param>
-        /// <param name="monsterStunSeconds">굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다.</param>
+        /// <param name="monsterStunSeconds">굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다 — 그 뒤 공은 사라진다.</param>
         public void PushBallRule(object token, float startSeconds, RoundEventPeriod period, IReadOnlyList<WorldPoint> positions,
             float speedMultiplier, float playerStunSeconds, float monsterStunSeconds)
         {
@@ -147,12 +147,13 @@ public partial class MapManager
         #endregion
 
         /// <summary>
-        /// 생성 주기 시작 · 시각 주기의 공 차례 · 남은 초 알림 · 굴러가는 공을 갱신한다. 차례는 생성 주기가 시작된 때부터의 시간 · 걸음으로 센다.
+        /// 몬스터가 서 있는 칸의 공을 거둔 뒤, 생성 주기 시작 · 시각 주기의 공 차례 · 남은 초 알림 · 굴러가는 공을 갱신한다. 차례는 생성 주기가 시작된 때부터의 시간 · 걸음으로 센다.
         /// 걸음 주기의 차례는 OnArrival에서 본다.
         /// </summary>
         /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
         private void TickBalls(float elapsed)
         {
+            MeetMonstersOnBalls();
             if (_ballRules.TryPeek(out BallRule rule))
             {
                 if (!_ballCycleStarted && elapsed >= rule.StartSeconds)
@@ -281,8 +282,9 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 플레이어 · 몬스터가 한 칸을 걸어 도착했다 — 그 칸의 멈춘 공이면 그 이동 방향으로 찬다 (속도는 방금 간 한 칸의 속도 × 규칙의 배율).
-        /// 그 칸에서 떠나온 칸 쪽으로 굴러가는 중인 공이면 서로 마주 보고 지나친 것이라 기절한다 — 공이 칸에 들어갈 때의 닿음은 ArriveBall이 본다. O(공 수)
+        /// 플레이어 · 몬스터가 한 칸을 걸어 도착했다. 몬스터면 그 칸의 공이 모두 사라진다 (MeetMonster).
+        /// 플레이어면 그 칸의 멈춘 공을 그 이동 방향으로 찬다 (속도는 방금 간 한 칸의 속도 × 규칙의 배율). 그 칸에서 떠나온 칸 쪽으로 굴러가는 중인 공이면 서로 마주 보고 지나친 것이라 기절한다.
+        /// 공이 칸에 들어갈 때의 닿음은 ArriveBall이 본다. O(공 수)
         /// </summary>
         /// <param name="mover">방금 도착한 이동 주체다.</param>
         /// <param name="isPlayer">mover가 지금 조종하는 플레이어인지 나타낸다.</param>
@@ -290,9 +292,15 @@ public partial class MapManager
         /// <param name="stepSpeed">방금 간 한 칸의 속도(월드 단위/초)다.</param>
         private void TouchBalls(CreatureMovement mover, bool isPlayer, Vector2Int fromCell, float stepSpeed)
         {
-            if (_balls.Count == 0 || (!isPlayer && mover.Monster == null))
+            if (_balls.Count == 0)
                 return;
             Vector2Int cell = mover.CurrentCell;
+            if (!isPlayer)
+            {
+                if (mover.Monster != null)
+                    MeetMonster(cell, mover);
+                return;
+            }
             Vector2Int direction = cell - fromCell;
             for (int i = _balls.Count - 1; i >= 0; i--)
             {
@@ -312,9 +320,42 @@ public partial class MapManager
             }
         }
 
+        /// <summary>몬스터가 cell에 도착했다 — 그 칸의 공은 모두 사라지며 (멈춘 공도 차지 않는다), 굴러가던 공이면 몬스터를 먼저 기절시킨다. O(공 수)</summary>
+        /// <param name="cell">몬스터가 도착한 칸이다.</param>
+        /// <param name="monster">방금 도착한 몬스터의 이동 주체다.</param>
+        private void MeetMonster(Vector2Int cell, CreatureMovement monster)
+        {
+            // 거꾸로 돈다 — 사라진 공 자리에는 이미 본 맨 뒤 공이 온다.
+            for (int i = _balls.Count - 1; i >= 0; i--)
+            {
+                Ball ball = _balls[i];
+                if (ball.Cell != cell)
+                    continue;
+                if (ball.IsRolling)
+                    HitByBall(ball, monster, false);
+                LogPrinter.Log($"[공] 사라짐 {ball.Cell} — 몬스터와 같은 칸");
+                RemoveBall(i);
+            }
+        }
+
+        /// <summary>
+        /// 걸어서 도착하지 않고 공 칸에 놓인 몬스터 (스폰 · 분열 · 옮겨 놓기)도 같은 칸이 된 것으로 본다 — 몬스터가 서 있는 칸마다 MeetMonster를 부른다.
+        /// 걸어서 도착한 몬스터는 도착할 때 이미 거뒀으므로 보통은 아무 일도 없다. O(캐릭터 수 × 공 수)
+        /// </summary>
+        private void MeetMonstersOnBalls()
+        {
+            if (_balls.Count == 0)
+                return;
+            foreach (CreatureMovement mover in _map._occupants.Values)
+            {
+                if (mover != null && mover.CanOccupyCell && mover.Monster != null)
+                    MeetMonster(mover.CurrentCell, mover);
+            }
+        }
+
         /// <summary>멈춘 공을 찬다 — 굴러감으로 바꾸고 첫 차례를 지금 시작한다 (앞 칸이 벽이면 바로 사라진다).</summary>
         /// <param name="index">찰 공의 목록 위치다.</param>
-        /// <param name="kicker">공 칸에 도착한 이동 주체다 (기록용).</param>
+        /// <param name="kicker">공 칸에 도착한 플레이어의 이동 주체다 (기록용).</param>
         /// <param name="direction">kicker가 방금 간 한 칸 방향이며 굴러가는 방향이다.</param>
         /// <param name="speed">굴러가는 속도(월드 단위/초)이며 0보다 크다.</param>
         private void KickBall(int index, CreatureMovement kicker, Vector2Int direction, float speed)
@@ -330,7 +371,7 @@ public partial class MapManager
 
         /// <summary>
         /// 굴러가는 공을 elapsed까지 진행한다 — 끝난 차례마다 (한 칸 갔으면 도착 처리 후) 다음 차례를 그 끝 시각에 시작하고, 표시를 지금 위치로 옮긴다.
-        /// O(이번 갱신에 끝난 차례 수 × 캐릭터 수)
+        /// 도착한 칸에서 몬스터와 같은 칸이 되면 거둔다. O(이번 갱신에 끝난 차례 수 × 캐릭터 수)
         /// </summary>
         /// <param name="index">진행할 공의 목록 위치다.</param>
         /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
@@ -340,8 +381,11 @@ public partial class MapManager
             int slots = 0;
             while (elapsed >= ball.SlotStartedAt + ball.SlotSeconds)
             {
-                if (ball.IsStepping)
-                    ArriveBall(ball);
+                if (ball.IsStepping && !ArriveBall(ball))
+                {
+                    RemoveBall(index); // 몬스터와 같은 칸이 되어 사라진다
+                    return;
+                }
                 // 차례가 너무 많이 밀렸으면 (디버그 시간 건너뛰기) 나머지는 버리고 지금부터 센다.
                 float startAt = ++slots < MaxBallSlotsPerTick ? ball.SlotStartedAt + ball.SlotSeconds : elapsed;
                 if (!BeginBallSlot(index, startAt))
@@ -381,11 +425,12 @@ public partial class MapManager
 
         /// <summary>
         /// 굴러가는 공이 다음 칸에 도착했다 — 그 칸에 서 있거나 (떠나는 중 포함) 그 칸으로 오는 중인 플레이어 · 몬스터를 기절시킨다.
-        /// 공 뒤에서 같은 방향으로 따라 들어오는 중인 것은 빼므로, 찬 캐릭터가 계속 걸어도 자기 공에 맞지 않는다.
+        /// 플레이어는 공 뒤에서 같은 방향으로 따라 들어오는 중이면 빼므로, 찬 플레이어가 계속 걸어도 자기 공에 맞지 않는다 (몬스터는 따라 들어오는 중이어도 닿는다).
+        /// 몬스터와 같은 칸이 되었으면 거짓을 돌려준다 — 부르는 쪽이 공을 거둔다.
         /// 표시는 굴러가는 방향 쪽으로 4분의 1바퀴 돈다 (오른쪽 · 아래면 시계 방향). O(캐릭터 수)
         /// </summary>
         /// <param name="ball">도착한 굴러가는 공이다.</param>
-        private void ArriveBall(Ball ball)
+        private bool ArriveBall(Ball ball)
         {
             ball.Cell += ball.Direction;
             ball.IsStepping = false;
@@ -397,15 +442,27 @@ public partial class MapManager
             CreatureMovement player = Managers.Object.PossessedTarget?.Movement;
             foreach (CreatureMovement mover in _map._occupants.Values)
             {
-                if (mover == null || !mover.CanOccupyCell || (mover != player && mover.Monster == null))
+                if (mover == null || !mover.CanOccupyCell)
+                    continue;
+                // isMonster는 조종 중인 플레이어가 아닌 몬스터인지다 — 플레이어도 몬스터도 아니면 닿지 않는다.
+                bool isMonster = mover != player && mover.Monster != null;
+                if (mover != player && !isMonster)
                     continue;
                 if (mover.CurrentCell == ball.Cell || (mover.IsMoving && !mover.IsReturning && mover.TargetCell == ball.Cell &&
-                    mover.TargetCell - mover.CurrentCell != ball.Direction))
+                    (isMonster || mover.TargetCell - mover.CurrentCell != ball.Direction)))
                     _hitMovers.Add(mover);
             }
+            // metMonster는 이번 칸에서 몬스터와 같은 칸이 되었는지다.
+            bool metMonster = false;
             foreach (CreatureMovement mover in _hitMovers)
+            {
                 HitByBall(ball, mover, mover == player);
+                metMonster |= mover != player;
+            }
             _hitMovers.Clear();
+            if (metMonster)
+                LogPrinter.Log($"[공] 사라짐 {ball.Cell} — 몬스터와 같은 칸");
+            return !metMonster;
         }
 
         /// <summary>굴러가는 공이 플레이어 · 몬스터를 기절시킨다 — 공이 지금 칸에 있는 동안 같은 주체는 한 번만. 기절 시간은 지금 규칙의 플레이어 · 몬스터 값이다.</summary>

@@ -120,7 +120,7 @@ public partial class MonsterMovementIntegrationTests
         Assert.AreEqual(new Vector2Int(1, 1), player.Movement.CurrentCell);
     }
 
-    /// <summary>밀기 도중 들어온 새 방향은 현재 밀기를 마친 다음 일반 이동에서 사용하는지 확인한다.</summary>
+    /// <summary>밀기 도중 들어온 새 방향은 밀기로 도착한 뒤 멈춤 (Villager.ARRIVAL_PAUSE_SECONDS)이 끝나면 키를 뗐어도 그쪽 (바라보는 방향)으로 한 칸 가는 데 쓰는지 확인한다.</summary>
     [Test]
     public void BoxPush_ResumesLatestDirectionAfterFinishing()
     {
@@ -134,10 +134,13 @@ public partial class MonsterMovementIntegrationTests
         player.Move(Vector2.up);
         TickBoxPush(12);
         player.Move(Vector2.zero);
-        TickBoxPush(50);
+        // 밀기로 (1, 1)에 도착한 뒤 멈춤 중이라 위쪽 칸이 비어 있어도 아직 출발하지 않는다.
+        Assert.AreEqual(new Vector2Int(1, 1), player.Movement.CurrentCell);
+        Assert.IsTrue(player.Movement.IsArrivalPaused);
+        Assert.IsFalse(player.Movement.IsMoving);
+        TickBoxPush(28);
         Assert.AreEqual(new Vector2Int(2, 1), box.CurrentCell);
-        Assert.AreEqual(1, player.Movement.CurrentCell.x);
-        Assert.Greater(player.Movement.CurrentCell.y, 1);
+        Assert.AreEqual(new Vector2Int(1, 2), player.Movement.CurrentCell);
         Assert.IsFalse(player.Movement.IsMoving);
     }
 

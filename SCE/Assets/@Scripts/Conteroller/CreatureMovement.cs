@@ -8,6 +8,9 @@ public class CreatureMovement : InitBase
     /// <summary>목적지에 도착했다고 판단할 수 있는 최대 위치 오차다.</summary>
     private const float POSITION_EPSILON = 0.001f;
 
+    /// <summary>도착 뒤 멈춤이 끝났다고 볼 남은 시간의 오차(초)다 — 물리 갱신 간격을 여러 번 빼며 생기는 부동소수 오차를 흡수한다.</summary>
+    private const float ARRIVAL_PAUSE_EPSILON = 0.0001f;
+
     /// <summary>이동 속도와 애니메이션용 이동 방향을 제공하는 소유 캐릭터다.</summary>
     private IMovable _owner;
 
@@ -38,8 +41,14 @@ public class CreatureMovement : InitBase
     /// <summary>현재 목적지에 실제로 도착한 뒤 한 번 실행할 완료 콜백이다.</summary>
     private Action _onComplete;
 
-    /// <summary>일반 입력에 의한 이동인지 나타내며, 입력 유지 시 연속 이동을 허용한다.</summary>
+    /// <summary>일반 입력에 의한 이동인지 나타내며, 입력 유지 시 (조종 중인 플레이어는 키를 떼도 바라보는 방향으로) 연속 이동을 허용한다.</summary>
     private bool _isInputDriven;
+
+    /// <summary>플레이어 캐릭터가 마지막으로 누른 네 방향이며 바라보는 방향이다 — 키를 떼도 남고, 이동을 모두 멈출 때 (ClearMovement) 0이 된다.</summary>
+    private Vector2 _facingDirection;
+
+    /// <summary>플레이어 캐릭터가 한 칸에 도착한 뒤 다음 한 칸을 출발하지 못하는 남은 시간(초)이다 — 도착하면 Villager.ARRIVAL_PAUSE_SECONDS로 정하고 물리 갱신마다 줄인다.</summary>
+    private float _arrivalPauseRemaining;
 
     /// <summary>소유자 등록 시 연결한 맵이며 비활성화 중 전역 매니저를 다시 만들지 않도록 보관한다.</summary>
     private MapManager _map;
@@ -49,6 +58,16 @@ public class CreatureMovement : InitBase
 
     /// <summary>네 방향으로 보정된 현재 입력이며 방향키를 떼면 0으로 돌아간다.</summary>
     public Vector2 InputDirection => _inputDirection;
+
+    /// <summary>
+    /// 다음 일반 한 칸의 방향이다 — 누르고 있는 방향이며, 키를 뗐으면 조종 중인 플레이어는 바라보는 방향이다 (도착 뒤 멈춤이 끝나면 그쪽으로 간다).
+    /// 조종하지 않는 캐릭터는 키를 떼면 0이다. 박스 밀기도 이 방향으로 민다.
+    /// </summary>
+    public Vector2 StepDirection => _inputDirection != Vector2.zero ? _inputDirection
+        : IsControlledPlayer ? _facingDirection : Vector2.zero;
+
+    /// <summary>플레이어 캐릭터가 한 칸에 도착한 뒤 멈춰 있는 중이라 일반 한 칸 · 박스 밀기를 시작하지 않는지 나타낸다.</summary>
+    public bool IsArrivalPaused => _arrivalPauseRemaining > ARRIVAL_PAUSE_EPSILON;
 
     /// <summary>실제 도착을 완료하여 현재 선점하고 있는 타일이다.</summary>
     private Vector2Int _currentCell;
@@ -85,6 +104,9 @@ public class CreatureMovement : InitBase
 
     /// <summary>선점 쪽 분류다 — 플레이어 쪽과 몬스터 쪽은 같은 칸에 함께 있을 수 있어 같은 쪽끼리만 서로 막고, 플레이어는 목적지를 양보하지 않는다 (MapManager).</summary>
     public bool IsPlayerControlled => _owner is Villager;
+
+    /// <summary>지금 조종 중인 (빙의된) 플레이어 캐릭터인지 나타낸다 — 키를 떼도 바라보는 방향으로 가는 것은 이 캐릭터뿐이다.</summary>
+    private bool IsControlledPlayer => _owner is Villager villager && villager.IsPossessed;
 
     /// <summary>점령에 사용할 진영이며 플레이어와 몬스터가 아닌 이동 주체는 중립이다.</summary>
     public TileOwner TerritoryOwner => _owner is Villager ? TileOwner.Player :
@@ -183,8 +205,8 @@ public class CreatureMovement : InitBase
         }
     }
 
-    /// <summary>4방향 입력을 저장하고 정지 중이면 다음 한 칸 이동을 요청한다.</summary>
-    /// <param name="direction">원본 입력 방향이며, 0은 이번 이동 완료 후 정지를 의미한다.</param>
+    /// <summary>4방향 입력을 저장하고 정지 중이면 다음 한 칸 이동을 요청한다. 플레이어 캐릭터는 누른 방향을 바라보는 방향으로 남긴다.</summary>
+    /// <param name="direction">원본 입력 방향이며, 0이면 키를 뗀 것이다 — 조종 중인 플레이어는 바라보는 방향으로 계속 가고, 그 밖은 이번 한 칸을 마치고 멈춘다.</param>
     /// <param name="speedWeight">다음 한 칸 이동에 적용할 기본 속도의 배율이다.</param>
     public void Move(Vector2 direction, float speedWeight = 1f)
     {
@@ -192,6 +214,8 @@ public class CreatureMovement : InitBase
             return;
 
         _inputDirection = ToFourDirection(direction);
+        if (_inputDirection != Vector2.zero && IsPlayerControlled)
+            _facingDirection = _inputDirection;
         _inputSpeedWeight = Mathf.Max(0f, speedWeight);
         _isInputDriven = true;
 
@@ -265,7 +289,7 @@ public class CreatureMovement : InitBase
         return true;
     }
 
-    /// <summary>실제 도착을 확인하고 입력 유지에 따른 연속 이동과 보간 속도를 갱신한다.</summary>
+    /// <summary>도착 뒤 멈춤을 줄이고, 실제 도착을 확인하며, 입력 유지 · 바라보는 방향에 따른 연속 이동과 보간 속도를 갱신한다.</summary>
     private void FixedUpdate()
     {
         if (_owner == null || RB2D == null)
@@ -293,6 +317,10 @@ public class CreatureMovement : InitBase
             CancelToCurrentCell();
             return;
         }
+
+        // 도착 뒤 멈춤은 물리 시간으로 줄인다 — 도착한 갱신 (CompleteStep)에서 정하므로 그 갱신에는 줄지 않는다.
+        if (_arrivalPauseRemaining > 0f)
+            _arrivalPauseRemaining -= Time.fixedDeltaTime;
 
         if (IsMoving && !IsReturning &&
             (!CanEnterCell(_targetCell) || _map.ShouldYieldDestination(this, _targetCell)))
@@ -348,10 +376,12 @@ public class CreatureMovement : InitBase
         _previousPhysicsPosition = RB2D.position;
     }
 
-    /// <summary>저장된 입력으로 다음 타일을 계산하고 진입 가능한 경우 한 칸 이동을 시작한다.</summary>
+    /// <summary>다음 한 칸 방향 (StepDirection)으로 다음 타일을 계산하고 진입 가능한 경우 한 칸 이동을 시작한다. 도착 뒤 멈춤 중이면 시작하지 않는다.</summary>
     private void TryStartNextStep()
     {
-        if (IsMoving || _inputDirection == Vector2.zero ||
+        // direction은 누르고 있는 방향이며 키를 뗐으면 조종 중인 플레이어의 바라보는 방향이다.
+        Vector2 direction = StepDirection;
+        if (IsMoving || IsArrivalPaused || direction == Vector2.zero ||
             (_boxPushController != null && _boxPushController.IsPushing))
             return;
 
@@ -361,10 +391,10 @@ public class CreatureMovement : InitBase
         // 다음 이동을 출발할 현재 타일의 정수 좌표다.
         Vector2Int currentCell = _currentCell;
 
-        // 저장된 4방향 입력을 타일 좌표의 한 칸 차이로 바꾼 값이다.
+        // 다음 한 칸 방향을 타일 좌표의 한 칸 차이로 바꾼 값이다.
         Vector2Int offset = new Vector2Int(
-            Mathf.RoundToInt(_inputDirection.x),
-            Mathf.RoundToInt(_inputDirection.y));
+            Mathf.RoundToInt(direction.x),
+            Mathf.RoundToInt(direction.y));
 
         // 현재 타일에서 선택한 방향으로 한 칸 떨어진 목적지 타일이다.
         Vector2Int targetCell = currentCell + offset;
@@ -408,6 +438,10 @@ public class CreatureMovement : InitBase
         IsMoving = false;
         IsReturning = false;
         _owner.CacheMoveDirection = Vector2.zero;
+
+        // 플레이어 캐릭터는 새 칸에 도착하면 정해진 시간 동안 다음 한 칸을 출발하지 않는다 (몬스터는 멈추지 않는다).
+        if (exited && IsPlayerControlled)
+            _arrivalPauseRemaining = Villager.ARRIVAL_PAUSE_SECONDS;
 
         // 떠난 칸 · 도착한 칸에 놓인 상호작용 보유자(TileExit → TileEnter)에 차례로 알린다. 이미 새 칸으로 옮긴 뒤라 떠난 칸에는 이 캐릭터가 없다
         if (exited)
@@ -562,13 +596,15 @@ public class CreatureMovement : InitBase
         return new Vector2(0f, Mathf.Sign(direction.y));
     }
 
-    /// <summary>이동 상태와 입력, 완료 콜백, 물리 속도, 애니메이션용 방향을 초기화한다.</summary>
+    /// <summary>이동 상태와 입력 · 바라보는 방향 · 도착 뒤 멈춤, 완료 콜백, 물리 속도, 애니메이션용 방향을 초기화한다.</summary>
     private void ClearMovement()
     {
         IsMoving = false;
         IsReturning = false;
         _isInputDriven = false;
         _inputDirection = Vector2.zero;
+        _facingDirection = Vector2.zero;
+        _arrivalPauseRemaining = 0f;
         _inputSpeedWeight = _owner is Villager ? Villager.DEFAULT_MOVE_SPEED_WEIGHT : 1f;
         _elapsed = 0f;
         _duration = 0f;
@@ -585,7 +621,7 @@ public class CreatureMovement : InitBase
             _owner.CacheMoveDirection = Vector2.zero;
     }
 
-    /// <summary>박스 밀기가 끝나면 밀기 중에도 저장한 방향키 입력에 따라 일반 연속 이동을 재개한다.</summary>
+    /// <summary>박스 밀기가 끝나면 밀기 중에도 저장한 방향키 입력 (키를 뗐으면 바라보는 방향)에 따라 일반 연속 이동을 재개한다 — 밀기로 도착했으면 도착 뒤 멈춤이 끝난 뒤다.</summary>
     public void ResumeInputAfterPush()
     {
         _isInputDriven = true;

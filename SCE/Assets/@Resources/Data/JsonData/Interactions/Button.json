@@ -2,7 +2,7 @@
   "id": "Button",
   "interactions": [
     {
-      "id": "new_interaction",
+      "id": "press_button_2_B",
       "trigger": "TileEnter",
       "mode": "Fire",
       "maxActivations": 0,
@@ -15,15 +15,125 @@
         {
           "type": "InstigatorType",
           "objectType": "Villager"
+        },
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "B",
+          "allRounds": false
         }
       ],
       "effects": [
         {
-          "type": "PressButton"
+          "type": "PressButton",
+          "resetSeconds": 12.0
         },
         {
           "type": "ActivateLure",
-          "lureId": 5002
+          "lureId": 5002,
+          "despawnSeconds": 8.0
+        }
+      ]
+    },
+    {
+      "id": "press_button_2_C",
+      "trigger": "TileEnter",
+      "mode": "Fire",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "ButtonState",
+          "pressed": false
+        },
+        {
+          "type": "InstigatorType",
+          "objectType": "Villager"
+        },
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "PressButton",
+          "resetSeconds": 10.0
+        },
+        {
+          "type": "ActivateLure",
+          "lureId": 5002,
+          "despawnSeconds": 6.0
+        }
+      ]
+    },
+    {
+      "id": "press_button_3_B",
+      "trigger": "TileEnter",
+      "mode": "Fire",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "ButtonState",
+          "pressed": false
+        },
+        {
+          "type": "InstigatorType",
+          "objectType": "Villager"
+        },
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "PressButton",
+          "resetSeconds": 12.0
+        },
+        {
+          "type": "ActivateLure",
+          "lureId": 5002,
+          "despawnSeconds": 8.0
+        }
+      ]
+    },
+    {
+      "id": "press_button_3_C",
+      "trigger": "TileEnter",
+      "mode": "Fire",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "ButtonState",
+          "pressed": false
+        },
+        {
+          "type": "InstigatorType",
+          "objectType": "Villager"
+        },
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "PressButton",
+          "resetSeconds": 10.0
+        },
+        {
+          "type": "ActivateLure",
+          "lureId": 5002,
+          "despawnSeconds": 6.0
         }
       ]
     }
