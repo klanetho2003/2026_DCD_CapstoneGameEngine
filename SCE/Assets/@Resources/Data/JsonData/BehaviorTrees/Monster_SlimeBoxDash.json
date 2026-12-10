@@ -17,7 +17,7 @@
             "type": "PatternBoxDash",
             "cells": 8,
             "sideCells": 2,
-            "telegraphSeconds": 1.0,
+            "telegraphSeconds": 3.0,
             "speedMultiplier": 3.0,
             "boxMinCells": 5,
             "boxMaxCells": 8,
@@ -265,7 +265,16 @@
           {
             "type": "TilePatrolStep",
             "trackLoops": true,
-            "decorators": [],
+            "decorators": [
+              {
+                "type": "Cooldown",
+                "seconds": 0.1,
+                "onlyAfterSuccess": false,
+                "abort": "None",
+                "inverse": false,
+                "id": "Cooldown2"
+              }
+            ],
             "services": [],
             "id": "TilePatrolStep1"
           },
