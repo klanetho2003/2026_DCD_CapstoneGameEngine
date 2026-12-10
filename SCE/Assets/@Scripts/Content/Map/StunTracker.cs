@@ -33,6 +33,7 @@ public sealed class StunTracker
     {
         if (target == null || seconds <= 0f)
             return;
+        UISound.Play(Sfx.Stun); // 공용 기절음 (공 · 유성 · 폭탄) — 여럿이 한꺼번에 기절해도 한 번만 난다 (UISound 같은 소리 0.03초)
         // endsAt은 이번 기절이 끝나는 시각이다.
         float endsAt = now + seconds;
         target.AddTag(ECreatureTag.Stunned);

@@ -592,6 +592,7 @@ public sealed class MonsterPatternActions
         _escape.Reset();
         RefreshBoxDashWarning(true);
         LogBoxDashBegin();
+        UISound.Play(Sfx.DashWarn); // 돌진 예고 시작
     }
 
     /// <summary>
@@ -719,6 +720,7 @@ public sealed class MonsterPatternActions
         _boxDash = BoxDashPhase.Travel;
         _boxDashTraveled = 0;
         CreatureMovement.CellEntering += _boxDashEntered;
+        UISound.Play(Sfx.DashGo); // 예고가 끝나고 출발
         StartBoxDashStep();
     }
 
@@ -775,6 +777,7 @@ public sealed class MonsterPatternActions
     {
         StopBoxDash(_boxDashSettings.StunSeconds, reason);
         _map.NotifyDashBumped(_owner, _stepper.CurrentCell);
+        UISound.Play(reason == "박스" ? Sfx.DashCrash : Sfx.Hit); // 박스에 막힘 = 쾅, 벽 · 맵 끝 = 부딪힘
     }
 
     /// <summary>편집기 로그 — 예고를 시작한 돌진의 방향 (바라보는 방향) · 예상 실점</summary>
@@ -826,6 +829,7 @@ public sealed class MonsterPatternActions
         _snowReadyAt = Now + telegraphSeconds;
         _presentation.ShowSnowPath(start, _snowPath);
         CreatureMovement.CellEntering += _playerEntered;
+        UISound.Play(Sfx.DashWarn); // 눈덩이 예고 시작
     }
 
     /// <summary>
@@ -843,6 +847,7 @@ public sealed class MonsterPatternActions
             case SnowPhase.Warning:
                 _snow = SnowPhase.Travel;
                 _presentation.SetSnowball(true);
+                UISound.Play(Sfx.DashGo); // 예고가 끝나고 굴러가기 시작
                 StartSnowStep();
                 break;
             case SnowPhase.Travel:
@@ -894,6 +899,7 @@ public sealed class MonsterPatternActions
         ClearSnowPath();
         _snow = SnowPhase.Stun;
         _snowReadyAt = Now + _snowStunSeconds;
+        UISound.Play(Sfx.DashCrash); // 눈덩이가 막혀 기절
     }
 
     private void ClearSnowPath()

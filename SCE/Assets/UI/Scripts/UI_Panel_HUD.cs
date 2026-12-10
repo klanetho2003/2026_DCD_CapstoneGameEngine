@@ -110,6 +110,7 @@ public class UI_Panel_HUD : UI_Scene
 
     private void Update()
     {
+        HookStagePhase();
         if (Managers.Stage == null || Managers.Stage.Phase != EStagePhase.Playing)
             return;
 
@@ -119,11 +120,20 @@ public class UI_Panel_HUD : UI_Scene
         if (Managers.Map != null)
         {
             int tiles = Managers.Map.PlayerTerritoryCount;
-            // 타일을 새로 칠했을 때만 "뽁" (라운드 시작 연출 중 = timeScale 0 에 칠해지는 시작 칸은 조용히)
+            int monsterTiles = Managers.Map.MonsterTerritoryCount;
+            // 타일을 새로 칠했을 때만 소리 (라운드 시작 연출 중 = timeScale 0 에 칠해지는 시작 칸은 조용히)
             bool gained = tiles > _lastTiles && _lastTiles != int.MinValue && Time.timeScale > 0f;
+            // 같은 순간 몬스터 칸이 줄었으면 몬스터 칸을 뺏은 것 = 탈환
+            bool reclaimed = gained && _lastMonsterTiles != int.MinValue && monsterTiles < _lastMonsterTiles;
             SetTileCount(tiles);
-            if (gained)
-                UISound.Play(Sfx.TileCapture, pitchJitter: 0.08f); // 음 높이를 조금씩 바꿔 덜 반복적으로
+            _lastMonsterTiles = monsterTiles;
+            if (reclaimed)
+                PlayReclaim();
+            else if (gained)
+                UISound.Play(Sfx.TileCapture, pitchJitter: 0.08f); // 중립 칸: 음 높이를 조금씩 바꿔 덜 반복적으로
+
+            if (Time.timeScale > 0f)
+                CheckLead(tiles, monsterTiles);
         }
 
         // 다른 Popup 이 없을 때만 일시정지
@@ -173,6 +183,7 @@ public class UI_Panel_HUD : UI_Scene
     {
         Init();
         SetTileCount(0); // 새 라운드는 0 부터
+        ResetRoundSounds();
         UIMusic.Play(Bgm.InGame); // 인게임 배경음악 (라운드가 바뀌어도 이어서 재생)
         RefreshRoundGoal();
 
@@ -222,4 +233,81 @@ public class UI_Panel_HUD : UI_Scene
         if (_tiles != null) _tiles.Text = current.ToString();
         if (_tilesTotal != null) _tilesTotal.Text = "/" + total;
     }
+
+    #region 프로토타입 소리 (탈환 · 우세 바뀜 · 라운드 끝)
+    private const float RECLAIM_CHAIN_SECONDS = 0.3f;  // 직전 탈환 후 이 안에 또 탈환하면 한 단계 높게 (기본 이동 간격 0.25초 × 1.2)
+    private const float RECLAIM_MERGE_SECONDS = 0.035f; // 이 안에 두 번 나면 한 번만
+    private const int LEAD_GAP = 3;                     // 이만큼 이상 차이 나야 우세
+
+    private int _lastMonsterTiles = int.MinValue;
+    private int _reclaimStep;
+    private float _lastReclaimAt = float.NegativeInfinity;
+    private int _lead; // +1 플레이어 우세, -1 몬스터 우세, 0 아직 없음
+    private StageManager _hookedStage;
+
+    /// <summary>새 라운드: 탈환 단계 · 우세 상태를 처음부터</summary>
+    private void ResetRoundSounds()
+    {
+        _lastMonsterTiles = int.MinValue;
+        _reclaimStep = 0;
+        _lastReclaimAt = float.NegativeInfinity;
+        _lead = 0;
+    }
+
+    /// <summary>01 탈환: 0.3초 안에 이어지면 단계 +1 (최대 15), 끊기면 단계 1부터</summary>
+    private void PlayReclaim()
+    {
+        float now = Time.time;
+        float gap = now - _lastReclaimAt;
+        if (gap < RECLAIM_MERGE_SECONDS)
+            return;
+        _reclaimStep = gap <= RECLAIM_CHAIN_SECONDS ? Mathf.Min(_reclaimStep + 1, Sfx.ReclaimSteps) : 1;
+        _lastReclaimAt = now;
+        UISound.Play(Sfx.Reclaim(_reclaimStep));
+    }
+
+    /// <summary>12 우세 바뀜: 3칸 이상 차이로 앞서는 쪽이 바뀌는 순간 (차이가 3보다 작으면 이전 우세를 그대로 둔다)</summary>
+    private void CheckLead(int playerTiles, int monsterTiles)
+    {
+        int diff = playerTiles - monsterTiles;
+        int lead = diff >= LEAD_GAP ? 1 : diff <= -LEAD_GAP ? -1 : _lead;
+        if (lead == _lead)
+            return;
+        _lead = lead;
+        UISound.Play(lead > 0 ? Sfx.LeadPlayer : Sfx.LeadMonster);
+    }
+
+    /// <summary>StageManager 상태 변화를 한 번만 구독한다 (라운드 끝 소리용)</summary>
+    private void HookStagePhase()
+    {
+        StageManager stage = Managers.Stage;
+        if (stage == _hookedStage)
+            return;
+        if (_hookedStage != null)
+            _hookedStage.PhaseChanged -= OnStagePhaseChanged;
+        _hookedStage = stage;
+        if (_hookedStage != null)
+            _hookedStage.PhaseChanged += OnStagePhaseChanged;
+    }
+
+    /// <summary>13 라운드 끝: 시간이 다 돼 끝났을 때만 (죽어서 실패한 경우는 died 소리가 따로 난다)</summary>
+    private void OnStagePhaseChanged(EStagePhase previous, EStagePhase next)
+    {
+        if (previous != EStagePhase.Playing)
+            return;
+        bool timeUp = next == EStagePhase.RoundResult ||
+            (next == EStagePhase.StageResult && Managers.Stage.Result == EStageResult.Cleared);
+        if (!timeUp)
+            return;
+        TerritoryScore score = Managers.Stage.LastRoundScore;
+        UISound.Play(score.PlayerTiles > score.MonsterTiles ? Sfx.RoundWin : Sfx.RoundLose);
+    }
+
+    private void OnDestroy()
+    {
+        if (_hookedStage != null)
+            _hookedStage.PhaseChanged -= OnStagePhaseChanged;
+        _hookedStage = null;
+    }
+    #endregion
 }

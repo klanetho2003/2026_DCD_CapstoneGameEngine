@@ -369,6 +369,7 @@ public partial class MapManager
                 return;
             mover.SetSpeedWeightBonus(0f);
             _map.NotifyPlayerSpeedChanged(mover, false);
+            UISound.Play(Sfx.SpeedBlock); // 가속 중 막혀 속도가 처음으로
         }
 
         public void Tick(float elapsed)
@@ -483,6 +484,7 @@ public partial class MapManager
             _yarnDistances.SetGoal(target);
             _hasYarn = true;
             _yarnMarker = CreateMarker(target, MonsterPatternMark.Yarn, 7);
+            UISound.Play(Sfx.GimmickSpawn); // 이속 아이템과 같은 기믹 등장음
         }
 
         /// <summary>
@@ -494,6 +496,7 @@ public partial class MapManager
         {
             Vector2Int center = _yarnDistances.Goal;
             RemoveYarn();
+            UISound.Play(owner == TileOwner.Player ? Sfx.PlayerMass : Sfx.YarnEat);
             if (!_yarnRules.TryPeek(out YarnRule rule))
                 return;
 
@@ -542,6 +545,7 @@ public partial class MapManager
             _speedItemCell = _candidates[Random.Range(0, _candidates.Count)];
             _hasSpeedItem = true;
             _speedItemMarker = CreateMarker(_speedItemCell, MonsterPatternMark.SpeedItem, 7);
+            UISound.Play(Sfx.GimmickSpawn); // 이속 아이템 등장
         }
 
         /// <summary>
@@ -561,6 +565,7 @@ public partial class MapManager
         private void PickUpSpeedItem(CreatureMovement player)
         {
             RemoveSpeedItem();
+            UISound.Play(Sfx.GimmickTake); // 이속 아이템 줍기
             if (!_speedRules.TryPeek(out SpeedRule rule))
                 return;
             float bonus = Mathf.Min(player.SpeedWeightBonus + rule.WeightStep, rule.MaxWeightBonus);
@@ -568,6 +573,8 @@ public partial class MapManager
                 return;
             player.SetSpeedWeightBonus(bonus);
             _map.NotifyPlayerSpeedChanged(player, true);
+            if (bonus >= rule.MaxWeightBonus)
+                UISound.Play(Sfx.SpeedMax); // 최고 속도에 닿음
         }
 
         private void RemoveSpeedItem()
@@ -601,6 +608,7 @@ public partial class MapManager
             _volleyStunSeconds = rule.StunSeconds;
             if (_map.Area == null)
                 return;
+            UISound.Play(Sfx.MeteorWarn);
             if (!rule.RandomPositions)
             {
                 WarnPlacedMeteors(rule);
@@ -705,6 +713,7 @@ public partial class MapManager
                     _map._view.SetTerritoryOwner(cell, TileOwner.Neutral);
             }
 
+            bool stunnedAny = false; // 누가 맞아 기절했으면 쾅 대신 기절음(StunTracker)만 낸다
             if (_volleyStunSeconds > 0f)
             {
                 CreatureMovement player = Managers.Object.PossessedTarget?.Movement;
@@ -720,8 +729,11 @@ public partial class MapManager
                     if (mover.TryGetComponent(out CreatureBase creature))
                         _stuns.Stun(creature, _volleyStunSeconds, elapsed);
                 }
+                stunnedAny = _hitMovers.Count > 0;
                 _hitMovers.Clear();
             }
+            if (!stunnedAny && _impactCells.Count > 0)
+                UISound.Play(Sfx.MeteorImpact);
 
             foreach (SpriteRenderer marker in _meteorMarkers)
             {

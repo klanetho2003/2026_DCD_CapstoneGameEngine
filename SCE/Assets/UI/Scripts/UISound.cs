@@ -14,7 +14,7 @@ public static class Sfx
     public const string CountTick = "count_tick";
     public const string CountGo = "count_go";
     public const string TileCapture = "tile_capture";
-    public const string BoxPush = "box_push";
+    public const string BoxPush = "box_push2";      // 프로토타입 08 (예전 소리는 sfx_box_push.mp3 로 남아 있음)
     public const string TimeWarning = "time_warning";
     public const string ClearJingle = "clear_jingle";
     public const string Died = "died";
@@ -24,6 +24,35 @@ public static class Sfx
     public const string CrackBreak = "crack_break"; // 부서져 사라짐
     public const string ChuruActivate = "churu_activate"; // 츄르 버튼 밟음 → 박스 등장
     public const string ChuruReach = "churu_reach";       // 적이 츄르 박스를 밟음
+
+    // ── 프로토타입(SocoIt v22) 소리 ──
+    public const string Hit = "hit";                       // 02 슬라임 돌진이 벽에 부딪혀 기절
+    public const string GimmickSpawn = "gimmick_spawn";    // 04 기믹(이속 아이템) 등장
+    public const string GimmickTake = "gimmick_take";      // 05 기믹(이속 아이템) 줍기
+    public const string SpeedBlock = "speed_block";        // 06 가속 중 막혀 속도가 처음으로
+    public const string SpeedMax = "speed_max";            // 07 가속이 최고 속도에 닿음
+    public const string DashWarn = "dash_warn";            // 09 돌진 · 눈덩이 예고 시작
+    public const string DashGo = "dash_go";                // 10 예고가 끝나고 출발
+    public const string DashCrash = "dash_crash";          // 11 돌진이 박스에 막혀 기절 · 눈덩이가 막혀 기절
+    public const string LeadPlayer = "lead_player";        // 12 3칸 이상 차이로 플레이어 우세로 바뀜
+    public const string LeadMonster = "lead_monster";      // 12 3칸 이상 차이로 몬스터 우세로 바뀜
+    public const string RoundWin = "round_win";            // 13 라운드 시간 끝, 플레이어 칸 > 몬스터 칸
+    public const string RoundLose = "round_lose";          // 13 라운드 시간 끝, 그 외 (동점 포함)
+
+    // 기믹 · 몬스터 효과음 (2026-12-10 고름 — 쓰는 곳 · 겹침 규칙은 SoundDraft/gimmick/사운드_사용처.md)
+    public const string Stun = "stun";                     // 공 · 유성 · 폭탄에 맞아 기절 (몬스터 · 플레이어 공용, StunTracker 에서 냄)
+    public const string MeteorWarn = "meteor_warn";        // 유성 떨어질 자리 예고
+    public const string MeteorImpact = "meteor_impact";    // 유성 떨어짐 — 누가 맞으면 이것 대신 Stun 만
+    public const string BallSpawn = "ball_spawn";          // 공이 생김
+    public const string BallKick = "ball_kick";            // 공을 참 (굴러가기 시작)
+    public const string PlayerMass = "player_mass";        // 플레이어가 털실을 먹어 여러 칸이 한꺼번에 내 땅이 됨
+    public const string YarnEat = "yarn_eat";              // 몬스터가 털실을 먹음
+
+    /// <summary>01 탈환 단계 수 (sfx_reclaim_01 ~ 15, 단계마다 반음씩 높아짐)</summary>
+    public const int ReclaimSteps = 15;
+
+    /// <summary>01 탈환 (step = 1 ~ 15)</summary>
+    public static string Reclaim(int step) => "reclaim_" + Mathf.Clamp(step, 1, ReclaimSteps).ToString("00");
 }
 
 /// <summary>
@@ -46,12 +75,33 @@ public static class UISound
     {
         { Sfx.UiHover, 0.35f }, { Sfx.UiSelect, 0.7f }, { Sfx.UiBack, 0.6f }, { Sfx.Locked, 0.7f },
         { Sfx.PauseOpen, 0.6f }, { Sfx.Land, 0.8f }, { Sfx.StageIntro, 0.7f }, { Sfx.CountTick, 0.7f },
-        { Sfx.CountGo, 0.8f }, { Sfx.TileCapture, 0.45f }, { Sfx.BoxPush, 0.6f }, { Sfx.TimeWarning, 0.6f },
+        { Sfx.CountGo, 0.8f }, { Sfx.TileCapture, 0.45f }, { Sfx.TimeWarning, 0.6f },
         { Sfx.ClearJingle, 0.9f }, { Sfx.Died, 0.9f }, { Sfx.Launch, 0.8f },
         // 발판: 파일마다 크기가 달라서 같은 크기로 맞춘 값 × 단계별 음량(40% · 45% · 50%) — 밟을수록 커지고 부서질 때 가장 크다
         { Sfx.Crack1, 0.35f }, { Sfx.Crack2, 0.75f }, { Sfx.CrackBreak, 0.5f },
         { Sfx.ChuruActivate, 0.8f }, { Sfx.ChuruReach, 0.8f },
+        // 프로토타입 소리: 파일끼리 크기 비율이 프로토타입과 같으니 모두 같은 값(PROTO_VOLUME)으로 둔다 — 한꺼번에 조절할 때는 이 값만
+        { Sfx.BoxPush, PROTO_VOLUME }, { Sfx.Hit, PROTO_VOLUME }, { Sfx.GimmickSpawn, PROTO_VOLUME }, { Sfx.GimmickTake, PROTO_VOLUME },
+        { Sfx.SpeedBlock, PROTO_VOLUME }, { Sfx.SpeedMax, PROTO_VOLUME }, { Sfx.DashWarn, PROTO_VOLUME }, { Sfx.DashGo, PROTO_VOLUME },
+        { Sfx.DashCrash, PROTO_VOLUME }, { Sfx.LeadPlayer, PROTO_VOLUME }, { Sfx.LeadMonster, PROTO_VOLUME },
+        { Sfx.RoundWin, PROTO_VOLUME }, { Sfx.RoundLose, PROTO_VOLUME },
+        // 기믹 소리: 파일을 모두 같은 크기로 맞춰 두었으니 같은 값(GIMMICK_VOLUME)으로 둔다
+        { Sfx.Stun, GIMMICK_VOLUME }, { Sfx.MeteorWarn, GIMMICK_VOLUME }, { Sfx.MeteorImpact, GIMMICK_VOLUME },
+        { Sfx.BallSpawn, GIMMICK_VOLUME }, { Sfx.BallKick, GIMMICK_VOLUME },
+        { Sfx.PlayerMass, GIMMICK_VOLUME }, { Sfx.YarnEat, GIMMICK_VOLUME },
     };
+
+    /// <summary>기믹 소리 기본 크기. 파일은 모두 0.05초 구간 최대 -18dB 로 맞춰 둠 — 0.7 이면 프로토타입 기믹 소리(04 등장)보다 조금 큰 정도</summary>
+    private const float GIMMICK_VOLUME = 0.7f;
+
+    /// <summary>프로토타입 소리 기본 크기. 파일은 프로토타입보다 약 3.3배 크게 뽑혀 있다 (0.31 = 프로토타입과 같은 크기)</summary>
+    private const float PROTO_VOLUME = 1f;
+
+    static UISound()
+    {
+        for (int step = 1; step <= Sfx.ReclaimSteps; step++)
+            s_baseVolume[Sfx.Reclaim(step)] = PROTO_VOLUME;
+    }
 
     private static readonly Dictionary<string, AudioClip> s_clips = new Dictionary<string, AudioClip>();
     private static readonly Dictionary<string, float> s_lastPlayed = new Dictionary<string, float>();
