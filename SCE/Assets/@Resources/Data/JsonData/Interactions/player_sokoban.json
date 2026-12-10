@@ -99,8 +99,8 @@
       "conditions": [
         {
           "type": "StageRound",
-          "stageId": 1,
-          "round": "B",
+          "stageId": 2,
+          "round": "A",
           "allRounds": false
         }
       ],
@@ -163,7 +163,7 @@
       ]
     },
     {
-      "id": "Ball",
+      "id": "Ball_03_01",
       "trigger": "Tick",
       "mode": "Latched",
       "maxActivations": 0,
@@ -171,7 +171,46 @@
       "conditions": [
         {
           "type": "StageRound",
-          "stageId": 1,
+          "stageId": 3,
+          "round": "A",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundBall",
+          "startSeconds": 0.0,
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 7.0,
+            "everySeconds": 7.0
+          },
+          "positions": [
+            {
+              "x": -5.5,
+              "y": -0.5
+            },
+            {
+              "x": 0.5,
+              "y": -0.5
+            }
+          ],
+          "speedMultiplier": 2.0,
+          "playerStunSeconds": 2.0,
+          "monsterStunSeconds": 5.0
+        }
+      ]
+    },
+    {
+      "id": "Ball_03_02",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 3,
           "round": "B",
           "allRounds": false
         }
@@ -188,10 +227,14 @@
           "positions": [
             {
               "x": -2.5,
-              "y": 0.5
+              "y": -2.5
+            },
+            {
+              "x": -2.5,
+              "y": 2.5
             }
           ],
-          "speedMultiplier": 1.5,
+          "speedMultiplier": 2.0,
           "playerStunSeconds": 2.0,
           "monsterStunSeconds": 5.0
         }
