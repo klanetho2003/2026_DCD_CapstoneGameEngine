@@ -179,6 +179,7 @@
       "effects": [
         {
           "type": "RoundBall",
+          "startSeconds": 0.0,
           "period": {
             "type": "Seconds",
             "firstSeconds": 7.0,

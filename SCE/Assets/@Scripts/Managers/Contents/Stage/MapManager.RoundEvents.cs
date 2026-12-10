@@ -150,6 +150,7 @@ public partial class MapManager
             _speedTurn = 0;
             _ballTurn = 0;
             _ballCountdownTurn = -1;
+            _ballCycleStarted = false;
             _active = true;
         }
 
@@ -344,9 +345,9 @@ public partial class MapManager
                 if (!hadSpeedItem)
                     SpawnSpeedItem(mover.CurrentCell);
             }
-            if (_ballRules.TryPeek(out BallRule ball) && _playerSteps >= ball.Period.StepsOf(_ballTurn))
+            if (_ballRules.TryPeek(out BallRule ball) && _ballCycleStarted && _playerSteps - _ballCycleSteps >= ball.Period.StepsOf(_ballTurn))
             {
-                _ballTurn = NextTurn(ball.Period, _ballTurn, _now, _playerSteps);
+                _ballTurn = NextTurn(ball.Period, _ballTurn, _now - ball.StartSeconds, _playerSteps - _ballCycleSteps);
                 SpawnBalls(ball);
             }
         }

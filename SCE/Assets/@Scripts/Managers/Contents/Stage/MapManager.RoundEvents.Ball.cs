@@ -4,13 +4,13 @@ using UnityEngine;
 public partial class MapManager
 {
     /// <summary>
-    /// 공 기믹의 다음 공까지 남은 초(올림)가 바뀌었다 — 차례가 시작될 때 한 번, 그 뒤 1초마다. 인자 = 플레이어 이동 주체, 남은 초 (1 이상).
-    /// UI(MapFeedbackPresenter)가 듣고 플레이어 머리 위에 띄운다. 초 주기일 때만, 라운드가 끝나기 전에 생길 공만 알린다.
+    /// 공 기믹의 다음 공까지 남은 초(올림)가 바뀌었다 — 차례가 시작될 때 한 번, 그 뒤 1초마다 공이 생길 지정 칸마다 알린다. 인자 = 지정 칸, 남은 초 (1 이상).
+    /// UI(MapFeedbackPresenter)가 듣고 그 칸에 띄운다. 초 주기일 때만, 생성 주기가 시작된 뒤 라운드가 끝나기 전에 생길 공만 알린다.
     /// </summary>
-    public event System.Action<CreatureMovement, int> BallCountdownChanged;
+    public event System.Action<Vector2Int, int> BallCountdownChanged;
 
-    private void NotifyBallCountdown(CreatureMovement player, int secondsLeft) =>
-        BallCountdownChanged?.Invoke(player, secondsLeft);
+    private void NotifyBallCountdown(Vector2Int cell, int secondsLeft) =>
+        BallCountdownChanged?.Invoke(cell, secondsLeft);
 
     internal sealed partial class RoundEventGimmicks
     {
@@ -22,6 +22,8 @@ public partial class MapManager
         /// <summary>공 규칙 하나 — 공 효과가 켤 때 넘긴 부품과 값이다.</summary>
         private readonly struct BallRule
         {
+            /// <summary>라운드 시작 뒤 생성 주기를 시작하는 시각(초)이며 주기의 차례는 이때부터 센다.</summary>
+            public readonly float StartSeconds;
             public readonly RoundEventPeriod Period;
             /// <summary>공이 생기는 월드 좌표 목록이며 좌표가 든 칸에 놓는다.</summary>
             public readonly IReadOnlyList<WorldPoint> Positions;
@@ -32,8 +34,10 @@ public partial class MapManager
             /// <summary>굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다.</summary>
             public readonly float MonsterStunSeconds;
 
-            public BallRule(RoundEventPeriod period, IReadOnlyList<WorldPoint> positions, float speedMultiplier, float playerStunSeconds, float monsterStunSeconds)
+            public BallRule(float startSeconds, RoundEventPeriod period, IReadOnlyList<WorldPoint> positions, float speedMultiplier,
+                float playerStunSeconds, float monsterStunSeconds)
             {
+                StartSeconds = startSeconds;
                 Period = period;
                 Positions = positions;
                 SpeedMultiplier = speedMultiplier;
@@ -81,20 +85,25 @@ public partial class MapManager
         private int _ballCountdownTurn = -1;
         /// <summary>마지막으로 알린 남은 초다.</summary>
         private int _ballCountdownSeconds;
+        /// <summary>생성 주기가 시작되었는지 — 라운드 시간이 규칙의 시작 시각에 닿거나, 그 시각이 지난 뒤 규칙이 켜지면 참이다.</summary>
+        private bool _ballCycleStarted;
+        /// <summary>생성 주기가 시작된 때의 플레이어 걸음 수이며 걸음 주기는 이때부터 센다.</summary>
+        private int _ballCycleSteps;
 
         #region 규칙
-        /// <summary>token이 끌 때까지 공 규칙을 켠다. 쓰는 규칙이 바뀌면 지난 차례는 건너뛰고 다음 차례부터 센다.</summary>
+        /// <summary>token이 끌 때까지 공 규칙을 켠다. 쓰는 규칙이 바뀌면 생성 주기를 다시 정한다 (OnBallRuleChanged).</summary>
         /// <param name="token">켜고 끄는 주체다 (같은 참조로 RemoveBallRule을 부른다).</param>
-        /// <param name="period">공이 생기는 주기다.</param>
+        /// <param name="startSeconds">라운드 시작 뒤 생성 주기를 시작하는 시각(초)이다.</param>
+        /// <param name="period">공이 생기는 주기이며 차례는 생성 주기가 시작된 때부터 센다.</param>
         /// <param name="positions">공이 생기는 월드 좌표 목록이며 좌표가 든 칸에 놓는다.</param>
         /// <param name="speedMultiplier">공 칸에 도착한 캐릭터가 방금 간 한 칸의 속도에 곱해 굴러가는 속도로 쓰는 배율이다.</param>
         /// <param name="playerStunSeconds">굴러가는 공과 같은 칸이 된 플레이어가 움직이지 못하는 시간(초)이다.</param>
         /// <param name="monsterStunSeconds">굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간(초)이다.</param>
-        public void PushBallRule(object token, RoundEventPeriod period, IReadOnlyList<WorldPoint> positions, float speedMultiplier,
-            float playerStunSeconds, float monsterStunSeconds)
+        public void PushBallRule(object token, float startSeconds, RoundEventPeriod period, IReadOnlyList<WorldPoint> positions,
+            float speedMultiplier, float playerStunSeconds, float monsterStunSeconds)
         {
             object before = _ballRules.TopToken;
-            _ballRules.Push(token, new BallRule(period, positions, speedMultiplier, playerStunSeconds, monsterStunSeconds));
+            _ballRules.Push(token, new BallRule(startSeconds, period, positions, speedMultiplier, playerStunSeconds, monsterStunSeconds));
             if (!ReferenceEquals(before, _ballRules.TopToken))
                 OnBallRuleChanged();
         }
@@ -108,7 +117,10 @@ public partial class MapManager
                 OnBallRuleChanged();
         }
 
-        /// <summary>쓰는 공 규칙이 바뀌었다 — 규칙이 없으면 공을 모두 거두고, 있으면 이미 지난 차례를 건너뛰고 남은 초를 다시 알린다.</summary>
+        /// <summary>
+        /// 쓰는 공 규칙이 바뀌었다 — 규칙이 없으면 공을 모두 거둔다. 규칙의 시작 시각 전이면 라운드 시간이 그 시각에 닿을 때 차례 0부터 세고,
+        /// 시작 시각이 지났으면 지금 생성 주기를 시작한다 (이미 지난 초 차례는 건너뛰고 걸음은 지금부터 센다).
+        /// </summary>
         private void OnBallRuleChanged()
         {
             if (!_ballRules.TryPeek(out BallRule rule))
@@ -116,23 +128,46 @@ public partial class MapManager
                 ClearBalls();
                 return;
             }
-            _ballTurn = FirstTurnFrom(rule.Period, _now, _playerSteps);
+            _ballCountdownTurn = -1;
+            if (_now <= rule.StartSeconds)
+                _ballCycleStarted = false;
+            else
+                StartBallCycle(FirstTurnFrom(rule.Period, _now - rule.StartSeconds, 0));
+        }
+
+        /// <summary>생성 주기를 지금 시작한다 — 차례는 turn부터, 걸음은 지금부터 센다.</summary>
+        /// <param name="turn">처음 볼 공 차례다.</param>
+        private void StartBallCycle(int turn)
+        {
+            _ballCycleStarted = true;
+            _ballCycleSteps = _playerSteps;
+            _ballTurn = turn;
             _ballCountdownTurn = -1;
         }
         #endregion
 
-        /// <summary>시각 주기의 공 차례 · 남은 초 알림 · 굴러가는 공을 갱신한다. 걸음 주기의 차례는 OnArrival에서 본다.</summary>
+        /// <summary>
+        /// 생성 주기 시작 · 시각 주기의 공 차례 · 남은 초 알림 · 굴러가는 공을 갱신한다. 차례는 생성 주기가 시작된 때부터의 시간 · 걸음으로 센다.
+        /// 걸음 주기의 차례는 OnArrival에서 본다.
+        /// </summary>
         /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
         private void TickBalls(float elapsed)
         {
             if (_ballRules.TryPeek(out BallRule rule))
             {
-                if (elapsed >= rule.Period.SecondsOf(_ballTurn))
+                if (!_ballCycleStarted && elapsed >= rule.StartSeconds)
+                    StartBallCycle(0);
+                if (_ballCycleStarted)
                 {
-                    _ballTurn = NextTurn(rule.Period, _ballTurn, elapsed, _playerSteps);
-                    SpawnBalls(rule);
+                    // cycleElapsed는 생성 주기가 시작된 때부터의 시간(초)이다.
+                    float cycleElapsed = elapsed - rule.StartSeconds;
+                    if (cycleElapsed >= rule.Period.SecondsOf(_ballTurn))
+                    {
+                        _ballTurn = NextTurn(rule.Period, _ballTurn, cycleElapsed, _playerSteps - _ballCycleSteps);
+                        SpawnBalls(rule);
+                    }
+                    UpdateBallCountdown(rule, cycleElapsed);
                 }
-                UpdateBallCountdown(rule.Period, elapsed);
             }
 
             // 거꾸로 돈다 — 사라진 공 자리에는 이미 갱신한 맨 뒤 공이 온다.
@@ -144,24 +179,37 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 다음 공까지 남은 초(올림)가 바뀌었으면 알린다 — 차례가 시작될 때 주기의 초부터 1초마다 하나씩 줄어든다 (7초 주기면 7, 6 … 1).
-        /// 시각으로 정하지 않는 주기이거나 라운드가 끝나기 전에 생기지 못하는 차례는 알리지 않는다.
+        /// 다음 공까지 남은 초(올림)가 바뀌었으면 공이 생길 지정 칸마다 알린다 — 차례가 시작될 때 주기의 초부터 1초마다 하나씩 줄어든다 (7초 주기면 7, 6 … 1).
+        /// 같은 칸은 한 번만 알리고, 그 라운드에 걸을 수 없는 칸이나 이미 공이 있는 칸 (또 놓지 않는 칸)은 알리지 않는다.
+        /// 시각으로 정하지 않는 주기이거나 라운드가 끝나기 전에 생기지 못하는 차례는 알리지 않는다. O(지정 수² + 지정 수 × 공 수)
         /// </summary>
-        /// <param name="period">지금 쓰는 공 규칙의 주기다.</param>
-        /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
-        private void UpdateBallCountdown(RoundEventPeriod period, float elapsed)
+        /// <param name="rule">지금 쓰는 공 규칙이다.</param>
+        /// <param name="cycleElapsed">생성 주기가 시작된 때부터의 시간(초)이다.</param>
+        private void UpdateBallCountdown(BallRule rule, float cycleElapsed)
         {
-            float spawnAt = period.SecondsOf(_ballTurn);
-            if (float.IsInfinity(spawnAt) || spawnAt > _duration)
+            float spawnAt = rule.Period.SecondsOf(_ballTurn);
+            if (float.IsInfinity(spawnAt) || rule.StartSeconds + spawnAt > _duration)
                 return;
-            int secondsLeft = Mathf.CeilToInt(spawnAt - elapsed);
+            int secondsLeft = Mathf.CeilToInt(spawnAt - cycleElapsed);
             if (secondsLeft < 1 || (_ballTurn == _ballCountdownTurn && secondsLeft == _ballCountdownSeconds))
                 return;
             _ballCountdownTurn = _ballTurn;
             _ballCountdownSeconds = secondsLeft;
-            CreatureMovement player = Managers.Object.PossessedTarget?.Movement;
-            if (player != null && player.HasCell)
-                _map.NotifyBallCountdown(player, secondsLeft);
+
+            _candidates.Clear(); // 이번에 알린 칸
+            IReadOnlyList<WorldPoint> positions = rule.Positions;
+            for (int i = 0; positions != null && i < positions.Count; i++)
+            {
+                WorldPoint point = positions[i];
+                if (point == null)
+                    continue;
+                Vector2Int cell = _map.WorldToCell(new Vector3(point.X, point.Y, 0f));
+                if (_candidates.Contains(cell))
+                    continue;
+                _candidates.Add(cell);
+                if (_map.IsTerrainCellWalkable(cell) && !IsBallCell(cell))
+                    _map.NotifyBallCountdown(cell, secondsLeft);
+            }
         }
 
         /// <summary>

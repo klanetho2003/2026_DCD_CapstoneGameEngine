@@ -184,10 +184,14 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
 /// 여러 공 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
 /// </summary>
 [Serializable]
-[InteractionNode("RoundBall", "공", "켜져 있는 동안 주기마다 지정 위치 (월드 좌표)가 든 칸마다, 그 칸이 비어 있으면 (공 · 박스 · 캐릭터 · 털실 · 가속 아이템이 없으면) 칸 가운데에 공을 하나 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 플레이어 머리 위에 띄운다. 멈춘 공 칸에 플레이어 · 몬스터가 도착하면 공이 그 이동 방향으로 굴러간다 — 속도는 도착한 한 칸의 속도 × speedMultiplier. 굴러가다 앞 칸이 박스면 그 차례는 제자리에서 오른쪽으로 꺾고, 벽 · 맵 끝 · 영역 밖이면 사라진다. 굴러가는 공이 들어간 칸의 플레이어 · 몬스터는 움직이지 못한다 (기절). Latched 전용")]
+[InteractionNode("RoundBall", "공", "켜져 있는 동안 라운드 시작 뒤 startSeconds부터 생성 주기를 시작해, 주기마다 지정 위치 (월드 좌표)가 든 칸마다 그 칸이 비어 있으면 (공 · 박스 · 캐릭터 · 털실 · 가속 아이템이 없으면) 칸 가운데에 공을 하나 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 공이 생길 지정 칸에 띄운다. 멈춘 공 칸에 플레이어 · 몬스터가 도착하면 공이 그 이동 방향으로 굴러간다 — 속도는 도착한 한 칸의 속도 × speedMultiplier. 굴러가다 앞 칸이 박스면 그 차례는 제자리에서 오른쪽으로 꺾고, 벽 · 맵 끝 · 영역 밖이면 사라진다. 굴러가는 공이 들어간 칸의 플레이어 · 몬스터는 움직이지 못한다 (기절). Latched 전용")]
 public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHook
 {
-    [Tooltip("공이 생기는 주기 — 초 주기 또는 걸음 주기. 차례마다 지정 위치마다 하나씩 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 플레이어 머리 위에 띄운다 (라운드가 끝나기 전에 생기지 못하는 공은 띄우지 않는다)")]
+    [Tooltip("생성 주기 시작 (초) — 라운드 시작 뒤 이 초가 지나야 생성 주기를 시작한다. 그 전에는 남은 초도 띄우지 않고 공도 놓지 않는다. 주기의 차례는 이때부터 센다 (시작 10초 · 초 주기 7 · 7이면 10초부터 7 → 1을 띄우고 17초에 처음 놓는다). 걸음 주기면 이때부터 걸음을 센다. 0 이상")]
+    [JsonProperty("startSeconds"), Min(0f)]
+    public float StartSeconds = 0f;
+
+    [Tooltip("공이 생기는 주기 — 초 주기 또는 걸음 주기이며 생성 주기 시작 (startSeconds)부터 센다. 차례마다 지정 위치마다 하나씩 놓는다. 초 주기면 다음 공까지 남은 초를 1초마다 공이 생길 지정 칸에 띄운다 (이미 공이 있는 칸 · 라운드가 끝나기 전에 생기지 못하는 공은 띄우지 않는다)")]
     [JsonProperty("period"), SerializeReference]
     public RoundEventPeriod Period = new SecondsPeriod { FirstSeconds = 7f, EverySeconds = 7f };
 
@@ -214,6 +218,8 @@ public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHoo
     /// <summary>JSON을 손으로 고쳐 들어온 빈 부품 · 잘못된 값을 로드 때 막는다.</summary>
     public void OnLoad(StateKeyRegistry stateKeys, string where, List<string> errors)
     {
+        if (!(StartSeconds >= 0f) || float.IsInfinity(StartSeconds))
+            errors.Add($"{where}.startSeconds: 0 이상의 유한한 값이어야 함 (현재 {StartSeconds})");
         RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
         if (Positions == null || Positions.Count == 0)
             errors.Add($"{where}: RoundBall positions가 1곳 이상이어야 함");
@@ -236,7 +242,7 @@ public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHoo
     /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
     public override void OnActivate(in InteractionContext ctx)
     {
-        Managers.Map?.RoundEvents.PushBallRule(this, Period, Positions, SpeedMultiplier, PlayerStunSeconds, MonsterStunSeconds);
+        Managers.Map?.RoundEvents.PushBallRule(this, StartSeconds, Period, Positions, SpeedMultiplier, PlayerStunSeconds, MonsterStunSeconds);
     }
 
     /// <summary>이 효과 인스턴스가 켠 공 규칙을 끈다.</summary>
