@@ -264,6 +264,7 @@ public partial class MapManager
             ball.Hit.Clear();
             ball.Marker = CreateMarker(ball.Cell, MonsterPatternMark.Ball, 7);
             _balls.Add(ball);
+            UISound.Play(Sfx.BallSpawn); // 여러 개가 한꺼번에 생겨도 한 번만 난다 (UISound 같은 소리 0.03초)
             LogPrinter.Log($"[공] 생김 {ball.Cell}");
         }
 
@@ -324,6 +325,7 @@ public partial class MapManager
             ball.Direction = direction;
             ball.Speed = speed;
             ball.Hit.Clear();
+            UISound.Play(Sfx.BallKick);
             LogPrinter.Log($"[공] {kicker.name}가 참 {ball.Cell} → {direction} | {speed:0.##}칸/초");
             BeginBallSlot(index, _now);
         }

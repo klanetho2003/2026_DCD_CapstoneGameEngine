@@ -544,6 +544,8 @@ GameObject:
   - component: {fileID: 4342927347601413654}
   - component: {fileID: 7757037221263886641}
   - component: {fileID: 1851448368497537218}
+  - component: {fileID: 5511269673595872640}
+  - component: {fileID: 4387449967909077662}
   m_Layer: 5
   m_Name: Starfield
   m_TagString: Untagged
@@ -1887,3 +1889,47 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!222 &5511269673595872640
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3183796440364150980}
+  m_CullTransparentMesh: 1
+--- !u!114 &4387449967909077662
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3183796440364150980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd55a55c9cbf4da1809f1726d49c4232, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShootingStars
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  designWidth: 640
+  designHeight: 360
+  firstDelay: 1
+  minInterval: 1.5
+  maxInterval: 4.5
+  speed: 180
+  tailLength: 30
+  minDistance: 100
+  maxDistance: 160
+  minAngle: 15
+  maxAngle: 30
+  minStartY: 6
+  maxStartY: 106
+  pairChance: 0.3
+  flare: 1
+  dust: 1
