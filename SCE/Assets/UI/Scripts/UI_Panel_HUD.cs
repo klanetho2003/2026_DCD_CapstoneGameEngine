@@ -16,7 +16,8 @@ public class UI_Panel_HUD : UI_Scene
         Img_RoundNum,
     }
 
-    private int _stageGoalTiles = Managers.Stage.GoalTiles;
+    /// <summary>"/목표"와 라운드 정보창 숫자로 쓰는 목표 타일 수 — Stage에 들어갈 때마다 (SetStage) 그 Stage의 목표 (StageManager.GoalTiles)로 정한다.</summary>
+    private int _stageGoalTiles;
 
     [Header("왼쪽 위 행성 표시 (수성, 금성, 지구, 화성, 목성, 토성 = StageCatalog 순서)")]
     [SerializeField] private Sprite[] _planetIcons;  // icon_planet_*
@@ -60,7 +61,6 @@ public class UI_Panel_HUD : UI_Scene
         go = UIPanelInput.FindDeep(gameObject, "Txt_Tiles");      if (go != null) _tiles = go.GetComponent<PixelDigits>();
         go = UIPanelInput.FindDeep(gameObject, "Txt_TilesGoal");  if (go != null) _tilesTotal = go.GetComponent<PixelDigits>(); // 프리팹 이름은 Txt_TilesGoal ("/80")
 
-        TileGoal.PerRound = _stageGoalTiles; // 인스펙터 값을 라운드 정보창과 같이 쓴다
         CreateBackground();
         return true;
     }
@@ -185,7 +185,7 @@ public class UI_Panel_HUD : UI_Scene
         SetTileCount(0); // 새 라운드는 0 부터
         ResetRoundSounds();
         UIMusic.Play(Bgm.InGame); // 인게임 배경음악 (라운드가 바뀌어도 이어서 재생)
-        RefreshRoundGoal();
+        SetGoalTiles(Managers.Stage.GoalTiles); // 이 Stage의 목표 — 라운드 정보창 숫자와 "/목표"를 함께 맞춘다
 
         int planet = StagePlanet.IndexOf(info);
         bool icon = StagePlanet.Apply(GetImage(Images.Img_PlanetIcon), _planetIcons, planet, "HUD 행성 아이콘");
