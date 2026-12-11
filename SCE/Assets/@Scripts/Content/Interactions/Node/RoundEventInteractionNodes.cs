@@ -135,7 +135,7 @@ public sealed class RoundMeteorShowerEffect : InteractionEffect, IInteractionNod
 /// 여러 가속 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
 /// </summary>
 [Serializable]
-[InteractionNode("RoundSpeedUp", "가속", "켜져 있는 동안 주기마다 가속 아이템이 없으면 플레이어 둘레 놓는 범위 안에서 플레이어가 걸어서 갈 수 있는 빈 칸에 하나를 놓는다 — 플레이어가 그 칸에 도착하면 이동 속도 가중치가 오른다 (상한까지). 가속 중 벽 · 맵 끝 · 밀리지 않는 박스 쪽으로 가려 하면 기본 속도로 돌아간다. Latched 전용")]
+[InteractionNode("RoundSpeedUp", "가속", "켜져 있는 동안 주기마다 가속 아이템이 없으면 플레이어 둘레 놓는 범위 안에서 플레이어가 걸어서 갈 수 있는 빈 칸에 하나를 놓는다 — 플레이어가 그 칸에 도착하면 durationSeconds 동안 이동 속도 가중치가 0에서 maxSpeedWeightBonus까지 지수 곡선으로 오르고 (처음엔 천천히, 끝으로 갈수록 빠르게), 끝나면 기본 속도로 돌아간다. 가속 중 벽 · 맵 끝 · 밀리지 않는 박스 쪽으로 가려 하면 기본 속도로 돌아가 남은 시간 동안 같은 곡선을 처음부터 다시 오른다. 가속 중에 또 주우면 지속 시간만 처음부터 다시 세고 속도는 이어서 오른다 (상한까지). Latched 전용")]
 public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoadHook
 {
     [Tooltip("가속 아이템이 돌아오는 주기 — 초 주기 또는 걸음 주기. 차례가 왔을 때 아이템이 이미 있으면 그 차례는 건너뛴다")]
@@ -146,11 +146,11 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
     [JsonProperty("spawnRange")]
     public TileRange SpawnRange = new TileRange();
 
-    [Tooltip("아이템 하나에 더하는 속도 가중치 — 이동 속도 = MoveSpeed (칸/초) × (기본 가중치 1 + 더한 가중치). MoveSpeed 6이면 0.2가 +1.2칸/초. 0보다 커야 한다")]
-    [JsonProperty("speedWeightStep"), Min(0.01f)]
-    public float SpeedWeightStep = 0.2f;
+    [Tooltip("가속 지속 시간 (초) — 아이템을 주운 뒤 이 시간 동안 속도 가중치가 0에서 상한 (maxSpeedWeightBonus)까지 지수 곡선으로 오르고 (처음엔 천천히, 끝으로 갈수록 빠르게), 끝나면 기본 속도로 돌아간다. 막혀 기본 속도로 돌아가면 남은 시간 동안 같은 곡선을 처음부터 다시 오른다. 0보다 커야 한다")]
+    [JsonProperty("durationSeconds"), Min(0.01f)]
+    public float DurationSeconds = 5f;
 
-    [Tooltip("더할 수 있는 가중치의 합 상한 — MoveSpeed 6이면 0.5가 최대 9칸/초 (6 × 1.5). 0보다 커야 한다")]
+    [Tooltip("속도 가중치 상한 — 이동 속도 = MoveSpeed (칸/초) × (기본 가중치 1 + 가중치). 지속 시간이 끝날 때 이 값에 닿는다 (MoveSpeed 6이면 0.5가 최대 9칸/초). 0보다 커야 한다")]
     [JsonProperty("maxSpeedWeightBonus"), Min(0.01f)]
     public float MaxSpeedWeightBonus = 0.5f;
 
@@ -163,8 +163,8 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
     {
         RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
         RoundEventRuleChecks.Range(SpawnRange, $"{where}.spawnRange", errors);
-        if (!(SpeedWeightStep > 0f) || float.IsInfinity(SpeedWeightStep))
-            errors.Add($"{where}.speedWeightStep: 0보다 큰 유한한 값이어야 함 (현재 {SpeedWeightStep})");
+        if (!(DurationSeconds > 0f) || float.IsInfinity(DurationSeconds))
+            errors.Add($"{where}.durationSeconds: 0보다 큰 유한한 값이어야 함 (현재 {DurationSeconds})");
         if (!(MaxSpeedWeightBonus > 0f) || float.IsInfinity(MaxSpeedWeightBonus))
             errors.Add($"{where}.maxSpeedWeightBonus: 0보다 큰 유한한 값이어야 함 (현재 {MaxSpeedWeightBonus})");
     }
@@ -173,7 +173,7 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
     /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
     public override void OnActivate(in InteractionContext ctx)
     {
-        Managers.Map?.RoundEvents.PushSpeedRule(this, Period, SpawnRange, SpeedWeightStep, MaxSpeedWeightBonus);
+        Managers.Map?.RoundEvents.PushSpeedRule(this, Period, SpawnRange, DurationSeconds, MaxSpeedWeightBonus);
     }
 
     /// <summary>이 효과 인스턴스가 켠 가속 규칙을 끈다.</summary>

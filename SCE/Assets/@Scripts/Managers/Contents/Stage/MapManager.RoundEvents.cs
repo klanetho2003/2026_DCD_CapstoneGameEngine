@@ -13,14 +13,14 @@ public partial class MapManager
     internal void NotifyRoundEventArrival(CreatureMovement mover, Vector2Int fromCell, float stepSpeed) =>
         _roundEvents?.OnArrival(mover, fromCell, stepSpeed);
 
-    /// <summary>입력 이동이 막힌 것을 라운드 기믹에 알린다 — 가속 중인 플레이어가 벽 · 밀리지 않는 박스 쪽이면 속도가 기본으로 돌아간다.</summary>
+    /// <summary>입력 이동이 막힌 것을 라운드 기믹에 알린다 — 가속 중인 플레이어가 벽 · 밀리지 않는 박스 쪽이면 속도가 기본으로 돌아가고, 남은 가속 시간 동안 같은 곡선을 처음부터 다시 오른다.</summary>
     /// <param name="mover">입력으로 다음 칸에 가려다 막힌 이동 주체다.</param>
     /// <param name="direction">가려던 한 칸 방향이다.</param>
     internal void NotifyRoundEventBlocked(CreatureMovement mover, Vector2Int direction) => _roundEvents?.OnBlocked(mover, direction);
 
     /// <summary>
-    /// 가속 기믹이 플레이어의 속도를 바꿨다 — 인자 = 플레이어 이동 주체, 그 칸, 가속했으면 참 (기본 속도로 돌아갔으면 거짓).
-    /// UI(MapFeedbackPresenter)가 듣는다. 라운드가 끝나 조용히 되돌린 것은 알리지 않는다.
+    /// 가속 기믹이 플레이어의 속도를 바꿨다 — 인자 = 플레이어 이동 주체, 그 칸, 가속 아이템을 주웠으면 참 (막혀 기본 속도로 돌아갔으면 거짓).
+    /// UI(MapFeedbackPresenter)가 듣는다. 가속 지속 시간 · 라운드가 끝나 조용히 되돌린 것과, 막힌 채 계속 눌러 잃는 속도가 거의 없는 것은 알리지 않는다.
     /// </summary>
     public event System.Action<CreatureMovement, Vector2Int, bool> PlayerSpeedChanged;
 
@@ -36,6 +36,13 @@ public partial class MapManager
     {
         private const float MeteorFallSeconds = 0.35f;
         private const float ImpactFlashSeconds = 0.28f;
+        /// <summary>
+        /// 가속 곡선의 세기 — 가속 지속 시간 동안 속도 가중치가 0에서 상한까지 지수 곡선 (e^(세기 × 진행) − 1) ÷ (e^세기 − 1)로 오른다.
+        /// 클수록 처음엔 더 천천히, 끝으로 갈수록 더 가파르게 오른다 (3이면 지속 시간의 60%까지 상한의 약 26%, 80%까지 약 53%). 0보다 커야 한다.
+        /// </summary>
+        private const float SpeedBoostCurveSharpness = 3f;
+        /// <summary>막혀 기본 속도로 돌아갈 때 "감속"을 알리는 가장 작은 잃은 가중치다 — 이보다 적으면 (막힌 채 계속 누르는 동안 등) 알리지 않고 곡선만 처음부터 다시 오른다.</summary>
+        private const float SpeedResetNoticeMinWeight = 0.01f;
 
         /// <summary>털실 규칙 하나 — 털실 효과가 켤 때 넘긴 부품이다.</summary>
         private readonly struct YarnRule
@@ -58,16 +65,16 @@ public partial class MapManager
             public readonly RoundEventPeriod Period;
             /// <summary>아이템 차례가 온 때 플레이어가 있는 칸 기준으로 아이템을 놓는 범위다.</summary>
             public readonly TileRange SpawnRange;
-            /// <summary>아이템 하나에 더하는 속도 가중치다.</summary>
-            public readonly float WeightStep;
-            /// <summary>더한 가중치의 합 상한이다.</summary>
+            /// <summary>가속 지속 시간(초)이다 — 아이템을 주운 뒤 이 시간 동안 가중치가 0에서 상한까지 곡선으로 오르고, 끝나면 기본 속도로 돌아간다.</summary>
+            public readonly float DurationSeconds;
+            /// <summary>가속 가중치의 상한이다.</summary>
             public readonly float MaxWeightBonus;
 
-            public SpeedRule(RoundEventPeriod period, TileRange spawnRange, float weightStep, float maxWeightBonus)
+            public SpeedRule(RoundEventPeriod period, TileRange spawnRange, float durationSeconds, float maxWeightBonus)
             {
                 Period = period;
                 SpawnRange = spawnRange;
-                WeightStep = weightStep;
+                DurationSeconds = durationSeconds;
                 MaxWeightBonus = maxWeightBonus;
             }
         }
@@ -121,6 +128,18 @@ public partial class MapManager
         /// <summary>놓인 가속 아이템의 칸이다.</summary>
         private Vector2Int _speedItemCell;
         private SpriteRenderer _speedItemMarker;
+        /// <summary>가속 중인 플레이어 이동 주체다 — 가속 중이 아니면 null이다.</summary>
+        private CreatureMovement _boostMover;
+        /// <summary>지금 가속 곡선이 0에서 시작한 라운드 진행 시간(초)이다 — 막히면 그때로 다시 정한다.</summary>
+        private float _boostCurveStartedAt;
+        /// <summary>가속이 끝나는 라운드 진행 시간(초)이다 — 아이템을 주울 때마다 그때부터 지속 시간 뒤로 다시 정한다.</summary>
+        private float _boostEndsAt;
+        /// <summary>가속 곡선이 0에서 상한까지 오르는 시간(초)이며 아이템을 주울 때의 규칙의 지속 시간이다.</summary>
+        private float _boostCurveSeconds;
+        /// <summary>가속 가중치의 상한이며 아이템을 주울 때의 규칙 값이다.</summary>
+        private float _boostMaxWeightBonus;
+        /// <summary>지금 곡선이 상한에 닿았는지 나타낸다 — 최고 속도 소리를 곡선마다 한 번만 낸다.</summary>
+        private bool _boostReachedMax;
         private float _duration;
         /// <summary>마지막 Tick의 라운드 진행 시간(초)이다 — 걸음 차례가 예고를 시작하는 시각이다.</summary>
         private float _now;
@@ -197,12 +216,12 @@ public partial class MapManager
         /// <param name="token">켜고 끄는 주체다 (같은 참조로 RemoveSpeedRule을 부른다).</param>
         /// <param name="period">가속 아이템이 돌아오는 주기다.</param>
         /// <param name="spawnRange">아이템 차례가 온 때 플레이어가 있는 칸 기준으로 아이템을 놓는 범위다.</param>
-        /// <param name="weightStep">아이템 하나에 더하는 속도 가중치다.</param>
-        /// <param name="maxWeightBonus">더한 가중치의 합 상한이다.</param>
-        public void PushSpeedRule(object token, RoundEventPeriod period, TileRange spawnRange, float weightStep, float maxWeightBonus)
+        /// <param name="durationSeconds">가속 지속 시간(초)이다 — 아이템을 주운 뒤 이 시간 동안 가중치가 0에서 상한까지 곡선으로 오른다.</param>
+        /// <param name="maxWeightBonus">가속 가중치의 상한이다.</param>
+        public void PushSpeedRule(object token, RoundEventPeriod period, TileRange spawnRange, float durationSeconds, float maxWeightBonus)
         {
             object before = _speedRules.TopToken;
-            _speedRules.Push(token, new SpeedRule(period, spawnRange, weightStep, maxWeightBonus));
+            _speedRules.Push(token, new SpeedRule(period, spawnRange, durationSeconds, maxWeightBonus));
             if (!ReferenceEquals(before, _speedRules.TopToken))
                 OnSpeedRuleChanged();
         }
@@ -350,21 +369,28 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 입력 이동이 막혔다 — 가속 중인 플레이어가 벽 · 맵 끝 · 영역 밖이나 밀 수 없는 박스 쪽으로 가려 했으면 속도를 기본으로 되돌린다.
-        /// 밀 수 있는 박스면 밀기가 이어지므로 그대로 둔다. 막힌 동안 매 물리 갱신마다 올 수 있다 — 가속 중이 아니면 바로 돌아간다.
+        /// 입력 이동이 막혔다 — 가속 중인 플레이어가 벽 · 맵 끝 · 영역 밖이나 밀 수 없는 박스 쪽으로 가려 했으면 기본 속도로 돌아간다.
+        /// 가속은 끝나지 않고, 남은 시간 동안 같은 곡선을 처음부터 다시 오른다. 밀 수 있는 박스면 밀기가 이어지므로 그대로 둔다.
+        /// 막힌 동안 매 물리 갱신마다 올 수 있다 — 그때마다 곡선을 처음부터 다시 시작하고, 잃은 가중치가 SpeedResetNoticeMinWeight 이상일 때만 알린다.
         /// </summary>
         /// <param name="mover">입력으로 다음 칸에 가려다 막힌 이동 주체다.</param>
         /// <param name="direction">가려던 한 칸 방향이다.</param>
         public void OnBlocked(CreatureMovement mover, Vector2Int direction)
         {
-            if (!_active || mover.SpeedWeightBonus <= 0f || mover != Managers.Object.PossessedTarget?.Movement)
+            if (!_active || mover != _boostMover || mover != Managers.Object.PossessedTarget?.Movement)
                 return;
             Vector2Int cell = mover.CurrentCell + direction;
             bool blocked = !_map.IsTerrainCellWalkable(cell) ||
                 (_map.TryGetBox(cell, out GridBox box) && !_map.CanPushBox(box, mover, direction));
             if (!blocked)
                 return;
+            // lost는 막혀 잃는 가중치다.
+            float lost = mover.SpeedWeightBonus;
+            _boostCurveStartedAt = _now;
+            _boostReachedMax = false;
             mover.SetSpeedWeightBonus(0f);
+            if (lost < SpeedResetNoticeMinWeight)
+                return;
             _map.NotifyPlayerSpeedChanged(mover, false);
             UISound.Play(Sfx.SpeedBlock); // 가속 중 막혀 속도가 처음으로
         }
@@ -379,9 +405,50 @@ public partial class MapManager
                 ClearMeteorMarkers();
 
             TickYarn(elapsed);
+            TickSpeedBoost(elapsed);
             TickSpeedItem(elapsed);
             TickMeteors(elapsed);
             TickBalls(elapsed);
+        }
+
+        /// <summary>
+        /// 가속을 지금 시각으로 갱신한다 — 지속 시간이 끝났거나 가속 중인 이동 주체가 꺼졌으면 알리지 않고 기본 속도로 돌아가고,
+        /// 아니면 곡선 높이 × 상한을 가중치로 둔다 (다음 한 칸부터 적용). 곡선이 상한에 닿으면 최고 속도 소리를 곡선마다 한 번 낸다. O(1)
+        /// </summary>
+        /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
+        private void TickSpeedBoost(float elapsed)
+        {
+            if (_boostMover == null)
+                return;
+            if (elapsed >= _boostEndsAt || !_boostMover.isActiveAndEnabled)
+            {
+                EndSpeedBoost();
+                return;
+            }
+            // progress는 지금 곡선의 진행이며 1 이상이면 상한에 닿았다.
+            float progress = (elapsed - _boostCurveStartedAt) / _boostCurveSeconds;
+            _boostMover.SetSpeedWeightBonus(_boostMaxWeightBonus * SpeedBoostCurve(progress));
+            if (!_boostReachedMax && progress >= 1f)
+            {
+                _boostReachedMax = true;
+                UISound.Play(Sfx.SpeedMax); // 최고 속도에 닿음
+            }
+        }
+
+        /// <summary>가속 곡선 — 진행 (0 ~ 1)에서 높이 (0 ~ 1)를 돌려준다. 지수 곡선이라 처음엔 천천히, 끝으로 갈수록 가파르게 오른다 (SpeedBoostCurveSharpness).</summary>
+        /// <param name="progress">곡선의 진행이며 0 ~ 1 밖은 가까운 끝으로 맞춘다.</param>
+        private static float SpeedBoostCurve(float progress)
+        {
+            float p = Mathf.Clamp01(progress);
+            return (Mathf.Exp(SpeedBoostCurveSharpness * p) - 1f) / (Mathf.Exp(SpeedBoostCurveSharpness) - 1f);
+        }
+
+        /// <summary>가속 곡선의 역 — 높이 (0 ~ 1)에 닿는 진행 (0 ~ 1)을 돌려준다 (SpeedBoostCurve의 역함수).</summary>
+        /// <param name="height">곡선 높이이며 0 ~ 1 밖은 가까운 끝으로 맞춘다.</param>
+        private static float SpeedBoostCurveProgressOf(float height)
+        {
+            float h = Mathf.Clamp01(height);
+            return Mathf.Log(1f + h * (Mathf.Exp(SpeedBoostCurveSharpness) - 1f)) / SpeedBoostCurveSharpness;
         }
 
         /// <summary>시각 주기의 가속 아이템 차례 — 걸음 주기는 OnArrival에서 본다. 아이템이 이미 있으면 그 차례는 건너뛴다.</summary>
@@ -563,7 +630,10 @@ public partial class MapManager
                 !(_meteorWarned && _impactCells.Contains(cell));
         }
 
-        /// <summary>플레이어가 가속 아이템을 줍는다 — 아이템을 거두고 지금 규칙만큼 속도 가중치를 더한다 (상한까지). 상한이면 줍기만 한다.</summary>
+        /// <summary>
+        /// 플레이어가 가속 아이템을 줍는다 — 아이템을 거두고 지금 규칙의 지속 시간 동안 가속한다 (가중치가 0에서 상한까지 곡선으로 오른다).
+        /// 이미 가속 중이면 지속 시간만 처음부터 다시 세고, 속도는 지금 가중치에서 같은 곡선으로 이어 오른다 (상한을 넘지 않고, 닿으면 끝날 때까지 상한).
+        /// </summary>
         /// <param name="player">아이템 칸에 도착한 플레이어 이동 주체다.</param>
         private void PickUpSpeedItem(CreatureMovement player)
         {
@@ -571,13 +641,20 @@ public partial class MapManager
             UISound.Play(Sfx.GimmickTake); // 이속 아이템 줍기
             if (!_speedRules.TryPeek(out SpeedRule rule))
                 return;
-            float bonus = Mathf.Min(player.SpeedWeightBonus + rule.WeightStep, rule.MaxWeightBonus);
-            if (bonus <= player.SpeedWeightBonus)
-                return;
-            player.SetSpeedWeightBonus(bonus);
+            // continuing은 이 플레이어가 이미 가속 중인지다 — 그러면 지금 가중치에서 이어 오른다.
+            bool continuing = _boostMover == player;
+            if (!continuing)
+                EndSpeedBoost(); // 다른 이동 주체의 가속이 남아 있으면 끝낸다 (빙의가 바뀐 경우)
+            // progress는 곡선을 이어 갈 진행이다 — 이어 오르면 지금 가중치가 새 상한의 곡선에서 닿는 진행, 아니면 처음 (0)이다.
+            float progress = continuing ? SpeedBoostCurveProgressOf(player.SpeedWeightBonus / rule.MaxWeightBonus) : 0f;
+            _boostReachedMax = continuing && player.SpeedWeightBonus >= rule.MaxWeightBonus;
+            _boostMover = player;
+            _boostCurveSeconds = rule.DurationSeconds;
+            _boostMaxWeightBonus = rule.MaxWeightBonus;
+            _boostCurveStartedAt = _now - progress * rule.DurationSeconds;
+            _boostEndsAt = _now + rule.DurationSeconds;
+            player.SetSpeedWeightBonus(rule.MaxWeightBonus * SpeedBoostCurve(progress));
             _map.NotifyPlayerSpeedChanged(player, true);
-            if (bonus >= rule.MaxWeightBonus)
-                UISound.Play(Sfx.SpeedMax); // 최고 속도에 닿음
         }
 
         private void RemoveSpeedItem()
@@ -587,12 +664,21 @@ public partial class MapManager
             _speedItemMarker = null;
         }
 
+        /// <summary>가속을 끝낸다 — 가속 중이던 이동 주체를 알리지 않고 기본 속도로 되돌린다. O(1)</summary>
+        private void EndSpeedBoost()
+        {
+            if (_boostMover != null)
+                _boostMover.SetSpeedWeightBonus(0f);
+            _boostMover = null;
+        }
+
         /// <summary>
-        /// 가속 가중치를 더한 이동 주체의 속도를 알리지 않고 기본으로 되돌린다 — 라운드 끝 · 규칙이 꺼질 때.
+        /// 가속을 끝내고 가속 가중치를 더한 이동 주체의 속도를 알리지 않고 기본으로 되돌린다 — 라운드 끝 · 규칙이 꺼질 때.
         /// 가중치는 이동 주체에만 두므로 선점 목록으로 훑는다 (빙의가 바뀌어 예전 플레이어가 가속한 채 남은 경우도 되돌린다). O(캐릭터 수)
         /// </summary>
         private void ClearSpeedBoost()
         {
+            EndSpeedBoost();
             foreach (CreatureMovement mover in _map._occupants.Values)
             {
                 if (mover != null && mover.SpeedWeightBonus > 0f)
