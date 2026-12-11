@@ -218,11 +218,11 @@ public partial class MonsterMovementIntegrationTests
         Assert.AreEqual(2, _map.PlayerTerritoryCount);
     }
 
-    /// <summary>라운드 복원 칸에 플레이어가 서 있으면 스폰 칸으로 이동한 뒤 박스를 정상 복원하는지 확인한다.</summary>
+    /// <summary>박스의 최초 칸에 서 있던 플레이어를 라운드 끝에 거두면 라운드 전환에서 박스가 바로 복원되고, 새 라운드의 스폰 칸에 다시 선 플레이어와 겹치지 않는지 확인한다.</summary>
     [Test]
-    public void BoxPush_RoundResetRestoresBoxAndRelocatesOverlappingPlayer()
+    public void BoxPush_RoundResetRestoresBoxAfterPlayerDespawn()
     {
-        // player는 첫 밀기를 마친 뒤 박스의 최초 칸에 서 있을 플레이어다.
+        // player는 첫 밀기를 마친 뒤 박스의 최초 칸에 서 있다가 라운드가 끝나 거둬질 플레이어다.
         Villager player = CreateBoxPlayer(new Vector2Int(0, 1));
         // box는 라운드가 바뀌면 최초 칸으로 돌아가야 하는 박스다.
         GridBox box = CreateGridBox(new Vector2Int(1, 1));
@@ -239,14 +239,20 @@ public partial class MonsterMovementIntegrationTests
         Assert.IsTrue(player.BoxPush.TryPush());
         player.Move(Vector2.zero);
         TickBoxPush(50);
+        Assert.IsTrue(_map.IsBoxSpawnCell(player.Movement.CurrentCell));
+        // 라운드 끝 — 풀 반환처럼 플레이어를 끄면 칸 선점이 풀린다 (StageManager.DespawnPlayer)
+        player.gameObject.SetActive(false);
         // area는 새 라운드 전체 영역이며 error는 영역 생성에 실패했을 때의 원인이다.
         Assert.IsTrue(TerrainArea.TryBuild(new TerrainAreaData { Rows = new List<string> { "1111", "1111", "1111", "1111" } },
             4, 4, out TerrainArea area, out string error), error);
         _map.SetRound(ERound.A, area, new Vector2Int(0, 1));
-        Assert.IsFalse(box.HasCell);
-        Assert.IsTrue(_map.IsBoxSpawnCell(player.Movement.CurrentCell));
-        typeof(StageManager).GetMethod("MovePlayerToRoundSpawn", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(Managers.Stage, new object[] { new Vector2Int(0, 1) });
+        Assert.IsTrue(box.HasCell);
+        Assert.AreEqual(new Vector2Int(1, 1), box.CurrentCell);
+        // 라운드 시작 — 스폰처럼 새 라운드의 스폰 칸에서 다시 켜고 SetInfo가 그 칸을 선점한다 (StageManager.SpawnPlayer)
+        player.gameObject.SetActive(true);
+        player.Movement.RB2D.position = _map.CellCenterToWorld(new Vector2Int(0, 1));
+        player.Movement.SetInfo(player);
+        player.BoxPush.SetInfo(player);
         _map.RefreshBoxes();
         Assert.AreEqual(new Vector2Int(0, 1), player.Movement.CurrentCell);
         Assert.IsTrue(box.HasCell);

@@ -791,6 +791,8 @@ public partial class MapManager
             }
         }
 
+        /// <summary>예고한 칸에 유성을 떨어뜨린다 — 그 칸의 눈을 치우고 위의 플레이어 · 몬스터를 기절시킨다. 땅의 주인은 바꾸지 않는다.</summary>
+        /// <param name="elapsed">라운드 진행 시간(초)이며 기절 시작 시각과 표시를 거둘 시각의 기준이다.</param>
         private void LandMeteors(float elapsed)
         {
             foreach (Vector2Int cell in _impactCells)
@@ -798,8 +800,6 @@ public partial class MapManager
                 if (!_map.IsTerrainCellWalkable(cell))
                     continue;
                 _map.RemovePatternSnow(cell);
-                if (_map._territory.Remove(cell))
-                    _map._view.SetTerritoryOwner(cell, TileOwner.Neutral);
             }
 
             bool stunnedAny = false; // 누가 맞아 기절했으면 쾅 대신 기절음(StunTracker)만 낸다

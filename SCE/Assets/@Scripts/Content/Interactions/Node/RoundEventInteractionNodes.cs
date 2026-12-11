@@ -55,7 +55,7 @@ public sealed class RoundYarnEffect : InteractionEffect, IInteractionNodeLoadHoo
 /// 여러 유성우 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
 /// </summary>
 [Serializable]
-[InteractionNode("RoundMeteorShower", "유성우", "켜져 있는 동안 주기마다 떨어질 자리를 예고한 뒤 떨어뜨린다 — 무작위 위치면 걸을 수 있는 칸 가운데 count곳, 아니면 지정 위치 (월드 좌표)가 든 칸마다. 맞은 범위의 땅은 중립이 되고 그 위의 플레이어 · 몬스터는 기절한다. Latched 전용")]
+[InteractionNode("RoundMeteorShower", "유성우", "켜져 있는 동안 주기마다 떨어질 자리를 예고한 뒤 떨어뜨린다 — 무작위 위치면 걸을 수 있는 칸 가운데 count곳, 아니면 지정 위치 (월드 좌표)가 든 칸마다. 맞은 범위 위의 플레이어 · 몬스터는 기절하고 땅의 주인은 바뀌지 않는다. Latched 전용")]
 public sealed class RoundMeteorShowerEffect : InteractionEffect, IInteractionNodeLoadHook
 {
     [Tooltip("유성우 주기 — 초 주기면 그 시각에 떨어지고 예고는 그보다 예고 시간만큼 앞선다. 걸음 주기면 그 걸음에 예고를 시작한다. 라운드가 끝나기 전에 떨어지지 못하는 차례는 건너뛴다")]

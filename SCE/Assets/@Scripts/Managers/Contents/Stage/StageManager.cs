@@ -73,7 +73,7 @@ public class StageManager
     private readonly Action<CombatCreature> _onPlayerDied;         // 1회 캐싱
 
     private StagePlayData _playData;
-    private Villager _spawnedPlayer; // 진입 때 스폰한 Villager. 빙의가 다른 대상으로 옮겨가도 이탈 시 정리한다
+    private Villager _spawnedPlayer; // 지금 라운드에 스폰한 Villager. 빙의가 다른 대상으로 옮겨가도 라운드 끝 · 이탈 때 정리한다
     private Villager _deathHooked;   // 사망을 감시 중인 대상 (= 마지막으로 확인한 빙의 대상)
 
     // 요청 — 플래그만 세우고 OnUpdate에서 실행
@@ -228,18 +228,12 @@ public class StageManager
         _playData = playData;
         CurrentStageInfo = info;
 
-        // 3. 상시 오브젝트 → 4. 플레이어
+        // 3. 상시 오브젝트
         SpawnAll(_playData.Persistent, _persistentSpawns);
-        if (SpawnPlayer() == false)
-        {
-            LogPrinter.LogError($"[StageManager] Stage {info.StageId} 진입 실패 — 플레이어 스폰 실패 (DataId={playData.GetPlayerSpawn(ERound.A).DataId})");
-            ExitStage();
-            return;
-        }
 
         LogPrinter.Log($"[StageManager] Stage {info.StageId} '{info.DisplayName}' 진입");
 
-        // 5. 라운드 A 즉시 시작 — 여기서 Playing으로 바뀐다
+        // 4. 라운드 A 즉시 시작 — 플레이어를 Round A의 SpawnPoint에 스폰하고 여기서 Playing으로 바뀐다 (스폰에 실패하면 Stage를 정리하고 Selecting에 머문다)
         BeginRound(ERound.A);
     }
 
@@ -254,14 +248,7 @@ public class StageManager
         if (_deathHooked.IsValid())
             _deathHooked.SetDeathListener(null);
 
-        // 빙의 해제가 디스폰보다 먼저 —
-        // InputManager.Release가 살아 있는 대상에게 호출되고, DespawnAll이 빙의 대상을 건너뛰지 않는다
-        Villager possessed = Managers.Object.PossessedTarget;
-        Managers.Object.SetPossession(null);
-
-        DespawnVillager(possessed);
-        if (ReferenceEquals(_spawnedPlayer, possessed) == false)
-            DespawnVillager(_spawnedPlayer);
+        DespawnPlayer(); // 라운드가 끝날 때 이미 거뒀으면 아무 일도 없다
 
         CreatureSpawnHelper.DespawnAll(_persistentSpawns);
         Managers.Map.UnloadMap();
@@ -305,10 +292,11 @@ public class StageManager
         }
     }
 
-    /// <summary>Stage 진입 때 Round A의 SpawnPoint에 플레이어를 한 번 스폰한다. 라운드마다의 시작 칸은 BeginRound가 맞춘다.</summary>
-    private bool SpawnPlayer()
+    /// <summary>그 라운드의 SpawnPoint에 플레이어를 스폰하고 빙의한다 — 라운드를 시작할 때마다 BeginRound가 부르고, 라운드가 끝나면 DespawnPlayer가 거둔다.</summary>
+    /// <param name="round">스폰할 칸과 캐릭터(SpawnPoint)를 정하는 라운드다.</param>
+    private bool SpawnPlayer(ERound round)
     {
-        SpawnInfo info = _playData.GetPlayerSpawn(ERound.A);
+        SpawnInfo info = _playData.GetPlayerSpawn(round);
         Vector3 position = Managers.Map.CellCenterToWorld(info.Cell);
 
         Villager player = Managers.Object.Spawn<Villager>(info.DataId, position);
@@ -327,6 +315,21 @@ public class StageManager
         return true;
     }
 
+    /// <summary>
+    /// 플레이어를 거둔다 — 라운드 끝 · Stage 이탈. 빙의 대상과 스폰한 Villager가 다르면 둘 다 거둔다.
+    /// 빙의 해제가 디스폰보다 먼저 — InputManager.Release가 살아 있는 대상에게 호출되고, DespawnAll이 빙의 대상을 건너뛰지 않는다.
+    /// </summary>
+    private void DespawnPlayer()
+    {
+        Villager possessed = Managers.Object.PossessedTarget;
+        Managers.Object.SetPossession(null);
+
+        DespawnVillager(possessed);
+        if (ReferenceEquals(_spawnedPlayer, possessed) == false)
+            DespawnVillager(_spawnedPlayer);
+        _spawnedPlayer = null;
+    }
+
     private static void DespawnVillager(Villager villager)
     {
         if (villager.IsValid())
@@ -335,7 +338,7 @@ public class StageManager
     #endregion
 
     #region 라운드
-    /// <summary>라운드 시작의 유일한 경로 — A·B·C가 모두 이 함수를 지난다.</summary>
+    /// <summary>라운드 시작의 유일한 경로 — A·B·C가 모두 이 함수를 지난다. 플레이어를 스폰하지 못하면 Stage를 정리하고 Selecting으로 돌아간다.</summary>
     /// <param name="round">새로 시작하고 점령 상태를 초기화할 라운드다.</param>
     private void BeginRound(ERound round)
     {
@@ -352,8 +355,14 @@ public class StageManager
         Vector2Int spawnCell = _playData.GetPlayerSpawn(round).Cell;
         Managers.Map.SetRound(round, area, spawnCell);
 
-        // 순서 3: 플레이어를 이 라운드의 SpawnPoint로 옮긴 뒤, 플레이어 때문에 등록하지 못한 박스를 마저 등록한다
-        MovePlayerToRoundSpawn(spawnCell);
+        // 순서 3: 플레이어를 이 라운드의 SpawnPoint에 스폰한다 (지난 라운드의 플레이어는 라운드가 끝날 때 거뒀다). 그 뒤 등록하지 못한 박스를 마저 등록한다
+        if (SpawnPlayer(round) == false)
+        {
+            LogPrinter.LogError($"[StageManager] Stage {CurrentStageInfo.StageId} Round {round} 시작 실패 — 플레이어 스폰 실패 (DataId={_playData.GetPlayerSpawn(round).DataId})");
+            ExitStage();
+            ChangePhase(EStagePhase.Selecting); // Stage 진입 중이었으면 이미 Selecting이라 그대로다
+            return;
+        }
         Managers.Map.RefreshBoxes();
         UpdateDeathHook();
 
@@ -378,7 +387,7 @@ public class StageManager
         Managers.Map.RoundEvents.Tick(elapsed);
     }
 
-    /// <summary>RoundRunner가 시간 종료 시 호출 (Tick 안). 몬스터 정리는 RoundRunner가 이미 끝낸 뒤다.</summary>
+    /// <summary>RoundRunner가 시간 종료 시 호출 (Tick 안). 몬스터 정리는 RoundRunner가 이미 끝낸 뒤다. 플레이어는 정산 뒤에 여기서 거둔다.</summary>
     private void OnRoundEnded()
     {
         if (Phase != EStagePhase.Playing || _roundSettled)
@@ -390,6 +399,7 @@ public class StageManager
         TotalPlayerTiles += LastRoundScore.PlayerTiles;
         TotalMonsterTiles += LastRoundScore.MonsterTiles;
         CompletedRoundCount++;
+        DespawnPlayer(); // 다음 라운드는 BeginRound가 그 라운드의 SpawnPoint에 새로 스폰한다
 
         if (CurrentRound == LAST_ROUND)
         {
@@ -403,26 +413,6 @@ public class StageManager
         }
     }
 
-    /// <summary>빙의 플레이어를 이 라운드의 SpawnPoint로 옮긴다 — 라운드는 항상 그 라운드의 SpawnPoint에서 시작한다.</summary>
-    /// <param name="cell">이번 라운드를 시작할 때 플레이어를 둘 칸이다.</param>
-    private void MovePlayerToRoundSpawn(Vector2Int cell)
-    {
-        // villager는 라운드가 바뀌어도 유지할 현재 빙의 플레이어다.
-        Villager villager = Managers.Object.PossessedTarget;
-        if (villager.IsValid() == false)
-            return;
-
-        TeleportPossessed(villager, Managers.Map.CellCenterToWorld(cell));
-    }
-
-    /// <summary>순간 이동의 유일한 경로. 프로젝트의 이동 방식에 맞춰 이 한 곳만 고친다.</summary>
-    /// <param name="villager">기존 이동과 타일 선점을 함께 갱신할 플레이어 캐릭터다.</param>
-    /// <param name="worldPosition">새로 배치할 칸에 포함된 월드 위치다.</param>
-    private static void TeleportPossessed(Villager villager, Vector3 worldPosition)
-    {
-        if (villager.Movement == null || !villager.Movement.TryPlaceAt(worldPosition))
-            LogPrinter.LogWarning("[Stage] 플레이어 재배치 실패: 목적지 선점 또는 이동 컴포넌트를 확인하세요.");
-    }
     #endregion
 
     #region 사망 / 실패
