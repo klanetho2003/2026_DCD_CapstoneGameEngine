@@ -15,9 +15,10 @@ using static Define;
 ///
 /// [UI 교체] 도트 UI(UI_Panel_*)로 연결
 ///   Selecting   : UI_Panel_PlanetSelect (기존 UI_StageSelect 자리)
-///   Playing     : UI_Panel_HUD + 라운드 시작 때 UI_Panel_StageStart(VS) → UI_Panel_Countdown. 그동안 timeScale 0 (타이머 정지)
-///   RoundResult : 결과 창 없이 바로 다음 라운드 (다음 라운드 정보창이 뜬다)
-///   StageResult : 성공 UI_Panel_Clear / 실패 UI_Panel_YouDied (다시 도전 = 같은 Stage 재진입)
+///   Playing     : UI_Panel_HUD + 라운드 시작 연출. 그동안 timeScale 0 (타이머 정지)
+///                 라운드 1 = UI_Panel_StageStart(VS) → UI_Panel_Countdown, 라운드 2·3 = UI_Panel_Countdown 만
+///   RoundResult : UI_Panel_RoundResult (TIME UP → 이번 라운드 점령·누적·남은 목표) → 다음 라운드. 그동안 timeScale 0
+///   StageResult : 성공 = 마지막 라운드 UI_Panel_RoundResult → UI_Panel_Clear / 실패 UI_Panel_YouDied (다시 도전 = 같은 Stage 재진입)
 ///   일시정지 "스테이지 선택" : GameScene 다시 로드 → Stage 선택으로
 /// </summary>
 public sealed class StageFlowPresenter
@@ -29,7 +30,7 @@ public sealed class StageFlowPresenter
 
     private UI_Panel_PlanetSelect _selectUI;
     private UI_Panel_HUD _hud;
-    private UI_ConfirmPopup _resultPopup;   // 라운드 결과 Popup (기존)
+    private UI_Panel_RoundResult _roundResultPopup; // 지금 떠 있는 라운드 결과 (TIME UP)
     private UI_Panel_Clear _clearPopup;     // 지금 떠 있는 CLEAR
     private UI_Panel_YouDied _diedPopup;    // 지금 떠 있는 YOU DIED
     private StageInfoData _retryInfo;       // "다시 도전" 으로 다시 들어갈 Stage
@@ -97,7 +98,7 @@ public sealed class StageFlowPresenter
         _isLeaving = false;
         _selectUI = null;
         _hud = null;
-        _resultPopup = null;
+        _roundResultPopup = null;
         _clearPopup = null;
         _diedPopup = null;
         _retryInfo = null;
@@ -119,16 +120,14 @@ public sealed class StageFlowPresenter
                 break;
 
             case EStagePhase.RoundResult:
-                // 정상 경로에서는 버튼을 누른 순간 이미 닫혀 있다.
-                // 버튼 없이 상태가 바뀐 경우(Popup이 떠 있는 동안 사망)만 여기서 닫힌다
-                if (_resultPopup != null)
-                {
-                    _resultPopup.Dismiss();
-                    _resultPopup = null;
-                }
+                // 정상 경로에서는 결과 창이 스스로 닫힌 뒤다.
+                // 결과 창이 떠 있는 동안 상태가 바뀐 경우(사망 등)만 여기서 닫힌다
+                DismissRoundResult();
+                Time.timeScale = 1f; // 다음 상태가 Playing 이면 라운드 시작 연출이 바로 다시 멈춘다
                 break;
 
             case EStagePhase.StageResult:
+                DismissRoundResult();
                 if (_clearPopup != null)
                 {
                     _clearPopup.Dismiss();
@@ -177,10 +176,9 @@ public sealed class StageFlowPresenter
                 break;
 
             case EStagePhase.RoundResult:
-                // 라운드 사이 결과 창 없이 바로 다음 라운드로 →
-                // Playing 이 되면 다음 라운드 정보창(라운드 번호·행성·시간) → 3-2-1 이 뜬다.
-                // (점수는 StageManager 가 이미 누적했다. 예전 결과 창 UI_RoundEndPopup 은 쓰지 않음)
-                Managers.Stage.RequestProceed();
+                // TIME UP → 라운드 결과 → 다음 라운드 (Playing 이 되면 3-2-1 이 뜬다)
+                // 점수는 StageManager 가 이미 누적했다. 결과 창은 보여 주기만 한다
+                ShowRoundResult(_onResultConfirmed);
                 break;
 
             case EStagePhase.StageResult:
@@ -189,10 +187,17 @@ public sealed class StageFlowPresenter
 
                 if (Managers.Stage.Result == EStageResult.Cleared)
                 {
+                    // 마지막 라운드도 TIME UP → 라운드 결과를 먼저 보여 준 뒤 CLEAR
                     // 다음 행성 해금용 클리어 기록은 StageManager가 이 상태 직전에 Records에 넣었다 (행성 선택 화면이 읽는다)
-                    UI_Panel_Clear popup = Managers.UI.ShowPopupUI<UI_Panel_Clear>();
-                    popup.SetInfo(Managers.Stage.TotalPlayerTiles, 0, _onResultConfirmed);
-                    _clearPopup = popup;
+                    ShowRoundResult(() =>
+                    {
+                        Time.timeScale = 1f;
+                        if (_isBound == false || Managers.Stage.Phase != EStagePhase.StageResult)
+                            return;
+                        UI_Panel_Clear popup = Managers.UI.ShowPopupUI<UI_Panel_Clear>();
+                        popup.SetInfo(Managers.Stage.TotalPlayerTiles, 0, _onResultConfirmed);
+                        _clearPopup = popup;
+                    });
                 }
                 else
                 {
@@ -204,13 +209,16 @@ public sealed class StageFlowPresenter
         }
     }
 
-    /// <summary>라운드 시작 연출: VS(3초) → 3-2-1-GO. 연출 동안 게임 시간을 멈춘다 (라운드 타이머는 Time.deltaTime 기준).</summary>
+    /// <summary>
+    /// 라운드 시작 연출: 라운드 1 = VS(3초) → 3-2-1-GO, 라운드 2·3 = 3-2-1-GO 만 (바로 앞에 라운드 결과를 봤으므로).
+    /// 연출 동안 게임 시간을 멈춘다 (라운드 타이머는 Time.deltaTime 기준).
+    /// </summary>
     private void PlayRoundIntro(ERound round)
     {
         Time.timeScale = 0f;
         BeginIntroCamera();
 
-        Managers.UI.ShowPopupUI<UI_Panel_StageStart>().SetInfo(round, () =>
+        Action countdown = () =>
         {
             if (_isBound == false) { EndIntroCamera(); Time.timeScale = 1f; return; }
 
@@ -219,7 +227,43 @@ public sealed class StageFlowPresenter
                 EndIntroCamera();
                 Time.timeScale = 1f; // GO! — 게임 진행
             });
+        };
+
+        if (round == ERound.A)
+            Managers.UI.ShowPopupUI<UI_Panel_StageStart>().SetInfo(round, countdown);
+        else
+            countdown();
+    }
+
+    /// <summary>
+    /// 라운드가 끝난 순간: 게임을 멈춘 채 TIME UP → 이번 라운드 점령 · 누적 막대 · 남은 목표.
+    /// 목표 합계 = 라운드 목표 × 라운드 수 (표시용. 클리어 판정은 StageManager 가 한다).
+    /// </summary>
+    private void ShowRoundResult(Action onFinished)
+    {
+        Time.timeScale = 0f;
+        DismissRoundResult();
+
+        int roundTiles = Managers.Stage.LastRoundScore.PlayerTiles;
+        int totalBefore = Managers.Stage.TotalPlayerTiles - roundTiles;
+        int goal = TileGoal.PerRound * ROUND_COUNT;
+
+        UI_Panel_RoundResult popup = Managers.UI.ShowPopupUI<UI_Panel_RoundResult>();
+        _roundResultPopup = popup;
+        popup.SetInfo((int)Managers.Stage.CurrentRound, roundTiles, totalBefore, goal, () =>
+        {
+            if (_roundResultPopup == popup)
+                _roundResultPopup = null;
+            onFinished?.Invoke();
         });
+    }
+
+    private void DismissRoundResult()
+    {
+        if (_roundResultPopup == null)
+            return;
+        _roundResultPopup.Dismiss();
+        _roundResultPopup = null;
     }
 
     #region 연출 중 카메라

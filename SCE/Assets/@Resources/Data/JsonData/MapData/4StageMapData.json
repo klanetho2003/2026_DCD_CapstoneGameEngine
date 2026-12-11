@@ -56,29 +56,29 @@
               {
                 "ObjectType": "Monster",
                 "DataId": 200,
-                "CellX": 14,
-                "CellY": 10
+                "CellX": 2,
+                "CellY": 13
               },
               {
                 "ObjectType": "Monster",
                 "DataId": 200,
-                "CellX": 4,
-                "CellY": 16
+                "CellX": 13,
+                "CellY": 13
               }
             ],
             []
           ],
           "Area": {
-            "MinX": 4,
+            "MinX": 2,
             "MinY": 10,
             "Rows": [
-              "11111011111",
-              "11111111111",
-              "11111011111",
-              "11111111111",
-              "11111011111",
-              "11111111111",
-              "11111011111"
+              "0000001111111",
+              "0000001111111",
+              "0000001111111",
+              "1111111111111",
+              "0000001111111",
+              "0000001111111",
+              "0000001111111"
             ]
           },
           "HasPlayerSpawn": true,
@@ -86,10 +86,10 @@
             "ObjectType": "Villager",
             "DataId": 10,
             "Cell": {
-              "x": 9,
+              "x": 11,
               "y": 13,
-              "magnitude": 15.811388,
-              "sqrMagnitude": 250
+              "magnitude": 17.0293865,
+              "sqrMagnitude": 290
             }
           },
           "AlwaysSpawn": []

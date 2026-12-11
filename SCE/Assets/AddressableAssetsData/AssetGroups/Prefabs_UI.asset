@@ -15,6 +15,18 @@ MonoBehaviour:
   m_GroupName: Prefabs_UI
   m_GUID: 0b8198937a8e70344834511ff6048ecf
   m_SerializeEntries:
+  - m_GUID: 139f0186275c6844a98199c503705062
+    m_Address: UI_Panel_RoundResult
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1b87a7bef926403abfa6ab6729615442
+    m_Address: UI_FloatingText
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1e86411979a1b254989362ef9d79fbe0
     m_Address: UI_Dialogue
     m_ReadOnly: 0
@@ -63,6 +75,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 95af5ac026ce44f5aa12fea4daa58572
+    m_Address: UI_WorldLabel
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9809eca1efd4dce439d41d26692ac2ab
     m_Address: UI_StageSelect
     m_ReadOnly: 0
@@ -101,18 +119,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f6f0c64a83b74104b912d0f934448ef8
     m_Address: UI_DayTransition
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - PreLoad
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 1b87a7bef926403abfa6ab6729615442
-    m_Address: UI_FloatingText
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - PreLoad
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 95af5ac026ce44f5aa12fea4daa58572
-    m_Address: UI_WorldLabel
     m_ReadOnly: 0
     m_SerializedLabels:
     - PreLoad
