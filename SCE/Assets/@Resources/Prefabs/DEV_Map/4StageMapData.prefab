@@ -6107,31 +6107,31 @@ Tilemap:
       m_TileIndex: 1
       m_TileSpriteIndex: 1
       m_TileMatrixIndex: 0
-      m_TileColorIndex: 0
+      m_TileColorIndex: 1
       m_TileObjectToInstantiateIndex: 65535
       dummyAlignment: 0
       m_AllTileFlags: 1073741825
   - first: {x: 1, y: -1, z: 0}
     second:
       serializedVersion: 2
-      m_TileIndex: 1
-      m_TileSpriteIndex: 1
+      m_TileIndex: 0
+      m_TileSpriteIndex: 0
       m_TileMatrixIndex: 0
-      m_TileColorIndex: 0
+      m_TileColorIndex: 1
       m_TileObjectToInstantiateIndex: 65535
       dummyAlignment: 0
       m_AllTileFlags: 1073741825
   m_AnimatedTiles: {}
   m_TileAssetArray:
-  - m_RefCount: 0
-    m_Data: {fileID: 0}
-  - m_RefCount: 2
+  - m_RefCount: 1
     m_Data: {fileID: 11400000, guid: bab664e0918fa6a439c9cfd0a89c939d, type: 2}
+  - m_RefCount: 1
+    m_Data: {fileID: 11400000, guid: 3d051eb49d6150b42b311bacdbf14488, type: 2}
   m_TileSpriteArray:
-  - m_RefCount: 0
-    m_Data: {fileID: 0}
-  - m_RefCount: 2
-    m_Data: {fileID: -2173552060559053382, guid: 4b7877cfbe6f2434ebca75f6bba272ee, type: 3}
+  - m_RefCount: 1
+    m_Data: {fileID: 1123045215, guid: 4b7877cfbe6f2434ebca75f6bba272ee, type: 3}
+  - m_RefCount: 1
+    m_Data: {fileID: 1196178925, guid: 4b7877cfbe6f2434ebca75f6bba272ee, type: 3}
   m_TileMatrixArray:
   - m_RefCount: 2
     m_Data:
@@ -6152,8 +6152,10 @@ Tilemap:
       e32: 0
       e33: 1
   m_TileColorArray:
+  - m_RefCount: 0
+    m_Data: {r: 1.67e-43, g: 1.67e-43, b: 1.67e-43, a: 1.67e-43}
   - m_RefCount: 2
-    m_Data: {r: 1, g: 0, b: 0.8549018, a: 1}
+    m_Data: {r: 1, g: 1, b: 1, a: 1}
   m_TileObjectToInstantiateArray: []
   m_AnimationFrameRate: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -8086,15 +8088,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100000, guid: 63bf19c83bdd410ab537f3c82dd9dca8, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: 63bf19c83bdd410ab537f3c82dd9dca8, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -1.5
+      value: -3.48
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: 63bf19c83bdd410ab537f3c82dd9dca8, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1.5
+      value: -0.49
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: 63bf19c83bdd410ab537f3c82dd9dca8, type: 3}
       propertyPath: m_LocalPosition.z

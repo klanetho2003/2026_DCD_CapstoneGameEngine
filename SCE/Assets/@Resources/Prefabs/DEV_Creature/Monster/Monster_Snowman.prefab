@@ -151,7 +151,7 @@ GameObject:
   - component: {fileID: 6347939369825381121}
   - component: {fileID: 8872489547267814744}
   m_Layer: 0
-  m_Name: DEV_TempMonster
+  m_Name: Monster_Snowman
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -222,7 +222,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 10
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -2173552060559053382, guid: 4b7877cfbe6f2434ebca75f6bba272ee, type: 3}
+  m_Sprite: {fileID: -2861902752574650916, guid: 32e790de9ec20d14b8757d68f21f5ff5, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0

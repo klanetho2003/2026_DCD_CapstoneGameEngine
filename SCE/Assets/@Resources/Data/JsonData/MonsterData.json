@@ -95,12 +95,12 @@
       ]
     },
     {
-      "BehaviorTreeId": "Monster_SlimeBoxDash",
+      "BehaviorTreeId": "Monster_SlimeBoxDash_01",
       "hurtboxLayoutKey": "DEV_temp_hurtbox",
       "SkillIDs": [],
       "templateID": 200,
       "creatureType": 1,
-      "prefabName": "DEV_Mare_200",
+      "prefabName": "Monster_Slime",
       "InteractionSetId": null,
       "StatDatas": [
         {
@@ -141,12 +141,12 @@
       ]
     },
     {
-      "BehaviorTreeId": "Monster_TilePatrol",
+      "BehaviorTreeId": "Monster_SlimeBoxDash_02",
       "hurtboxLayoutKey": "DEV_temp_hurtbox",
       "SkillIDs": [],
       "templateID": 201,
       "creatureType": 1,
-      "prefabName": "DEV_Mare_201",
+      "prefabName": "Monster_Slime",
       "InteractionSetId": null,
       "StatDatas": [
         {
@@ -187,12 +187,100 @@
       ]
     },
     {
-      "BehaviorTreeId": "Monster_Snowman",
+      "BehaviorTreeId": "Monster_SlimeBoxDash_03",
+      "hurtboxLayoutKey": "DEV_temp_hurtbox",
+      "SkillIDs": [],
+      "templateID": 202,
+      "creatureType": 1,
+      "prefabName": "Monster_Slime",
+      "InteractionSetId": null,
+      "StatDatas": [
+        {
+          "sType": 0,
+          "sValue": 100.0
+        },
+        {
+          "sType": 1,
+          "sValue": 10.0
+        },
+        {
+          "sType": 2,
+          "sValue": 888.0
+        },
+        {
+          "sType": 3,
+          "sValue": 0.0
+        },
+        {
+          "sType": 4,
+          "sValue": 6.0
+        },
+        {
+          "sType": 5,
+          "sValue": 0.2
+        }
+      ],
+      "StatResourceDatas": [
+        {
+          "sType": 0,
+          "rType": 0,
+          "rValue": -1.0
+        }
+      ]
+    },
+    {
+      "BehaviorTreeId": "Monster_Snowman_01",
       "hurtboxLayoutKey": "DEV_temp_hurtbox",
       "SkillIDs": [],
       "templateID": 300,
       "creatureType": 1,
-      "prefabName": "DEV_Elian",
+      "prefabName": "Monster_Snowman",
+      "InteractionSetId": null,
+      "StatDatas": [
+        {
+          "sType": 0,
+          "sValue": 100.0
+        },
+        {
+          "sType": 1,
+          "sValue": 10.0
+        },
+        {
+          "sType": 2,
+          "sValue": 888.0
+        },
+        {
+          "sType": 3,
+          "sValue": 0.0
+        },
+        {
+          "sType": 4,
+          "sValue": 6.0
+        },
+        {
+          "sType": 5,
+          "sValue": 0.2
+        },
+        {
+          "sType": 6,
+          "sValue": 1.5
+        }
+      ],
+      "StatResourceDatas": [
+        {
+          "sType": 0,
+          "rType": 0,
+          "rValue": -1.0
+        }
+      ]
+    },
+    {
+      "BehaviorTreeId": "Monster_Snowman_02",
+      "hurtboxLayoutKey": "DEV_temp_hurtbox",
+      "SkillIDs": [],
+      "templateID": 301,
+      "creatureType": 1,
+      "prefabName": "Monster_Snowman",
       "InteractionSetId": null,
       "StatDatas": [
         {

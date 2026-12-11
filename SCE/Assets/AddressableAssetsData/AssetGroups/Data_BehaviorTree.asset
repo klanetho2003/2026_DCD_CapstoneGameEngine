@@ -21,6 +21,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2b7957424029433f936a131de2f7ed7a
+    m_Address: Monster_SlimeBoxDash_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4e49625ec0dd2da4f816ac121d9e8710
     m_Address: Monster_TileDefault
     m_ReadOnly: 0
@@ -28,7 +34,13 @@ MonoBehaviour:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5e8243f6678b45c4b897da8010c09b1f
-    m_Address: Monster_Snowman
+    m_Address: Monster_Snowman_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 73e78afcc8cb84f4d896a7f2c725b9a0
+    m_Address: Monster_SlimeBoxDash_02
     m_ReadOnly: 0
     m_SerializedLabels:
     - PreLoad
@@ -39,8 +51,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 2b7957424029433f936a131de2f7ed7a
-    m_Address: Monster_SlimeBoxDash
+  - m_GUID: d6ec5c1f78d40e0449732fce8dc8380e
+    m_Address: Monster_SlimeBoxDash_03
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f5cce50c7723b924db537eeb13cfae7a
+    m_Address: Monster_Snowman_02
     m_ReadOnly: 0
     m_SerializedLabels:
     - PreLoad

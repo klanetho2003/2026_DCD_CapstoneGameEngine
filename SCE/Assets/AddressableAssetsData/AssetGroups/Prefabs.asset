@@ -15,6 +15,12 @@ MonoBehaviour:
   m_GroupName: Prefabs
   m_GUID: 021cc079675666f4da08fac5dfdbc01b
   m_SerializeEntries:
+  - m_GUID: 1483a1ce8eff26047895594747186eea
+    m_Address: Monster_Snowman
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 37aeb89d83b67b04c86795a96bb19a58
     m_Address: NPC_Lure
     m_ReadOnly: 0
@@ -124,7 +130,7 @@ MonoBehaviour:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f5bd9fabe4f7d364dacb67b877482383
-    m_Address: DEV_TempMonster
+    m_Address: Monster_Slime
     m_ReadOnly: 0
     m_SerializedLabels:
     - PreLoad

@@ -55,7 +55,7 @@
             [
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
+                "DataId": 201,
                 "CellX": 2,
                 "CellY": 13
               },

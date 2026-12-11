@@ -59,7 +59,7 @@
             [
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
+                "DataId": 201,
                 "CellX": 12,
                 "CellY": 11
               },
@@ -111,7 +111,7 @@
               },
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
+                "DataId": 202,
                 "CellX": 12,
                 "CellY": 14
               }
@@ -153,7 +153,7 @@
             [
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
+                "DataId": 201,
                 "CellX": 13,
                 "CellY": 12
               },

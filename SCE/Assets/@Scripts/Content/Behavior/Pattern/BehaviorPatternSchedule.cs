@@ -17,7 +17,7 @@ public sealed class MonsterPatternSegment
     [JsonProperty("seconds")] public float Seconds = 10f;
 }
 
-/// <summary>시간표 한 줄 — Stage · 라운드 하나가 라운드 시작부터 차례로 따르고, 다 지나면 처음부터 되풀이하는 구간 부품 목록</summary>
+/// <summary>시간표 한 줄 — Stage · 라운드 하나가 시작 지연 뒤에 차례로 따르고, 다 지나면 처음부터 되풀이하는 구간 부품 목록</summary>
 [Serializable]
 [Preserve]
 [JsonObject(MemberSerialization.OptIn)]
@@ -29,7 +29,7 @@ public sealed class MonsterPatternTimetable
     [Tooltip("라운드 (A · B · C)")]
     [JsonProperty("round")] public ERound Round = ERound.A;
 
-    [Tooltip("라운드 시작부터 차례로 따르는 구간 부품 — 모두 지나면 처음 구간부터 되풀이한다 (라운드가 끝날 때까지)")]
+    [Tooltip("시작 지연 뒤에 차례로 따르는 구간 부품 — 모두 지나면 처음 구간부터 되풀이한다 (라운드가 끝날 때까지)")]
     [JsonProperty("segments")] public MonsterPatternSegment[] Segments = Array.Empty<MonsterPatternSegment>();
 }
 
@@ -40,11 +40,15 @@ public sealed class MonsterPatternTimetable
 /// 받은 시간표는 줄의 구간 부품을 복사하지 않고 가리킨다 — 노드 설정은 로드 뒤 바뀌지 않는다. O(1)
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternSchedule", "패턴 시간표", "Stage · 라운드마다 구간 부품 목록 — 이 트리를 쓰는 패턴 몬스터가 스폰 때 그 줄을 받아 차례로 따르고, 다 지나면 처음부터 되풀이한다. 조건이 아니라 늘 통과한다. 트리에 하나만", Category = "Pattern")]
+[BehaviorNode("PatternSchedule", "패턴 시간표", "Stage · 라운드마다 구간 부품 목록 — 시작 지연 뒤에 그 줄을 차례로 따르고, 다 지나면 처음부터 되풀이한다. 조건이 아니라 늘 통과한다. 트리에 하나만", Category = "Pattern")]
 public sealed class BehaviorPatternScheduleDecorator : BehaviorDecorator
 {
     [Tooltip("최근 순환 남기기 — 맵 배치가 바뀌어 탈출 기록을 비울 때 최근 순환 기록을 남긴다 (분열 상태가 아닌 패턴 몬스터 · 분열체 포함). 슬라임은 켬, 눈사람은 끔")]
     [JsonProperty("keepRecentCycle")] public bool KeepRecentCycle = true;
+
+    [Min(0f)]
+    [Tooltip("시작 지연 (초) — 매 라운드 시작 후 이 시간 동안 기본 구간에 머문다. 첫 바퀴를 시작할 때 한 번만 적용한다")]
+    [JsonProperty("startDelaySeconds")] public float StartDelaySeconds;
 
     [Tooltip("시간표 줄 — Stage · 라운드가 같은 줄은 하나만. 줄이 없는 Stage · 라운드의 몬스터는 패턴 몬스터가 아니다")]
     [JsonProperty("timetables")] public MonsterPatternTimetable[] Timetables = Array.Empty<MonsterPatternTimetable>();
@@ -58,11 +62,13 @@ public sealed class BehaviorPatternScheduleDecorator : BehaviorDecorator
     /// <summary>조건이 아니라 뒤집을 결과가 없다</summary>
     public override bool AllowsInverse => false;
 
-    /// <summary>트리에 하나만인지, 줄마다 라운드 · 구간 부품이 쓸 수 있는 값인지, Stage · 라운드가 겹치는 줄이 없는지 본다. O(줄 수² + 구간 수)</summary>
+    /// <summary>트리에 하나만인지, 시작 지연과 각 줄의 값이 올바른지, Stage · 라운드가 겹치지 않는지 본다. O(줄 수² + 구간 수)</summary>
     public override void Compile(BehaviorCompileContext context)
     {
         if (context.TryClaimSingle(this, out string firstPath) == false)
             context.Error($"트리에 패턴 시간표는 하나만 둔다 — 먼저 있는 곳: {firstPath}");
+        if ((StartDelaySeconds >= 0f) == false || float.IsInfinity(StartDelaySeconds))
+            context.Error("startDelaySeconds", $"시작 지연은 0 이상의 유한한 수여야 한다 ({StartDelaySeconds})");
         if (Timetables == null)
             context.Error("timetables", "비어 있음 (null)");
         else
@@ -158,7 +164,7 @@ public sealed class BehaviorPatternScheduleDecorator : BehaviorDecorator
         {
             MonsterPatternTimetable row = Timetables[i];
             if (row.StageId == stageId && row.Round == round)
-                return new MonsterPatternPlan(row.Segments);
+                return new MonsterPatternPlan(row.Segments, StartDelaySeconds);
         }
         return default;
     }

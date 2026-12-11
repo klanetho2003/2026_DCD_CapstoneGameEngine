@@ -1,5 +1,5 @@
 {
-  "id": "Monster_Snowman",
+  "id": "Monster_SlimeBoxDash_01",
   "settings": {
     "tickInterval": 0.0,
     "nearDistance": 0.0,
@@ -10,6 +10,175 @@
   "root": {
     "type": "Selector",
     "children": [
+      {
+        "type": "Selector",
+        "children": [
+          {
+            "type": "PatternBoxDash",
+            "cells": 8,
+            "sideCells": 2,
+            "telegraphSeconds": 3.0,
+            "speedMultiplier": 3.0,
+            "boxMinCells": 5,
+            "boxMaxCells": 8,
+            "stunSeconds": 4.0,
+            "stiffSeconds": 0.75,
+            "restSeconds": 0.5,
+            "cooldownSeconds": 6.0,
+            "count": 1,
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "decorators": [
+              {
+                "type": "PatternSlot",
+                "slot": "A",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot2"
+              }
+            ],
+            "services": [],
+            "id": "PatternBoxDash1"
+          },
+          {
+            "type": "PatternPatrol",
+            "pauseSeconds": 0.2,
+            "retrySeconds": 0.2,
+            "leaveSnow": false,
+            "split": true,
+            "splitCooldownSeconds": 8.0,
+            "decorators": [
+              {
+                "type": "PatternSlot",
+                "slot": "B",
+                "abort": "Both",
+                "inverse": false,
+                "id": "PatternSlot4"
+              }
+            ],
+            "services": [],
+            "id": "PatternPatrol2"
+          }
+        ],
+        "decorators": [
+          {
+            "type": "PatternActive",
+            "abort": "None",
+            "inverse": false,
+            "id": "PatternActive1"
+          },
+          {
+            "type": "PatternSchedule",
+            "keepRecentCycle": true,
+            "startDelaySeconds": 0.0,
+            "timetables": [
+              {
+                "stageId": 1,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 7.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 7.0
+                  }
+                ]
+              },
+              {
+                "stageId": 1,
+                "round": "B",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 7.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 7.0
+                  }
+                ]
+              },
+              {
+                "stageId": 1,
+                "round": "C",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 7.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 7.0
+                  }
+                ]
+              },
+              {
+                "stageId": 3,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 7.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 7.0
+                  }
+                ]
+              },
+              {
+                "stageId": 2,
+                "round": "A",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 7.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 7.0
+                  }
+                ]
+              },
+              {
+                "stageId": 2,
+                "round": "B",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 7.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 7.0
+                  }
+                ]
+              },
+              {
+                "stageId": 2,
+                "round": "C",
+                "segments": [
+                  {
+                    "slot": "Basic",
+                    "seconds": 7.0
+                  },
+                  {
+                    "slot": "A",
+                    "seconds": 7.0
+                  }
+                ]
+              }
+            ],
+            "abort": "None",
+            "inverse": false,
+            "id": "PatternSchedule1"
+          }
+        ],
+        "services": [],
+        "id": "Selector2"
+      },
       {
         "type": "Sequence",
         "children": [
@@ -31,179 +200,6 @@
         ],
         "services": [],
         "id": "Sequence3"
-      },
-      {
-        "type": "Selector",
-        "children": [
-          {
-            "type": "PatternSnowball",
-            "squareSize": 5,
-            "telegraphSeconds": 3.0,
-            "speedMultiplier": 0.7,
-            "stunSeconds": 5.0,
-            "retrySeconds": 0.25,
-            "decorators": [
-              {
-                "type": "PatternSlot",
-                "slot": "A",
-                "abort": "Both",
-                "inverse": false,
-                "id": "PatternSlot1"
-              }
-            ],
-            "services": [],
-            "id": "PatternSnowball1"
-          },
-          {
-            "type": "PatternPatrol",
-            "pauseSeconds": 0.0,
-            "retrySeconds": 0.2,
-            "leaveSnow": true,
-            "split": false,
-            "splitCooldownSeconds": 8.0,
-            "decorators": [
-              {
-                "type": "PatternSlot",
-                "slot": "B",
-                "abort": "Both",
-                "inverse": false,
-                "id": "PatternSlot3"
-              }
-            ],
-            "services": [],
-            "id": "PatternPatrol1"
-          },
-          {
-            "type": "PatternPatrol",
-            "pauseSeconds": 0.2,
-            "retrySeconds": 0.2,
-            "leaveSnow": false,
-            "split": false,
-            "splitCooldownSeconds": 8.0,
-            "decorators": [],
-            "services": [],
-            "id": "PatternPatrol3"
-          }
-        ],
-        "decorators": [
-          {
-            "type": "PatternActive",
-            "abort": "None",
-            "inverse": false,
-            "id": "PatternActive1"
-          },
-          {
-            "type": "PatternSchedule",
-            "keepRecentCycle": false,
-            "timetables": [
-              {
-                "stageId": 2,
-                "round": "A",
-                "segments": [
-                  {
-                    "slot": "Basic",
-                    "seconds": 6.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 6.0
-                  }
-                ]
-              },
-              {
-                "stageId": 2,
-                "round": "B",
-                "segments": [
-                  {
-                    "slot": "Basic",
-                    "seconds": 6.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 6.0
-                  }
-                ]
-              },
-              {
-                "stageId": 2,
-                "round": "C",
-                "segments": [
-                  {
-                    "slot": "Basic",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "B",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "Basic",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "Basic",
-                    "seconds": 10.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 10.0
-                  }
-                ]
-              },
-              {
-                "stageId": 3,
-                "round": "A",
-                "segments": [
-                  {
-                    "slot": "Basic",
-                    "seconds": 6.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 6.0
-                  }
-                ]
-              },
-              {
-                "stageId": 3,
-                "round": "B",
-                "segments": [
-                  {
-                    "slot": "Basic",
-                    "seconds": 6.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 6.0
-                  }
-                ]
-              },
-              {
-                "stageId": 3,
-                "round": "C",
-                "segments": [
-                  {
-                    "slot": "Basic",
-                    "seconds": 6.0
-                  },
-                  {
-                    "slot": "A",
-                    "seconds": 6.0
-                  }
-                ]
-              }
-            ],
-            "abort": "None",
-            "inverse": false,
-            "id": "PatternSchedule1"
-          }
-        ],
-        "services": [],
-        "id": "Selector2"
       },
       {
         "type": "Sequence",
@@ -232,7 +228,16 @@
           {
             "type": "TilePatrolStep",
             "trackLoops": true,
-            "decorators": [],
+            "decorators": [
+              {
+                "type": "Cooldown",
+                "seconds": 0.1,
+                "onlyAfterSuccess": false,
+                "abort": "None",
+                "inverse": false,
+                "id": "Cooldown2"
+              }
+            ],
             "services": [],
             "id": "TilePatrolStep1"
           },
