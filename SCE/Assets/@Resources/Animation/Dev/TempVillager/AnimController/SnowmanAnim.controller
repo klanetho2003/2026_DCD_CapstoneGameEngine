@@ -1084,7 +1084,7 @@ BlendTree:
   m_Name: LookDown
   m_Childs:
   - serializedVersion: 2
-    m_Motion: {fileID: 7400000, guid: 73c9d925290cbcb4d84bf58d1e86055e, type: 2}
+    m_Motion: {fileID: 7400000, guid: e29ccf990f926624ba55fb1dc5bce54c, type: 2}
     m_Threshold: 0
     m_Position: {x: 0, y: 1}
     m_TimeScale: 1
@@ -1132,7 +1132,7 @@ BlendTree:
     m_DirectBlendParameter: LookX
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: 7400000, guid: 73c9d925290cbcb4d84bf58d1e86055e, type: 2}
+    m_Motion: {fileID: 7400000, guid: e29ccf990f926624ba55fb1dc5bce54c, type: 2}
     m_Threshold: 0.85714287
     m_Position: {x: -1, y: 1}
     m_TimeScale: 1
