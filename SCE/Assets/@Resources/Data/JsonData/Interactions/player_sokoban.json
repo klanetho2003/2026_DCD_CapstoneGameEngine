@@ -231,15 +231,15 @@
         {
           "type": "RoundBall",
           "startSeconds": 0.0,
-          "period": {
-            "type": "Seconds",
-            "firstSeconds": 0.0,
-            "everySeconds": 7.0
-          },
           "positions": [
             {
               "x": -2.5,
-              "y": -0.5
+              "y": -0.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 7.0
+              }
             }
           ],
           "speedMultiplier": 2.0,
@@ -266,19 +266,24 @@
         {
           "type": "RoundBall",
           "startSeconds": 0.0,
-          "period": {
-            "type": "Seconds",
-            "firstSeconds": 7.0,
-            "everySeconds": 7.0
-          },
           "positions": [
             {
               "x": -2.5,
-              "y": -2.5
+              "y": -2.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 7.0,
+                "everySeconds": 7.0
+              }
             },
             {
               "x": -2.5,
-              "y": 2.5
+              "y": 2.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 7.0,
+                "everySeconds": 7.0
+              }
             }
           ],
           "speedMultiplier": 2.0,

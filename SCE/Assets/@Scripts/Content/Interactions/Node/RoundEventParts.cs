@@ -108,6 +108,37 @@ public sealed class WorldPoint
     }
 }
 
+/// <summary>
+/// 공이 생기는 자리 하나 — 월드 좌표 (이 점이 든 칸의 가운데에 놓는다)와 그 자리의 생성 주기다. 공 효과 (RoundBall)의 지정 위치 목록이 쓴다.
+/// 생성 주기는 효과의 생성 주기 시작 (startSeconds)부터 세는 초 주기이며, 목록 칸 안에서도 바로 고칠 수 있게 종류를 고르지 않는 값으로 둔다.
+/// 노드 칸에 Unity 구조체를 두지 않는 규칙대로 x · y를 따로 둔다.
+/// </summary>
+[Serializable]
+public sealed class BallSpawnPoint
+{
+    [Tooltip("월드 X 좌표")]
+    [JsonProperty("x")]
+    public float X;
+
+    [Tooltip("월드 Y 좌표")]
+    [JsonProperty("y")]
+    public float Y;
+
+    [Tooltip("이 자리의 생성 주기 — 생성 주기 시작 (startSeconds) 뒤 firstSeconds초에 처음, 그 뒤 everySeconds초마다 공을 놓는다")]
+    [JsonProperty("period")]
+    public SecondsPeriod Period = new SecondsPeriod { FirstSeconds = 7f, EverySeconds = 7f };
+
+    /// <summary>값을 검사해 잘못된 것을 errors에 더한다 — 효과의 로드 훅이 부른다.</summary>
+    /// <param name="where">오류 문장 앞에 붙일 위치다.</param>
+    /// <param name="errors">오류를 더할 목록이다.</param>
+    public void Validate(string where, List<string> errors)
+    {
+        if (float.IsNaN(X) || float.IsInfinity(X) || float.IsNaN(Y) || float.IsInfinity(Y))
+            errors.Add($"{where}: x · y는 유한한 수 (현재 {X}, {Y})");
+        RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
+    }
+}
+
 /// <summary>타일 범위의 모양이다.</summary>
 public enum ETileRangeShape
 {

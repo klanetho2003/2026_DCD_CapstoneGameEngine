@@ -36,11 +36,12 @@ public class VillagerAnim : BaseCreatureAnim, IAnimationEventInvoker
     /// <summary>
     /// 매 프레임 방향키 입력으로 Idle · Locomotion을 고르고 이동 방향을 Animator에 전달한다 — 누르고 있으면 (칸에 도착한 뒤 멈춤 · 막힘 중에도) Locomotion,
     /// 떼었거나 반대 방향끼리 상쇄되어 입력이 0이면 Idle이다. 실제로 한 칸을 가고 있는지는 보지 않는다.
+    /// 강제 이동 · 스킬 · 기절 중에는 덮어쓰지 않는다 — 기절 동안은 기절 애니메이션 (CreatureStunAnimation)이 재생하고 풀리면 되돌린다.
     /// </summary>
     public void UpdateLocomotion()
     {
         // 특정 상태일 경우 Locomotion을 덮어쓰지 않음
-        if (_owner.HasTag(ECreatureTag.ForceMoving | ECreatureTag.UsingSkill))
+        if (_owner.HasTag(ECreatureTag.ForceMoving | ECreatureTag.UsingSkill | ECreatureTag.Stunned))
             return;
 
         var villager = GetOwnerAsVillger;

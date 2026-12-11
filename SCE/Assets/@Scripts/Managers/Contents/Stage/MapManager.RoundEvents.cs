@@ -151,8 +151,6 @@ public partial class MapManager
             _yarnTurn = 0;
             _meteorTurn = 0;
             _speedTurn = 0;
-            _ballTurn = 0;
-            _ballCountdownTurn = -1;
             _ballCycleStarted = false;
             _active = true;
         }
@@ -301,7 +299,7 @@ public partial class MapManager
 
         /// <summary>
         /// 캐릭터가 한 칸을 걸어 도착했다 — 털실 칸이면 털실을 거두고, 플레이어 · 몬스터면 공을 차거나 공에 맞으며 (TouchBalls),
-        /// 플레이어면 가속 아이템을 줍고 걸음 주기의 차례 (털실 · 유성우 · 가속 아이템 · 공)를 센다.
+        /// 플레이어면 가속 아이템을 줍고 걸음 주기의 차례 (털실 · 유성우 · 가속 아이템)를 센다.
         /// </summary>
         /// <param name="mover">방금 도착한 이동 주체다.</param>
         /// <param name="fromCell">떠나온 칸이다.</param>
@@ -348,11 +346,6 @@ public partial class MapManager
                 _speedTurn = NextTurn(speed.Period, _speedTurn, _now, _playerSteps);
                 if (!hadSpeedItem)
                     SpawnSpeedItem(speed, mover.CurrentCell);
-            }
-            if (_ballRules.TryPeek(out BallRule ball) && _ballCycleStarted && _playerSteps - _ballCycleSteps >= ball.Period.StepsOf(_ballTurn))
-            {
-                _ballTurn = NextTurn(ball.Period, _ballTurn, _now - ball.StartSeconds, _playerSteps - _ballCycleSteps);
-                SpawnBalls(ball);
             }
         }
 

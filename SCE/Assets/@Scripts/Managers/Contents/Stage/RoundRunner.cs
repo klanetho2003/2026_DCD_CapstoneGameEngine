@@ -9,7 +9,8 @@ using static Define;
 /// 종료 조건: 누적 시간이 duration에 도달 (Tick이 판정).
 /// 종료 처리: 웨이브 중단 → 남은 몬스터 디스폰 → onRoundEnded 통지 1회.
 ///
-/// 패턴 테스트 스테이지에서는 Begin에 받은 스테이지와 라운드로 출현 구성을 설정한다. 스폰한 몬스터는 그 스테이지와 라운드의 행동 시간표를 자기 트리에서 받는다.
+/// 몬스터는 맵 데이터 (그 라운드의 웨이브)에 둔 칸 · DataId 그대로 스폰한다 — 어느 칸에 어느 몬스터인지는 맵 데이터만 정한다.
+/// 스폰한 몬스터는 Begin에 받은 스테이지와 라운드의 행동 시간표를 자기 트리에서 받는다.
 /// 웨이브 진행(전멸 → 다음 웨이브)은 기존 WaveRunner를 그대로 쓴다.
 /// </summary>
 public sealed class RoundRunner
@@ -73,8 +74,6 @@ public sealed class RoundRunner
         _patternStage = stageId;
         _round = round;
         _patternLogPlans.Clear();
-        if (MonsterPatternSchedule.HasStage(stageId))
-            content = MonsterPatternSchedule.BuildWave(stageId, content, Managers.Map);
         _waveRunner.SetInfo(content, _spawnWave, _onAllWavesCleared);
         _waveRunner.Begin();
     }

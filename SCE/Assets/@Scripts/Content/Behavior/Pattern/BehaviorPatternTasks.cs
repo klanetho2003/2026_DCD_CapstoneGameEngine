@@ -369,14 +369,15 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
 }
 
 /// <summary>
-/// 눈덩이 — 이 가지가 이어지는 동안 눈덩이를 되풀이한다 (끝나지 않는다). 지금 칸 둘레 squareSize칸 사각형 밖의 가장 가까운 플레이어 땅까지 길을 telegraphSeconds초 보이고,
-/// 그동안 플레이어가 밟은 길 칸은 막는다. 예고가 끝나면 speedMultiplier배 속도로 굴러가며 막히면 stunSeconds초 기절한다 (기절이 끝난 프레임에는 시간표만 다시 본다).
+/// 눈덩이 — 이 가지가 이어지는 동안 눈덩이를 되풀이한다 (끝나지 않는다). 지금 칸 둘레 squareSize칸 사각형 밖의 가장 가까운 플레이어 땅까지 길을 telegraphSeconds초 보인다.
+/// 예고가 끝나면 speedMultiplier배 속도로 굴러가며, 길의 다음 칸이 박스 · 벽이면 부딪혀 눈덩이를 끝내고 stunSeconds 동안 공 · 유인과 같은 기절 상태가 된다 (돌진과 같음, 맵에 알린다).
+/// 다른 몬스터 등에 막히면 stunSeconds초 그 자리에 선다 (끝난 프레임에는 시간표만 다시 본다). 플레이어는 길을 막지 않는다.
 /// 끝까지 가면 둘레 8칸을 몬스터 땅으로 만든다. 길이 없으면 retrySeconds 뒤에 다시 찾는다. 시작할 때 순찰 순환 · 탈출 기록을 비운다.
 /// 눈덩이 중에는 구간이 바뀌지 않는다. 매 평가 갱신한다. 끊기면 눈덩이가 끝날 때까지 미룬다.
-/// 예고 · 구르기 중에 몬스터가 기절하면 (공 · 유인 · 유성 · 폭탄) 그 눈덩이를 멈춘다 — 막혀서 서 있는 기절 (stunSeconds)은 그대로다 (MonsterPatternActions.UpdateStun)
+/// 예고 · 구르기 중에 몬스터가 기절하면 (공 · 유인 · 유성 · 폭탄) 그 눈덩이를 멈춘다 — 다른 몬스터 등에 막혀 서 있는 멈춤 (stunSeconds)은 그대로다 (MonsterPatternActions.UpdateStun)
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternSnowball", "눈덩이", "예고한 길로 플레이어 땅까지 굴러가 둘레를 칠하고 되풀이 — 막히면 기절. 끝나지 않는다", Category = "Pattern")]
+[BehaviorNode("PatternSnowball", "눈덩이", "예고한 길로 플레이어 땅까지 굴러가 둘레를 칠하고 되풀이 — 길의 다음 칸이 박스 · 벽이면 부딪혀 기절 (돌진과 같음), 다른 몬스터 등에 막히면 그 자리에 선다. 끝나지 않는다", Category = "Pattern")]
 public sealed class BehaviorPatternSnowballTask : BehaviorTask
 {
     /// <summary>길의 끝을 찾지 않을 둘레 사각형의 한 변 칸 수</summary>
@@ -388,7 +389,7 @@ public sealed class BehaviorPatternSnowballTask : BehaviorTask
     /// <summary>기본 칸 이동 속도에 곱할 배율 — 0보다 커야 한다</summary>
     [JsonProperty("speedMultiplier")] public BehaviorFloat SpeedMultiplier = new BehaviorFloat(0.7f);
 
-    /// <summary>막혔을 때 기절하는 시간 (초)</summary>
+    /// <summary>박스 · 벽에 부딪혀 기절하는 시간이자 다른 몬스터 등에 막혀 서 있는 시간 (초)</summary>
     [JsonProperty("stunSeconds")] public BehaviorFloat StunSeconds = new BehaviorFloat(5f);
 
     /// <summary>길이 없을 때 다시 찾기까지의 시간 (초)</summary>

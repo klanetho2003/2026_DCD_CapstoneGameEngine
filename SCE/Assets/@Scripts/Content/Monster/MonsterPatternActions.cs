@@ -46,13 +46,11 @@ public sealed class MonsterPatternActions
     private readonly MonsterEscapePathfinder _paths = new();
     private readonly Func<Vector2Int, bool> _isPlayerTerritory;
     private readonly List<Vector2Int> _snowPath = new();
-    private readonly HashSet<Vector2Int> _blockedSnowCells = new();
     private readonly List<(MonsterBase Monster, int Serial)> _clones = new();
     private readonly MonsterPatternPresentation _presentation;
     private readonly Action _patrolArrived;
     private readonly Action _dashArrived;
     private readonly Action _snowArrived;
-    private readonly Action<Vector2Int, CreatureMovement> _playerEntered;
 
     /// <summary>다음 행동을 시작할 수 있는 라운드 시각이다 — 막힘 재시도 · 돌진 회복 · 눈덩이 재시도가 미루고, 구간이 바뀌면 지금으로 당긴다.</summary>
     private float _readyAt;
@@ -167,7 +165,6 @@ public sealed class MonsterPatternActions
         _patrolArrived = OnPatrolArrived;
         _dashArrived = OnDashArrived;
         _snowArrived = OnSnowArrived;
-        _playerEntered = OnPlayerEntered;
         _isBoxDashSpot = IsBoxDashSpot;
         _isOpenCell = _map.IsWalkableCell;
         _boxDashArrived = OnBoxDashArrived;
@@ -994,14 +991,15 @@ public sealed class MonsterPatternActions
 
     #region 눈덩이
     /// <summary>
-    /// 눈덩이를 시작한다 — 지금 칸 둘레 squareSize칸 사각형 밖의 가장 가까운 플레이어 땅까지 길을 찾아 telegraphSeconds초 동안 화살표로 보이고, 그동안 플레이어가 밟은 길 칸은 막는다.
-    /// 예고가 끝나면 speedMultiplier배 속도로 굴러가며, 막힌 칸이나 출발 실패를 만나면 stunSeconds초 기절한다. 끝까지 가면 둘레 8칸을 몬스터 땅으로 만든다.
+    /// 눈덩이를 시작한다 — 지금 칸 둘레 squareSize칸 사각형 밖의 가장 가까운 플레이어 땅까지 길을 찾아 telegraphSeconds초 동안 화살표로 보인다.
+    /// 예고가 끝나면 speedMultiplier배 속도로 굴러가며, 한 칸 갈 때마다 길의 다음 칸을 본다 — 박스 · 벽이면 부딪혀 눈덩이를 끝내고 stunSeconds 동안 기절하고 (BumpSnowball, 돌진의 부딪힘과 같음),
+    /// 다른 몬스터 등에 막혀 출발하지 못하면 stunSeconds초 그 자리에 선다 (Stun). 플레이어는 길을 막지 않는다. 끝까지 가면 둘레 8칸을 몬스터 땅으로 만든다.
     /// 길이 없으면 retrySeconds 뒤에 다시 찾는다.
     /// </summary>
     /// <param name="squareSize">길의 끝을 찾지 않을 둘레 사각형의 한 변 칸 수다.</param>
     /// <param name="telegraphSeconds">길을 보일 예고 시간(초)이다.</param>
     /// <param name="speedMultiplier">기본 칸 이동 속도에 곱할 배율이다.</param>
-    /// <param name="stunSeconds">막혔을 때 기절할 시간(초)이다.</param>
+    /// <param name="stunSeconds">박스 · 벽에 부딪혀 기절하는 시간이자 다른 몬스터 등에 막혀 서 있는 시간(초)이다.</param>
     /// <param name="retrySeconds">길이 없을 때 다시 찾기까지의 시간(초)이다.</param>
     public void BeginSnowball(int squareSize, float telegraphSeconds, float speedMultiplier, float stunSeconds, float retrySeconds)
     {
@@ -1018,7 +1016,6 @@ public sealed class MonsterPatternActions
         _snow = SnowPhase.Warning;
         _snowReadyAt = Now + telegraphSeconds;
         _presentation.ShowSnowPath(start, _snowPath);
-        CreatureMovement.CellEntering += _playerEntered;
         UISound.Play(Sfx.DashWarn); // 눈덩이 예고 시작
     }
 
@@ -1052,24 +1049,45 @@ public sealed class MonsterPatternActions
         return false;
     }
 
-    private void OnPlayerEntered(Vector2Int cell, CreatureMovement movement)
-    {
-        if (!movement.IsPlayerControlled || _snowPath.IndexOf(cell) < _snowIndex)
-            return;
-        _blockedSnowCells.Add(cell);
-        if (_snow == SnowPhase.Travel && _snowPath[_snowIndex] == cell)
-        {
-            _stepper.Cancel();
-            Stun();
-        }
-    }
-
+    /// <summary>길의 다음 칸으로 한 칸 굴러간다 — 그 칸이 박스 · 벽이면 부딪혀 기절하고 (BumpSnowball), 다른 몬스터 등에 막혀 출발하지 못하면 그 자리에 선다 (Stun).</summary>
     private void StartSnowStep()
     {
         Vector2Int target = _snowPath[_snowIndex];
-        if (_blockedSnowCells.Contains(target) ||
-            !_stepper.TryStartStep(target - _stepper.CurrentCell, _snowArrived, _snowSpeedMultiplier))
+        switch (_map.GetPatternBlock(target))
+        {
+            case EPatternCellBlock.Box:
+                BumpSnowball("박스");
+                return;
+            case EPatternCellBlock.Wall:
+                BumpSnowball("벽");
+                return;
+        }
+        if (!_stepper.TryStartStep(target - _stepper.CurrentCell, _snowArrived, _snowSpeedMultiplier))
             Stun();
+    }
+
+    /// <summary>
+    /// 길의 다음 칸이 박스 · 벽이다 — 눈덩이를 끝내고 stunSeconds 동안 공 · 유인과 같은 기절 상태 (기절 태그)가 된다 (돌진의 부딪힘과 같음, 0이면 기절하지 않는다).
+    /// 부딪혔음을 맵에 알린다. 소리는 눈덩이가 막힌 소리만 낸다 (공용 기절음은 내지 않는다).
+    /// </summary>
+    /// <param name="reason">편집기 로그에 남길 부딪힌 것이다.</param>
+    private void BumpSnowball(string reason)
+    {
+        LogSnowballBump(reason);
+        ClearSnowPath();
+        _snow = SnowPhase.None;
+        if (_snowStunSeconds > 0f)
+            Managers.Stage.Stun(_owner, _snowStunSeconds, playSound: false);
+        _map.NotifyDashBumped(_owner, _stepper.CurrentCell);
+        UISound.Play(Sfx.DashCrash); // 눈덩이가 박스 · 벽에 부딪혀 기절
+    }
+
+    /// <summary>편집기 로그 — 눈덩이가 부딪힌 것 · 간 칸 수 · 기절 시간</summary>
+    /// <param name="reason">부딪힌 것이다.</param>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private void LogSnowballBump(string reason)
+    {
+        LogPrinter.Log($"[눈덩이] {_owner.name} 부딪힘: {reason} | {_snowIndex}칸 | {_snowStunSeconds}초 기절 ({_stepper.CurrentCell})");
     }
 
     /// <summary>눈덩이 한 칸 도착 — 길이 남았으면 같은 프레임에 다음 칸을 정하고, 끝까지 갔으면 둘레 8칸을 몬스터 땅으로 만든다. 구르는 중이 아니면 (기절로 멈췄으면) 아무것도 하지 않는다.</summary>
@@ -1087,6 +1105,7 @@ public sealed class MonsterPatternActions
         _snow = SnowPhase.None;
     }
 
+    /// <summary>다른 몬스터 등에 막혔다 (출발 실패 · 도착 없이 끝난 한 칸) — 길을 지우고 stunSeconds초 그 자리에 선다. 기절 태그가 아니라 눈덩이 안의 멈춤이다.</summary>
     private void Stun()
     {
         ClearSnowPath();
@@ -1097,9 +1116,7 @@ public sealed class MonsterPatternActions
 
     private void ClearSnowPath()
     {
-        CreatureMovement.CellEntering -= _playerEntered;
         _snowPath.Clear();
-        _blockedSnowCells.Clear();
         _snowIndex = 0;
         _presentation.HideArrows();
         _presentation.SetSnowball(false);

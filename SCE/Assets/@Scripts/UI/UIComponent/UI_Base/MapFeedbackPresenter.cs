@@ -111,7 +111,7 @@ public sealed class MapFeedbackPresenter
     /// <param name="expectedLoss">예상 실점 (범위 안 플레이어 땅 칸 수)이다.</param>
     private void OnDashWarningChanged(MonsterBase monster, Vector2Int cell, int expectedLoss)
     {
-        if (_dashLabels.TryGetValue(monster, out UI_WorldLabel label) == false || label == null)
+        /*if (_dashLabels.TryGetValue(monster, out UI_WorldLabel label) == false || label == null)
         {
             label = Managers.UI.MakeWorldSpaceUI<UI_WorldLabel>(pooling: true);
             if (label == null)
@@ -120,7 +120,7 @@ public sealed class MapFeedbackPresenter
         }
         // position은 몬스터 머리 위의 월드 위치다.
         Vector3 position = (Vector3)Managers.Map.CellCenterToWorld(cell) + Vector3.up * DASH_LOSS_TEXT_HEIGHT;
-        label.Show(expectedLoss > 0 ? "-" + expectedLoss : "0", position);
+        label.Show(expectedLoss > 0 ? "-" + expectedLoss : "0", position);*/
     }
 
     /// <summary>플레이어 속도가 바뀐 칸의 조금 위에 "가속!" 또는 "감속"을 띄운다.</summary>
@@ -164,7 +164,7 @@ public sealed class MapFeedbackPresenter
     /// <param name="monster">예고가 끝난 몬스터다.</param>
     private void OnDashWarningEnded(MonsterBase monster)
     {
-        if (_dashLabels.Remove(monster, out UI_WorldLabel label) && label != null)
-            label.Hide();
+        /*if (_dashLabels.Remove(monster, out UI_WorldLabel label) && label != null)
+            label.Hide();*/
     }
 }

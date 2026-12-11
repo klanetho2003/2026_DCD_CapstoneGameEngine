@@ -5,7 +5,7 @@ using static Define;
 /// <summary>
 /// 크리처의 기절 시간 — 기절 태그(ECreatureTag.Stunned)를 붙이고 끝나는 시각이 되면 뗀다. 겹친 기절은 더 늦게 끝나는 쪽까지 이어진다.
 /// 태그에는 붙인 횟수가 없으므로 기절 태그는 이 추적기만 붙이고 뗀다. StageManager가 하나를 두고 라운드 기믹(폭탄 BombRunner · 유성 MapManager.RoundEvents)에 넘기며, 시각은 라운드 진행 시간(초)이다.
-/// 유인 · 박스 목표 돌진의 부딪힘은 StageManager.Stun으로 같은 추적기를 쓴다.
+/// 유인 · 박스 목표 돌진의 부딪힘은 StageManager.Stun으로 같은 추적기를 쓴다. 기절이 시작되고 풀릴 때 기절 애니메이션 (CreatureStunAnimation)을 시작하고 끝낸다.
 /// </summary>
 public sealed class StunTracker
 {
@@ -18,6 +18,8 @@ public sealed class StunTracker
         public int SpawnSerial;
         /// <summary>기절이 끝나는 시각(초)이다.</summary>
         public float EndsAt;
+        /// <summary>이 기절의 애니메이션 기록 — 되돌릴 Animator와 기절 직전 상태다 (시작하지 않았으면 비어 있다).</summary>
+        public CreatureStunAnimation.Record Animation;
     }
 
     /// <summary>기절 중인 크리처 목록이다.</summary>
@@ -46,16 +48,24 @@ public sealed class StunTracker
             Entry entry = _entries[i];
             if (!ReferenceEquals(entry.Target, target))
                 continue;
-            entry.EndsAt = entry.SpawnSerial == target.SpawnSerial ? Mathf.Max(entry.EndsAt, endsAt) : endsAt;
+            if (entry.SpawnSerial == target.SpawnSerial)
+                entry.EndsAt = Mathf.Max(entry.EndsAt, endsAt);
+            else
+            {
+                // 풀에서 다시 쓰인 새 생애 — 이전 생애의 기절 애니메이션을 끝내고 새로 시작한다.
+                CreatureStunAnimation.End(entry.Animation);
+                entry.EndsAt = endsAt;
+                entry.Animation = CreatureStunAnimation.Begin(target);
+            }
             entry.SpawnSerial = target.SpawnSerial;
             _entries[i] = entry;
             return;
         }
-        _entries.Add(new Entry { Target = target, SpawnSerial = target.SpawnSerial, EndsAt = endsAt });
+        _entries.Add(new Entry { Target = target, SpawnSerial = target.SpawnSerial, EndsAt = endsAt, Animation = CreatureStunAnimation.Begin(target) });
     }
 
     /// <summary>
-    /// 끝난 기절을 푼다 — 끝나는 시각이 됐거나, 크리처가 디스폰 · 파괴됐거나, 풀에서 새 생애로 다시 쓰였으면 태그를 떼고 목록에서 뺀다. O(기절 중인 수)
+    /// 끝난 기절을 푼다 — 끝나는 시각이 됐거나, 크리처가 디스폰 · 파괴됐거나, 풀에서 새 생애로 다시 쓰였으면 태그를 떼고 기절 애니메이션을 끝낸 뒤 목록에서 뺀다. O(기절 중인 수)
     /// </summary>
     /// <param name="now">지금 시각(초)이다.</param>
     public void Tick(float now)
@@ -68,6 +78,7 @@ public sealed class StunTracker
                 continue;
             if (entry.Target != null)
                 entry.Target.RemoveTag(ECreatureTag.Stunned);
+            CreatureStunAnimation.End(entry.Animation);
             // last는 빈자리를 채울 맨 뒤 기절이며 이미 확인을 마쳤다.
             int last = _entries.Count - 1;
             _entries[i] = _entries[last];
@@ -75,7 +86,7 @@ public sealed class StunTracker
         }
     }
 
-    /// <summary>모든 기절을 푼다 (라운드 시작 · 끝 · 실패 · Stage 이탈). O(기절 중인 수)</summary>
+    /// <summary>모든 기절을 푼다 (라운드 시작 · 끝 · 실패 · Stage 이탈) — 태그를 떼고 기절 애니메이션을 끝낸다. O(기절 중인 수)</summary>
     public void Clear()
     {
         for (int i = 0; i < _entries.Count; i++)
@@ -84,6 +95,7 @@ public sealed class StunTracker
             CreatureBase target = _entries[i].Target;
             if (target != null)
                 target.RemoveTag(ECreatureTag.Stunned);
+            CreatureStunAnimation.End(_entries[i].Animation);
         }
         _entries.Clear();
     }
