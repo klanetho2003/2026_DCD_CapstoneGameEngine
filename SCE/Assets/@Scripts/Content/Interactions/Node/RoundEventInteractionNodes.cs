@@ -253,6 +253,62 @@ public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHoo
     }
 }
 
+/// <summary>
+/// 켜져 있는 동안 라운드에 붓이 돌아오게 하는 효과다. Latched 전용 — 꺼지면 붓 규칙이 빠지고 놓인 붓 · 켜진 붓 (궤적)도 거둔다.
+/// 여러 붓 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
+/// </summary>
+[Serializable]
+[InteractionNode("RoundBrush", "붓", "켜져 있는 동안 라운드 시작 뒤 startSeconds에 플레이어가 걸어서 갈 수 있는 빈 칸 가운데 무작위로 붓을 하나 놓는다. 플레이어가 붓 칸에 도착하면 durationSeconds 동안 붓이 켜진다 — 이동 속도 배율이 speedMultiplier에서 1까지 가속과 같은 지수 곡선 모양으로 줄어들고 (처음엔 천천히, 끝으로 갈수록 빠르게), 가속 중이면 가속 배율과 곱한다. 붓이 켜진 동안 지나간 칸에 궤적이 생기고, 이미 궤적인 칸을 다시 밟으면 궤적과 그 안쪽이 모두 플레이어 땅이 되고 (눈 칸은 눈만 치운다) 붓이 꺼진다. 붓이 꺼지면 (지속 시간이 끝나거나 안쪽을 채우면) 궤적이 사라지고 속도가 돌아오며, 꺼진 때부터 respawnSeconds 뒤에 새 붓을 놓는다. Latched 전용")]
+public sealed class RoundBrushEffect : InteractionEffect, IInteractionNodeLoadHook
+{
+    [Tooltip("처음 놓는 시각 (초) — 라운드 시작 뒤 이 초가 지나면 플레이어가 걸어서 갈 수 있는 빈 칸 가운데 무작위로 붓을 놓는다. 0 이상")]
+    [JsonProperty("startSeconds"), Min(0f)]
+    public float StartSeconds = 0f;
+
+    [Tooltip("다시 나오는 시간 (초) — 붓이 꺼진 때 (지속 시간이 끝나거나 궤적 안쪽을 채운 때)부터 이 초가 지나면 새 붓을 놓는다. 0 이상")]
+    [JsonProperty("respawnSeconds"), Min(0f)]
+    public float RespawnSeconds = 10f;
+
+    [Tooltip("붓 지속 시간 (초) — 붓을 주운 뒤 이 시간 동안 켜져 있다. 속도 배율이 speedMultiplier에서 1까지 가속과 같은 지수 곡선 모양으로 줄어들고 (처음엔 천천히, 끝으로 갈수록 빠르게), 끝나면 궤적이 사라진다. 0보다 커야 한다")]
+    [JsonProperty("durationSeconds"), Min(0.01f)]
+    public float DurationSeconds = 5f;
+
+    [Tooltip("주운 순간의 속도 배율 — 이동 속도 = 기본 속도 × 가속 배율 × 이 배율 (기본 6칸/초에 2배면 12칸/초에서 시작해 지속 시간 동안 6칸/초로 돌아온다). 1 이상")]
+    [JsonProperty("speedMultiplier"), Min(1f)]
+    public float SpeedMultiplier = 2f;
+
+    [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
+
+    [JsonIgnore] public override bool RequiresLatched { get { return true; } }
+
+    /// <summary>JSON을 손으로 고쳐 들어온 잘못된 값을 로드 때 막는다.</summary>
+    public void OnLoad(StateKeyRegistry stateKeys, string where, List<string> errors)
+    {
+        if (!(StartSeconds >= 0f) || float.IsInfinity(StartSeconds))
+            errors.Add($"{where}.startSeconds: 0 이상의 유한한 값이어야 함 (현재 {StartSeconds})");
+        if (!(RespawnSeconds >= 0f) || float.IsInfinity(RespawnSeconds))
+            errors.Add($"{where}.respawnSeconds: 0 이상의 유한한 값이어야 함 (현재 {RespawnSeconds})");
+        if (!(DurationSeconds > 0f) || float.IsInfinity(DurationSeconds))
+            errors.Add($"{where}.durationSeconds: 0보다 큰 유한한 값이어야 함 (현재 {DurationSeconds})");
+        if (!(SpeedMultiplier >= 1f) || float.IsInfinity(SpeedMultiplier))
+            errors.Add($"{where}.speedMultiplier: 1 이상의 유한한 값이어야 함 (현재 {SpeedMultiplier})");
+    }
+
+    /// <summary>이 효과 인스턴스를 열쇠로 붓 규칙을 켠다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnActivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.PushBrushRule(this, StartSeconds, RespawnSeconds, DurationSeconds, SpeedMultiplier);
+    }
+
+    /// <summary>이 효과 인스턴스가 켠 붓 규칙을 끈다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnDeactivate(in InteractionContext ctx)
+    {
+        Managers.Map?.RoundEvents.RemoveBrushRule(this);
+    }
+}
+
 /// <summary>라운드 기믹 효과들이 함께 쓰는 부품 검사 — 빈 부품은 오류, 아니면 부품 자신의 검사를 부른다.</summary>
 internal static class RoundEventRuleChecks
 {

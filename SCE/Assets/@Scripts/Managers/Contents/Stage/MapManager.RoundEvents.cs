@@ -6,14 +6,14 @@ public partial class MapManager
     private RoundEventGimmicks _roundEvents;
     internal RoundEventGimmicks RoundEvents => _roundEvents ??= new(this);
 
-    /// <summary>캐릭터가 한 칸을 걸어 도착한 것을 라운드 기믹에 알린다 — 털실 · 가속 아이템 줍기, 걸음 주기의 차례, 공 차기 · 공에 맞음을 본다.</summary>
+    /// <summary>캐릭터가 한 칸을 걸어 도착한 것을 라운드 기믹에 알린다 — 털실 · 가속 아이템 · 붓 줍기, 붓 궤적, 걸음 주기의 차례, 공 차기 · 공에 맞음을 본다.</summary>
     /// <param name="mover">방금 도착한 이동 주체다.</param>
     /// <param name="fromCell">떠나온 칸이며 도착한 칸과 함께 이동 방향을 정한다.</param>
     /// <param name="stepSpeed">방금 간 한 칸의 속도(월드 단위/초)다.</param>
     internal void NotifyRoundEventArrival(CreatureMovement mover, Vector2Int fromCell, float stepSpeed) =>
         _roundEvents?.OnArrival(mover, fromCell, stepSpeed);
 
-    /// <summary>입력 이동이 막힌 것을 라운드 기믹에 알린다 — 가속 중인 플레이어가 벽 · 밀리지 않는 박스 쪽이면 속도가 기본으로 돌아가고, 남은 가속 시간 동안 같은 곡선을 처음부터 다시 오른다.</summary>
+    /// <summary>입력 이동이 막힌 것을 라운드 기믹에 알린다 — 가속 중인 플레이어가 벽 · 밀리지 않는 박스 쪽이면 가속이 기본으로 돌아가고 (붓 배율은 그대로), 남은 가속 시간 동안 같은 곡선을 처음부터 다시 오른다.</summary>
     /// <param name="mover">입력으로 다음 칸에 가려다 막힌 이동 주체다.</param>
     /// <param name="direction">가려던 한 칸 방향이다.</param>
     internal void NotifyRoundEventBlocked(CreatureMovement mover, Vector2Int direction) => _roundEvents?.OnBlocked(mover, direction);
@@ -28,8 +28,8 @@ public partial class MapManager
         PlayerSpeedChanged?.Invoke(player, player.CurrentCell, boosted);
 
     /// <summary>
-    /// 라운드 기믹 — 털실 · 유성우 · 가속 · 공 (공은 MapManager.RoundEvents.Ball.cs). 규칙은 상호작용 효과(털실 · 유성우 · 가속 · 공)가 켜고 끄며 (Push · Remove), 켠 주체마다 하나를 두고 가장 나중 규칙을 쓴다.
-    /// 규칙이 없는 기믹은 일어나지 않는다. 차례는 규칙의 주기 부품이 정한다 — 시각 차례는 Tick, 걸음 차례는 플레이어 도착(OnArrival)에서 본다.
+    /// 라운드 기믹 — 털실 · 유성우 · 가속 · 공 · 붓 (공은 MapManager.RoundEvents.Ball.cs, 붓은 MapManager.RoundEvents.Brush.cs). 규칙은 상호작용 효과(털실 · 유성우 · 가속 · 공 · 붓)가 켜고 끄며 (Push · Remove), 켠 주체마다 하나를 두고 가장 나중 규칙을 쓴다.
+    /// 규칙이 없는 기믹은 일어나지 않는다. 차례는 규칙의 주기 부품이 정한다 — 시각 차례는 Tick, 걸음 차례는 플레이어 도착(OnArrival)에서 본다 (붓은 처음 시각과 꺼진 뒤 다시 나오는 시간으로 Tick에서 본다).
     /// StageManager가 라운드 시작에 Begin, Playing 동안 매 프레임 Tick을 부르고, 라운드 끝 · 라운드 전환 · 맵 정리에 MapManager가 Stop을 부른다.
     /// </summary>
     internal sealed partial class RoundEventGimmicks
@@ -140,6 +140,8 @@ public partial class MapManager
         private float _boostMaxWeightBonus;
         /// <summary>지금 곡선이 상한에 닿았는지 나타낸다 — 최고 속도 소리를 곡선마다 한 번만 낸다.</summary>
         private bool _boostReachedMax;
+        /// <summary>가속 가중치다 — 곡선 높이 × 상한이며 가속 중이 아니면 0이다 (ApplyPlayerSpeed가 붓 배율과 곱해 이동 주체에 둔다).</summary>
+        private float _boostWeight;
         private float _duration;
         /// <summary>마지막 Tick의 라운드 진행 시간(초)이다 — 걸음 차례가 예고를 시작하는 시각이다.</summary>
         private float _now;
@@ -158,7 +160,7 @@ public partial class MapManager
 
         public RoundEventGimmicks(MapManager map) => _map = map;
 
-        /// <summary>라운드 시작 — 켜진 규칙의 털실 · 유성우 · 가속 아이템 · 공을 차례 0부터 센다. 유성 · 공에 맞은 크리처는 stuns에 맡겨 기절시킨다.</summary>
+        /// <summary>라운드 시작 — 켜진 규칙의 털실 · 유성우 · 가속 아이템 · 공을 차례 0부터 세고, 붓은 규칙의 처음 시각에 놓는다. 유성 · 공에 맞은 크리처는 stuns에 맡겨 기절시킨다.</summary>
         /// <param name="duration">라운드 길이(초)이며 이 시각을 넘는 유성은 예고하지 않고, 이 시각을 넘는 공의 남은 초는 알리지 않는다.</param>
         /// <param name="stuns">StageManager가 라운드마다 두는 기절 추적기다.</param>
         public void Begin(float duration, StunTracker stuns)
@@ -174,7 +176,7 @@ public partial class MapManager
             _active = true;
         }
 
-        /// <summary>라운드 끝 · 전환 · 맵 정리 — 놓인 털실 · 가속 아이템 · 공과 예고 중인 유성을 거두고 플레이어 속도를 기본으로 되돌린다.</summary>
+        /// <summary>라운드 끝 · 전환 · 맵 정리 — 놓인 털실 · 가속 아이템 · 공 · 붓과 예고 중인 유성, 붓 궤적을 거두고 플레이어 속도를 기본으로 되돌린다.</summary>
         public void Stop()
         {
             if (!_active)
@@ -187,6 +189,7 @@ public partial class MapManager
             ClearSpeedBoost();
             ClearMeteorMarkers();
             ClearBalls();
+            ClearBrush();
         }
 
         #region 규칙
@@ -318,7 +321,7 @@ public partial class MapManager
 
         /// <summary>
         /// 캐릭터가 한 칸을 걸어 도착했다 — 털실 칸이면 털실을 거두고, 플레이어 · 몬스터면 공을 차거나 공에 맞으며 (TouchBalls),
-        /// 플레이어면 가속 아이템을 줍고 걸음 주기의 차례 (털실 · 유성우 · 가속 아이템)를 센다.
+        /// 플레이어면 가속 아이템을 줍고, 붓을 줍거나 붓 궤적을 늘리며 (TouchBrush), 걸음 주기의 차례 (털실 · 유성우 · 가속 아이템)를 센다.
         /// </summary>
         /// <param name="mover">방금 도착한 이동 주체다.</param>
         /// <param name="fromCell">떠나온 칸이다.</param>
@@ -345,6 +348,7 @@ public partial class MapManager
             bool hadSpeedItem = _hasSpeedItem;
             if (hadSpeedItem && mover.CurrentCell == _speedItemCell)
                 PickUpSpeedItem(mover);
+            TouchBrush(mover);
 
             // 걸음 주기의 차례 — 시각 주기는 StepsOf가 늘 int.MaxValue라 여기서 오지 않는다
             if (_yarnRules.TryPeek(out YarnRule yarn) && _playerSteps >= yarn.Period.StepsOf(_yarnTurn))
@@ -369,7 +373,7 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 입력 이동이 막혔다 — 가속 중인 플레이어가 벽 · 맵 끝 · 영역 밖이나 밀 수 없는 박스 쪽으로 가려 했으면 기본 속도로 돌아간다.
+        /// 입력 이동이 막혔다 — 가속 중인 플레이어가 벽 · 맵 끝 · 영역 밖이나 밀 수 없는 박스 쪽으로 가려 했으면 가속 가중치가 0이 된다 (기본 속도 — 붓이 켜져 있으면 붓 배율은 그대로 곱한다).
         /// 가속은 끝나지 않고, 남은 시간 동안 같은 곡선을 처음부터 다시 오른다. 밀 수 있는 박스면 밀기가 이어지므로 그대로 둔다.
         /// 막힌 동안 매 물리 갱신마다 올 수 있다 — 그때마다 곡선을 처음부터 다시 시작하고, 잃은 가중치가 SpeedResetNoticeMinWeight 이상일 때만 알린다.
         /// </summary>
@@ -384,11 +388,12 @@ public partial class MapManager
                 (_map.TryGetBox(cell, out GridBox box) && !_map.CanPushBox(box, mover, direction));
             if (!blocked)
                 return;
-            // lost는 막혀 잃는 가중치다.
-            float lost = mover.SpeedWeightBonus;
+            // lost는 막혀 잃는 가속 가중치다.
+            float lost = _boostWeight;
             _boostCurveStartedAt = _now;
             _boostReachedMax = false;
-            mover.SetSpeedWeightBonus(0f);
+            _boostWeight = 0f;
+            ApplyPlayerSpeed(mover);
             if (lost < SpeedResetNoticeMinWeight)
                 return;
             _map.NotifyPlayerSpeedChanged(mover, false);
@@ -406,6 +411,7 @@ public partial class MapManager
 
             TickYarn(elapsed);
             TickSpeedBoost(elapsed);
+            TickBrush(elapsed);
             TickSpeedItem(elapsed);
             TickMeteors(elapsed);
             TickBalls(elapsed);
@@ -413,7 +419,7 @@ public partial class MapManager
 
         /// <summary>
         /// 가속을 지금 시각으로 갱신한다 — 지속 시간이 끝났거나 가속 중인 이동 주체가 꺼졌으면 알리지 않고 기본 속도로 돌아가고,
-        /// 아니면 곡선 높이 × 상한을 가중치로 둔다 (다음 한 칸부터 적용). 곡선이 상한에 닿으면 최고 속도 소리를 곡선마다 한 번 낸다. O(1)
+        /// 아니면 곡선 높이 × 상한을 가속 가중치로 두고 붓 배율과 함께 속도에 맞춘다 (ApplyPlayerSpeed — 다음 한 칸부터 적용). 곡선이 상한에 닿으면 최고 속도 소리를 곡선마다 한 번 낸다. O(1)
         /// </summary>
         /// <param name="elapsed">라운드 진행 시간(초)이다.</param>
         private void TickSpeedBoost(float elapsed)
@@ -427,7 +433,8 @@ public partial class MapManager
             }
             // progress는 지금 곡선의 진행이며 1 이상이면 상한에 닿았다.
             float progress = (elapsed - _boostCurveStartedAt) / _boostCurveSeconds;
-            _boostMover.SetSpeedWeightBonus(_boostMaxWeightBonus * SpeedBoostCurve(progress));
+            _boostWeight = _boostMaxWeightBonus * SpeedBoostCurve(progress);
+            ApplyPlayerSpeed(_boostMover);
             if (!_boostReachedMax && progress >= 1f)
             {
                 _boostReachedMax = true;
@@ -620,13 +627,13 @@ public partial class MapManager
 
         /// <summary>
         /// 아이템 (가속 아이템 · 공)을 새로 놓을 수 있는 빈 칸인지 — 캐릭터가 서 있거나 오는 중이 아닌 걸을 수 있는 칸이며 (박스 칸 아님),
-        /// 털실 · 가속 아이템 · 공이 있는 칸과 예고 중인 유성 범위가 아니다. O(캐릭터 수 + 공 수)
+        /// 털실 · 가속 아이템 · 붓 · 공이 있는 칸과 예고 중인 유성 범위가 아니다. O(캐릭터 수 + 공 수)
         /// </summary>
         /// <param name="cell">볼 칸이다.</param>
         private bool IsFreeItemCell(Vector2Int cell)
         {
             return _map.CanStartStep(cell, null) && !(_hasYarn && cell == _yarnDistances.Goal) &&
-                !(_hasSpeedItem && cell == _speedItemCell) && !IsBallCell(cell) &&
+                !(_hasSpeedItem && cell == _speedItemCell) && !(_hasBrushItem && cell == _brushItemCell) && !IsBallCell(cell) &&
                 !(_meteorWarned && _impactCells.Contains(cell));
         }
 
@@ -646,14 +653,15 @@ public partial class MapManager
             if (!continuing)
                 EndSpeedBoost(); // 다른 이동 주체의 가속이 남아 있으면 끝낸다 (빙의가 바뀐 경우)
             // progress는 곡선을 이어 갈 진행이다 — 이어 오르면 지금 가중치가 새 상한의 곡선에서 닿는 진행, 아니면 처음 (0)이다.
-            float progress = continuing ? SpeedBoostCurveProgressOf(player.SpeedWeightBonus / rule.MaxWeightBonus) : 0f;
-            _boostReachedMax = continuing && player.SpeedWeightBonus >= rule.MaxWeightBonus;
+            float progress = continuing ? SpeedBoostCurveProgressOf(_boostWeight / rule.MaxWeightBonus) : 0f;
+            _boostReachedMax = continuing && _boostWeight >= rule.MaxWeightBonus;
             _boostMover = player;
             _boostCurveSeconds = rule.DurationSeconds;
             _boostMaxWeightBonus = rule.MaxWeightBonus;
             _boostCurveStartedAt = _now - progress * rule.DurationSeconds;
             _boostEndsAt = _now + rule.DurationSeconds;
-            player.SetSpeedWeightBonus(rule.MaxWeightBonus * SpeedBoostCurve(progress));
+            _boostWeight = rule.MaxWeightBonus * SpeedBoostCurve(progress);
+            ApplyPlayerSpeed(player);
             _map.NotifyPlayerSpeedChanged(player, true);
         }
 
@@ -664,26 +672,43 @@ public partial class MapManager
             _speedItemMarker = null;
         }
 
-        /// <summary>가속을 끝낸다 — 가속 중이던 이동 주체를 알리지 않고 기본 속도로 되돌린다. O(1)</summary>
+        /// <summary>가속을 끝낸다 — 가속 중이던 이동 주체의 가속 가중치를 알리지 않고 0으로 되돌린다 (붓이 켜져 있으면 붓 배율만 남는다). O(1)</summary>
         private void EndSpeedBoost()
         {
-            if (_boostMover != null)
-                _boostMover.SetSpeedWeightBonus(0f);
+            CreatureMovement mover = _boostMover;
             _boostMover = null;
+            _boostWeight = 0f;
+            ApplyPlayerSpeed(mover);
         }
 
         /// <summary>
         /// 가속을 끝내고 가속 가중치를 더한 이동 주체의 속도를 알리지 않고 기본으로 되돌린다 — 라운드 끝 · 규칙이 꺼질 때.
-        /// 가중치는 이동 주체에만 두므로 선점 목록으로 훑는다 (빙의가 바뀌어 예전 플레이어가 가속한 채 남은 경우도 되돌린다). O(캐릭터 수)
+        /// 가중치는 이동 주체에만 두므로 선점 목록으로 훑는다 (빙의가 바뀌어 예전 플레이어가 가속한 채 남은 경우도 되돌린다). 붓이 켜진 이동 주체는 붓 배율을 남긴다. O(캐릭터 수)
         /// </summary>
         private void ClearSpeedBoost()
         {
             EndSpeedBoost();
             foreach (CreatureMovement mover in _map._occupants.Values)
             {
-                if (mover != null && mover.SpeedWeightBonus > 0f)
+                if (mover != null && mover != _brushMover && mover.SpeedWeightBonus > 0f)
                     mover.SetSpeedWeightBonus(0f);
             }
+        }
+
+        /// <summary>
+        /// 이동 주체의 속도를 가속 · 붓에 맞춘다 — 이동 속도 = 기본 속도 × 가속 배율 × 붓 배율 (가속 배율 = 기본 입력 배율 + 가속 가중치).
+        /// 가속 · 붓 중이 아닌 쪽은 배율 1로 보며, 붓이 꺼져 있으면 가속 가중치를 그대로 둔다. 다음 한 칸부터 적용한다. O(1)
+        /// </summary>
+        /// <param name="mover">맞출 이동 주체이며 null이면 아무 일도 없다.</param>
+        private void ApplyPlayerSpeed(CreatureMovement mover)
+        {
+            if (mover == null)
+                return;
+            const float baseWeight = Villager.DEFAULT_MOVE_SPEED_WEIGHT;
+            // boost는 가속 가중치, brush는 붓 배율이다.
+            float boost = mover == _boostMover ? _boostWeight : 0f;
+            float brush = mover == _brushMover ? _brushMultiplier : 1f;
+            mover.SetSpeedWeightBonus(brush == 1f ? boost : (baseWeight + boost) * brush - baseWeight);
         }
 
         /// <summary>유성 자리를 정해 예고하고 landAt에 떨어지게 한다 — 무작위 위치면 걸을 수 있는 칸 가운데 rule.Count곳, 아니면 지정 위치가 든 칸마다 (WarnPlacedMeteors).</summary>

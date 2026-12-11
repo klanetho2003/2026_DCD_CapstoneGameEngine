@@ -44,6 +44,7 @@ public static class InteractionNodeCatalog
         InteractionNodeRegistry.RegisterEffect<RoundMeteorShowerEffect>();
         InteractionNodeRegistry.RegisterEffect<RoundSpeedUpEffect>();
         InteractionNodeRegistry.RegisterEffect<RoundBallEffect>();
+        InteractionNodeRegistry.RegisterEffect<RoundBrushEffect>();
 
         // Periods — 라운드 기믹 효과(털실 · 유성우 · 가속)의 period 칸에 끼우는 부품
         InteractionNodeRegistry.RegisterPeriod<SecondsPeriod>();

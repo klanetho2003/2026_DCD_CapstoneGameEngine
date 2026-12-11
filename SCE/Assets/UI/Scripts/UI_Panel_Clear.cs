@@ -4,7 +4,8 @@ using static Define;
 
 /// <summary>
 /// CLEAR! (Popup). 아무 키나 클릭 → 닫히고 콜백.
-///   Managers.UI.ShowPopupUI&lt;UI_Panel_Clear&gt;().SetInfo(tiles, target, onConfirmed);
+///   Managers.UI.ShowPopupUI&lt;UI_Panel_Clear&gt;().SetInfo(tiles, target, cleared, onConfirmed);
+///   Stage 목표 달성이면 Img_Clear, 미달이면 Img_Fail 을 켠다 (미달은 클리어가 아니라 다음 Stage 가 열리지 않는다).
 /// </summary>
 public class UI_Panel_Clear : UI_Popup
 {
@@ -16,6 +17,8 @@ public class UI_Panel_Clear : UI_Popup
 
     private PixelDigits _result;
     private PixelDigits _resultTotal;
+    private GameObject _clearImage; // Img_Clear — Stage 목표 달성
+    private GameObject _failImage;  // Img_Fail — Stage 목표 미달
 
     [Tooltip("깃발 아래 큰 행성: planet_*_big (수성, 금성, 지구, 화성, 목성, 토성 = StageCatalog 순서)")]
     [SerializeField] private Sprite[] _planetSprites;
@@ -29,6 +32,11 @@ public class UI_Panel_Clear : UI_Popup
         GameObject planet = UIPanelInput.FindDeep(gameObject, "Img_Planet");
         if (planet != null) _planet = planet.GetComponent<UnityEngine.UI.Image>();
 
+        _clearImage = UIPanelInput.FindDeep(gameObject, "Img_Clear");
+        _failImage = UIPanelInput.FindDeep(gameObject, "Img_Fail");
+        if (_clearImage == null) LogPrinter.LogWarning("[UI_Panel_Clear] Img_Clear 없음");
+        if (_failImage == null) LogPrinter.LogWarning("[UI_Panel_Clear] Img_Fail 없음");
+
         // 프리팹 이름: Row_Result / Txt_Got (얻은 타일 수), Txt_Goal ("/목표")
         GameObject go;
         go = UIPanelInput.FindDeep(gameObject, "Txt_Got");  if (go != null) _result = go.GetComponent<PixelDigits>();
@@ -38,15 +46,20 @@ public class UI_Panel_Clear : UI_Popup
     }
 
     /// <param name="tiles">3라운드 동안 얻은 타일 수 합계 (StageManager.TotalPlayerTiles)</param>
-    /// <param name="target">목표. 0 이하면 "/목표" 를 숨긴다 (지금 게임에 목표 값이 없어 0 으로 넘어온다)</param>
-    public void SetInfo(int tiles, int target, Action onConfirmed)
+    /// <param name="target">Stage 목표 (StageManager.GoalTiles). 0 이하면 "/목표" 를 숨긴다 (목표가 없는 Stage)</param>
+    /// <param name="cleared">Stage 목표를 달성했는지 — 참이면 Img_Clear, 거짓이면 Img_Fail 을 켠다</param>
+    public void SetInfo(int tiles, int target, bool cleared, Action onConfirmed)
     {
         Init();
         _onConfirmed = onConfirmed;
         _openedFrame = Time.frameCount;
         _acceptInputAt = Time.unscaledTime + INPUT_DELAY;
 
-        UISound.Play(Sfx.ClearJingle);
+        if (_clearImage != null) _clearImage.SetActive(cleared);
+        if (_failImage != null) _failImage.SetActive(!cleared);
+
+        if (cleared)
+            UISound.Play(Sfx.ClearJingle);
 
         // 깃발 꽂힌 행성 = 방금 클리어한 Stage 의 행성
         StagePlanet.Apply(_planet, _planetSprites, StagePlanet.Current(), "CLEAR 행성");

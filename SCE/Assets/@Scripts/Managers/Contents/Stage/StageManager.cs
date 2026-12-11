@@ -33,6 +33,9 @@ public class StageManager
     /// <summary>진행 중인 Stage의 목록 항목. Stage 밖이면 null.</summary>
     public StageInfoData CurrentStageInfo { get; private set; }
 
+    /// <summary>진행 중인 Stage의 목표 점령 타일 수 (StageCatalog의 GoalTiles) — 마지막 라운드까지의 플레이어 타일 합계 (TotalPlayerTiles)가 이 값 이상이어야 클리어다. 0 이하 · Stage 밖이면 목표 없음. UI가 읽어 표시한다.</summary>
+    public int GoalTiles => CurrentStageInfo != null ? CurrentStageInfo.GoalTiles : 0;
+
     /// <summary>Stage 한 판이 진행 중인가 (맵과 플레이어가 존재하는 구간).</summary>
     public bool IsRunning
     {
@@ -403,7 +406,9 @@ public class StageManager
 
         if (CurrentRound == LAST_ROUND)
         {
-            Result = EStageResult.Cleared;
+            Result = GoalTiles <= 0 || TotalPlayerTiles >= GoalTiles ? EStageResult.Cleared : EStageResult.GoalMissed;
+            if (Result == EStageResult.GoalMissed)
+                LogPrinter.Log($"[StageManager] Stage 목표 미달 — 플레이어 타일 {TotalPlayerTiles} / 목표 {GoalTiles}");
             ReportResult();
             ChangePhase(EStagePhase.StageResult);
         }

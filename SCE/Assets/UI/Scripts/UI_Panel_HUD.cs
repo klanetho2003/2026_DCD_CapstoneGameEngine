@@ -296,7 +296,7 @@ public class UI_Panel_HUD : UI_Scene
         if (previous != EStagePhase.Playing)
             return;
         bool timeUp = next == EStagePhase.RoundResult ||
-            (next == EStagePhase.StageResult && Managers.Stage.Result == EStageResult.Cleared);
+            (next == EStagePhase.StageResult && Managers.Stage.Result != EStageResult.Failed);
         if (!timeUp)
             return;
         TerritoryScore score = Managers.Stage.LastRoundScore;

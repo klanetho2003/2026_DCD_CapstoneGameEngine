@@ -315,6 +315,30 @@
           "monsterStunSeconds": 7.0
         }
       ]
+    },
+    {
+      "id": "Brush",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "B",
+          "allRounds": true
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundBrush",
+          "startSeconds": 0.0,
+          "respawnSeconds": 5.0,
+          "durationSeconds": 5.0,
+          "speedMultiplier": 2.0
+        }
+      ]
     }
   ]
 }

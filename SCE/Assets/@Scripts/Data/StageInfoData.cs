@@ -18,6 +18,9 @@ namespace Data
 
         /// <summary>MapExporter가 만든 JSON의 Addressable 키 (= 맵 루트 이름).</summary>
         public string MapDataKey = "";
+
+        /// <summary>Stage 목표 점령 타일 수 — 세 라운드의 플레이어 타일 합계가 이 값 이상이어야 클리어다 (다음 Stage 해금). 0 이하면 목표 없음. 진행 중인 Stage의 값은 Managers.Stage.GoalTiles로 읽는다.</summary>
+        public int GoalTiles;
     }
 
     /// <summary>StageCatalog.json의 루트.</summary>

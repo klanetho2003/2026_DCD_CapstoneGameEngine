@@ -152,6 +152,7 @@ public static class Define
     {
         Cleared = 0,
         Failed,
+        GoalMissed, // 마지막 라운드 시간까지 버텼지만 Stage 목표 (StageInfoData.GoalTiles) 미달 — 클리어가 아니다
     }
 
     /// <summary>라운드 길이(초). 모든 Stage·모든 라운드가 같다.</summary>

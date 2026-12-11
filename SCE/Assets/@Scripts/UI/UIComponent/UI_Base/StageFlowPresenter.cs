@@ -18,7 +18,7 @@ using static Define;
 ///   Playing     : UI_Panel_HUD + 라운드 시작 연출. 그동안 timeScale 0 (타이머 정지)
 ///                 라운드 1 = UI_Panel_StageStart(VS) → UI_Panel_Countdown, 라운드 2·3 = UI_Panel_Countdown 만
 ///   RoundResult : UI_Panel_RoundResult (TIME UP → 이번 라운드 점령·누적·남은 목표) → 다음 라운드. 그동안 timeScale 0
-///   StageResult : 성공 = 마지막 라운드 UI_Panel_RoundResult → UI_Panel_Clear / 실패 UI_Panel_YouDied (다시 도전 = 같은 Stage 재진입)
+///   StageResult : 시간 종료 = 마지막 라운드 UI_Panel_RoundResult → UI_Panel_Clear (Stage 목표 달성 Img_Clear / 미달 Img_Fail) / 사망 UI_Panel_YouDied (다시 도전 = 같은 Stage 재진입)
 ///   일시정지 "스테이지 선택" : GameScene 다시 로드 → Stage 선택으로
 /// </summary>
 public sealed class StageFlowPresenter
@@ -185,17 +185,18 @@ public sealed class StageFlowPresenter
                 // 행성 선택으로 돌아갈 때 발사 연출에 쓸 행성 (Stage 를 나가면 Stage 정보가 지워지므로 지금 기억)
                 _launchPlanet = StagePlanet.Current();
 
-                if (Managers.Stage.Result == EStageResult.Cleared)
+                if (Managers.Stage.Result != EStageResult.Failed)
                 {
-                    // 마지막 라운드도 TIME UP → 라운드 결과를 먼저 보여 준 뒤 CLEAR
-                    // 다음 행성 해금용 클리어 기록은 StageManager가 이 상태 직전에 Records에 넣었다 (행성 선택 화면이 읽는다)
+                    // 마지막 라운드도 TIME UP → 라운드 결과를 먼저 보여 준 뒤 CLEAR 화면 (Stage 목표 미달이면 Img_Fail)
+                    // 다음 행성 해금용 클리어 기록은 StageManager가 이 상태 직전에 Records에 넣었다 (행성 선택 화면이 읽는다 — 목표 미달은 클리어가 아니다)
                     ShowRoundResult(() =>
                     {
                         Time.timeScale = 1f;
                         if (_isBound == false || Managers.Stage.Phase != EStagePhase.StageResult)
                             return;
                         UI_Panel_Clear popup = Managers.UI.ShowPopupUI<UI_Panel_Clear>();
-                        popup.SetInfo(Managers.Stage.TotalPlayerTiles, 0, _onResultConfirmed);
+                        popup.SetInfo(Managers.Stage.TotalPlayerTiles, Managers.Stage.GoalTiles,
+                            Managers.Stage.Result == EStageResult.Cleared, _onResultConfirmed);
                         _clearPopup = popup;
                     });
                 }
@@ -237,7 +238,7 @@ public sealed class StageFlowPresenter
 
     /// <summary>
     /// 라운드가 끝난 순간: 게임을 멈춘 채 TIME UP → 이번 라운드 점령 · 누적 막대 · 남은 목표.
-    /// 목표 합계 = 라운드 목표 × 라운드 수 (표시용. 클리어 판정은 StageManager 가 한다).
+    /// 목표 합계 = Stage 목표 (StageManager.GoalTiles), 없으면 (0 이하) 라운드 목표 × 라운드 수 (표시용. 클리어 판정은 StageManager 가 한다).
     /// </summary>
     private void ShowRoundResult(Action onFinished)
     {
@@ -246,7 +247,7 @@ public sealed class StageFlowPresenter
 
         int roundTiles = Managers.Stage.LastRoundScore.PlayerTiles;
         int totalBefore = Managers.Stage.TotalPlayerTiles - roundTiles;
-        int goal = TileGoal.PerRound * ROUND_COUNT;
+        int goal = Managers.Stage.GoalTiles > 0 ? Managers.Stage.GoalTiles : TileGoal.PerRound * ROUND_COUNT;
 
         UI_Panel_RoundResult popup = Managers.UI.ShowPopupUI<UI_Panel_RoundResult>();
         _roundResultPopup = popup;
