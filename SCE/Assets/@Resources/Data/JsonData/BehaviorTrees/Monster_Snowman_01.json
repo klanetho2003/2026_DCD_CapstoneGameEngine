@@ -37,7 +37,7 @@
         "children": [
           {
             "type": "PatternSnowball",
-            "squareSize": 5,
+            "squareSize": 7,
             "telegraphSeconds": 3.0,
             "speedMultiplier": 0.7,
             "stunSeconds": 5.0,
@@ -95,6 +95,7 @@
           {
             "type": "PatternSchedule",
             "keepRecentCycle": false,
+            "startDelaySeconds": 0.0,
             "timetables": [
               {
                 "stageId": 2,

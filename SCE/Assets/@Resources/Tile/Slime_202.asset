@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8755d1d21d9d58943b03671c30a1f46b, type: 3}
   m_Name: Slime_202
   m_EditorClassIdentifier: 
-  m_Sprite: {fileID: -2173552060559053382, guid: 4b7877cfbe6f2434ebca75f6bba272ee, type: 3}
-  m_Color: {r: 0.20125782, g: 0, b: 0.16021706, a: 1}
+  m_Sprite: {fileID: 1667642745, guid: 4b7877cfbe6f2434ebca75f6bba272ee, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Transform:
     e00: 1
     e01: 0
@@ -36,5 +36,5 @@ MonoBehaviour:
   m_ColliderType: 1
   ObjectType: 1
   TileType: 0
-  DataId: 201
+  DataId: 202
   DisplayName: "\uAC1C\uBC1C\uD560 \uB54C \uC4F0\uB294 \uCE5C\uAD6C"

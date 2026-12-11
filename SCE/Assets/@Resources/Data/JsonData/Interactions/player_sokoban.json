@@ -159,6 +159,39 @@
       ]
     },
     {
+      "id": "setting_",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundYarn",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 5.0
+          },
+          "spawnRange": {
+            "radius": 1,
+            "shape": "Square"
+          },
+          "captureRange": {
+            "radius": 3,
+            "shape": "Square"
+          }
+        }
+      ]
+    },
+    {
       "id": "setting_camera_size_1_B_copy_copy",
       "trigger": "Tick",
       "mode": "Latched",
@@ -233,18 +266,18 @@
           "startSeconds": 0.0,
           "positions": [
             {
-              "x": -2.5,
+              "x": -4.5,
               "y": -0.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
-                "everySeconds": 7.0
+                "everySeconds": 6.0
               }
             }
           ],
           "speedMultiplier": 2.0,
           "playerStunSeconds": 2.0,
-          "monsterStunSeconds": 5.0
+          "monsterStunSeconds": 7.0
         }
       ]
     },
@@ -269,26 +302,17 @@
           "positions": [
             {
               "x": -2.5,
-              "y": -2.5,
+              "y": -3.5,
               "period": {
                 "type": "Seconds",
-                "firstSeconds": 7.0,
-                "everySeconds": 7.0
-              }
-            },
-            {
-              "x": -2.5,
-              "y": 2.5,
-              "period": {
-                "type": "Seconds",
-                "firstSeconds": 7.0,
-                "everySeconds": 7.0
+                "firstSeconds": 0.0,
+                "everySeconds": 4.0
               }
             }
           ],
           "speedMultiplier": 2.0,
           "playerStunSeconds": 2.0,
-          "monsterStunSeconds": 5.0
+          "monsterStunSeconds": 7.0
         }
       ]
     }

@@ -12,12 +12,20 @@
       "templateID": 5001,
       "creatureType": 2,
       "prefabName": "NPC_Button",
-      "InteractionSetId": "Button",
+      "InteractionSetId": "Button_01",
       "StatDatas": [],
       "StatResourceDatas": []
     },
     {
       "templateID": 5002,
+      "creatureType": 2,
+      "prefabName": "NPC_Lure",
+      "InteractionSetId": "Lure",
+      "StatDatas": [],
+      "StatResourceDatas": []
+    },
+    {
+      "templateID": 5003,
       "creatureType": 2,
       "prefabName": "NPC_Lure",
       "InteractionSetId": "Lure",
@@ -53,6 +61,14 @@
       "creatureType": 2,
       "prefabName": "DEV_Gate",
       "InteractionSetId": "gate_battle",
+      "StatDatas": [],
+      "StatResourceDatas": []
+    },
+    {
+      "templateID": 7000,
+      "creatureType": 2,
+      "prefabName": "NPC_Button",
+      "InteractionSetId": "Button_02",
       "StatDatas": [],
       "StatResourceDatas": []
     }

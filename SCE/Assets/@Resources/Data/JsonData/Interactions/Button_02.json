@@ -1,0 +1,39 @@
+{
+  "id": "Button_02",
+  "interactions": [
+    {
+      "id": "new_interaction",
+      "trigger": "TileEnter",
+      "mode": "Fire",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "ButtonState",
+          "pressed": false
+        },
+        {
+          "type": "InstigatorType",
+          "objectType": "Villager"
+        },
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "PressButton",
+          "resetSeconds": 10.0
+        },
+        {
+          "type": "ActivateLure",
+          "lureId": 5003,
+          "despawnSeconds": 8.0
+        }
+      ]
+    }
+  ]
+}
