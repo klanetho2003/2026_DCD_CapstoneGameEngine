@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8755d1d21d9d58943b03671c30a1f46b, type: 3}
   m_Name: Tile_Bottom_V_03
   m_EditorClassIdentifier: 
-  m_Sprite: {fileID: 5333573170101699304, guid: 4810ce7f1d0f59b46b89433f0cd3f6bf, type: 3}
+  m_Sprite: {fileID: 4510674957237787405, guid: 4810ce7f1d0f59b46b89433f0cd3f6bf, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Transform:
     e00: 1

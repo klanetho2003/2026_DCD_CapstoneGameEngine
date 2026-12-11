@@ -181,7 +181,7 @@
             "everySeconds": 5.0
           },
           "spawnRange": {
-            "radius": 1,
+            "radius": 5,
             "shape": "Square"
           },
           "captureRange": {
