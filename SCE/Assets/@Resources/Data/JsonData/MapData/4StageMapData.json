@@ -146,7 +146,7 @@
             },
             {
               "ObjectType": "NPC",
-              "DataId": 5001,
+              "DataId": 7000,
               "CellX": 13,
               "CellY": 11
             },
