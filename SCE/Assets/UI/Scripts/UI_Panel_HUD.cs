@@ -16,6 +16,8 @@ public class UI_Panel_HUD : UI_Scene
         Img_RoundNum,
     }
 
+    private int _stageGoalTiles = Managers.Stage.GoalTiles;
+
     [Header("왼쪽 위 행성 표시 (수성, 금성, 지구, 화성, 목성, 토성 = StageCatalog 순서)")]
     [SerializeField] private Sprite[] _planetIcons;  // icon_planet_*
     [SerializeField] private Sprite[] _stageNames;   // text_MERCURY …
@@ -23,8 +25,6 @@ public class UI_Panel_HUD : UI_Scene
     [SerializeField] private Sprite[] _roundNumSprites;
 
     [Header("왼쪽 아래 타일 목표 (표시만 — 성공/실패 판정은 게임 쪽)")]
-    [Tooltip("라운드 목표 타일 수 (매 라운드 같다). 게임에 목표 값이 생기면 SetGoalTiles 로 넣는다")]
-    [SerializeField] private int _stageGoalTiles = 80;
 
     [Header("시계 아이콘")]
     [SerializeField] private Sprite _clockNormal;   // icon_clock

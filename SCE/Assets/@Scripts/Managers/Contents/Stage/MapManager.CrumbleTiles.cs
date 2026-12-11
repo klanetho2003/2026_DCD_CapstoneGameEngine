@@ -8,6 +8,7 @@ public partial class MapManager
 
     /// <summary>
     /// 칸을 이번 라운드의 타일 데이터에서 뺀다 — 조종 캐릭터와 몬스터 모두 들어올 수 없고 점령도 지운다.
+    /// 그 칸에 놓인 라운드 기믹 요소 (털실 · 가속 아이템 · 붓 · 공 · 붓 궤적)도 함께 거둔다 (RoundEventGimmicks.RemoveItemsAt).
     /// 그림(바닥 타일)은 호출자가 정한 때에 ClearGroundTile로 지운다.
     /// </summary>
     /// <param name="cell">없앨 칸이다.</param>
@@ -19,6 +20,7 @@ public partial class MapManager
         RemovePatternSnow(cell);
         if (_territory.Remove(cell))
             _view.SetTerritoryOwner(cell, TileOwner.Neutral);
+        _roundEvents?.RemoveItemsAt(cell);
     }
 
     /// <summary>현재 라운드 바닥(Tilemap_Terrain)에서 칸의 그림을 지운다.</summary>

@@ -411,16 +411,16 @@ TextureImporter:
       entries: []
     nameFileIdTable:
       Faster_Particle_L1: 5782100476481867938
-      Faster_Particle_R1: 2812081945829119093
       Faster_Particle_L2: 986165997992114655
-      Faster_Particle_R2: 5402527519348878405
       Faster_Particle_L3: 3752889650270861401
-      Faster_Particle_R3: 1118401398596369446
       Faster_Particle_L4: 1500648336642650681
-      Faster_Particle_R4: 4901725768976343490
       Faster_Particle_L5: 918175599035558093
-      Faster_Particle_R5: 8302143031893705922
       Faster_Particle_L6: 3427276489631350312
+      Faster_Particle_R1: 2812081945829119093
+      Faster_Particle_R2: 5402527519348878405
+      Faster_Particle_R3: 1118401398596369446
+      Faster_Particle_R4: 4901725768976343490
+      Faster_Particle_R5: 8302143031893705922
       Faster_Particle_R6: 3048393720447107612
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0

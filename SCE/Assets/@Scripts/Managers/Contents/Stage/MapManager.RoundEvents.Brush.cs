@@ -37,8 +37,8 @@ public partial class MapManager
         private readonly OverrideStack<BrushRule> _brushRules = new(2);
         /// <summary>붓 궤적 칸 — 붓이 켜진 동안 플레이어가 지나간 칸이다 (주운 칸부터).</summary>
         private readonly HashSet<Vector2Int> _brushTrailCells = new();
-        /// <summary>궤적 칸마다 띄운 궤적 표시다 — 붓이 꺼지면 모두 거둔다.</summary>
-        private readonly List<GameObject> _brushTrailMarkers = new();
+        /// <summary>궤적 칸마다 띄운 궤적 표시다 (칸 → 표시) — 붓이 꺼지면 모두, 칸이 빠지면 (부서지는 발판) 그 칸 것을 거둔다.</summary>
+        private readonly Dictionary<Vector2Int, GameObject> _brushTrailMarkers = new();
         /// <summary>궤적 안쪽 채우기에서 바깥으로 닿은 칸이다 — 재사용한다.</summary>
         private readonly HashSet<Vector2Int> _brushOutside = new();
         /// <summary>궤적 안쪽 채우기의 바깥 찾기 차례다 — 재사용한다.</summary>
@@ -201,7 +201,7 @@ public partial class MapManager
                 return;
             GameObject marker = CreateBrushMarker(BrushTrailPrefabKey, cell);
             if (marker != null)
-                _brushTrailMarkers.Add(marker);
+                _brushTrailMarkers[cell] = marker;
         }
 
         /// <summary>
@@ -272,8 +272,8 @@ public partial class MapManager
             _brushMover = null;
             _brushMultiplier = 1f;
             ApplyPlayerSpeed(mover);
-            for (int i = 0; i < _brushTrailMarkers.Count; i++)
-                DestroyBrushMarker(_brushTrailMarkers[i]);
+            foreach (GameObject marker in _brushTrailMarkers.Values)
+                DestroyBrushMarker(marker);
             _brushTrailMarkers.Clear();
             _brushTrailCells.Clear();
             if (respawn && _brushRules.TryPeek(out BrushRule rule))
@@ -285,6 +285,28 @@ public partial class MapManager
             _hasBrushItem = false;
             DestroyBrushMarker(_brushItemMarker);
             _brushItemMarker = null;
+        }
+
+        /// <summary>
+        /// 칸이 이번 라운드의 타일 데이터에서 빠졌다 (부서지는 발판) — 그 칸의 붓 (줍기 전)을 거두고 지금부터 규칙의 다시 나오는 시간 뒤에 새 붓을 놓으며 (붓이 꺼질 때와 같다),
+        /// 그 칸이 궤적이면 궤적에서 빼고 표시를 거둔다 — 그 칸을 지나던 고리는 끊긴다 (안쪽 채우기에서 그 칸은 바깥으로 통한다). 켜진 붓 · 속도는 그대로다. O(1)
+        /// </summary>
+        /// <param name="cell">빠진 칸이다.</param>
+        private void RemoveBrushAt(Vector2Int cell)
+        {
+            if (_hasBrushItem && _brushItemCell == cell)
+            {
+                RemoveBrushItem();
+                if (_brushRules.TryPeek(out BrushRule rule))
+                    _brushSpawnAt = _now + rule.RespawnSeconds;
+                LogPrinter.Log($"[붓] 사라짐 {cell} — 발판이 부서짐");
+            }
+            if (_brushTrailCells.Remove(cell))
+            {
+                if (_brushTrailMarkers.Remove(cell, out GameObject marker))
+                    DestroyBrushMarker(marker);
+                LogPrinter.Log($"[붓] 궤적 빠짐 {cell} — 발판이 부서짐");
+            }
         }
 
         /// <summary>붓 프리팹을 칸 가운데에 띄운다 (패턴 표시 루트 아래). 프리팹을 못 찾으면 null이고 에러는 라운드마다 한 번만 남긴다 — 붓은 표시 없이 그대로 동작한다.</summary>

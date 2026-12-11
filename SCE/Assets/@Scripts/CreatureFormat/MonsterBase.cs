@@ -28,7 +28,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     public override Vector2 LookDirection => Stepper != null
         ? (Vector2)Stepper.Facing : Vector2.right;
 
-    /// <summary>프리팹에 연결된 몬스터 애니메이션이며 없는 경우 null로 안전하게 처리한다.</summary>
+    /// <summary>몬스터 애니메이션이며 프리팹에 없으면 Init이 이동 애니메이션 (MonsterAnim)을 붙인다.</summary>
     public override BaseCreatureAnim CreatureAnim => GetComponent<BaseCreatureAnim>();
 
     /// <summary>이번 스폰의 행동 트리(MonsterData.BehaviorTreeId, 비어 있으면 기본 트리)를 매 프레임 갱신하는 실행기다.</summary>
@@ -89,7 +89,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     /// <summary>공통 이동 컴포넌트가 기록하는 몬스터의 실제 이동 방향이다.</summary>
     public Vector2 CacheMoveDirection { get; set; }
 
-    /// <summary>기본 캐릭터와 이동 컴포넌트를 초기화하고 탈출 예고 표시를 연결한다.</summary>
+    /// <summary>기본 캐릭터와 이동 컴포넌트를 초기화하고 탈출 예고 표시와 이동 애니메이션 (MonsterAnim — 칸 이동에 맞춰 Idle · Locomotion)을 연결한다.</summary>
     public override bool Init()
     {
         if (base.Init() == false)
@@ -105,6 +105,11 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
         BehaviorRunner = new BehaviorTreeRunner(this, BehaviorGameWorld.Instance);
         if (GetComponent<MonsterEscapeIndicator>() == null)
             gameObject.AddComponent<MonsterEscapeIndicator>();
+        // anim은 칸 이동에 맞춰 Idle · Locomotion을 고르는 애니메이션이며 프리팹에 없으면 붙인다.
+        BaseCreatureAnim anim = GetComponent<BaseCreatureAnim>();
+        if (anim == null)
+            anim = gameObject.AddComponent<MonsterAnim>();
+        anim.SetInfo(this);
 
         return true;
     }

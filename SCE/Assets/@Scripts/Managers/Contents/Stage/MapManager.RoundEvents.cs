@@ -400,6 +400,29 @@ public partial class MapManager
             UISound.Play(Sfx.SpeedBlock); // 가속 중 막혀 속도가 처음으로
         }
 
+        /// <summary>
+        /// 칸이 이번 라운드의 타일 데이터에서 빠졌다 (부서지는 발판) — 그 칸의 털실 · 가속 아이템 · 붓 (줍기 전)과 공 · 붓 궤적을 거둔다.
+        /// 털실 · 가속 아이템 · 공은 다음 차례에 다시 놓고 (빠진 칸에는 놓지 않는다), 붓은 지금부터 규칙의 다시 나오는 시간 뒤에 놓는다. O(공 수)
+        /// </summary>
+        /// <param name="cell">빠진 칸이다.</param>
+        public void RemoveItemsAt(Vector2Int cell)
+        {
+            if (!_active)
+                return;
+            if (_hasYarn && _yarnDistances.Goal == cell)
+            {
+                RemoveYarn();
+                LogPrinter.Log($"[털실] 사라짐 {cell} — 발판이 부서짐");
+            }
+            if (_hasSpeedItem && _speedItemCell == cell)
+            {
+                RemoveSpeedItem();
+                LogPrinter.Log($"[가속] 아이템 사라짐 {cell} — 발판이 부서짐");
+            }
+            RemoveBrushAt(cell);
+            RemoveBallsAt(cell);
+        }
+
         public void Tick(float elapsed)
         {
             if (!_active)

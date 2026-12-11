@@ -5,21 +5,21 @@
       "DisplayName": "1 스테이지",
       "MapPrefabKey": "2StageMap",
       "MapDataKey": "2StageMapData",
-      "GoalTiles": 240
+      "GoalTiles": 120
     },
     {
       "StageId": 2,
       "DisplayName": "2 스테이지",
       "MapPrefabKey": "3StageMap",
       "MapDataKey": "3StageMapData",
-      "GoalTiles": 240
+      "GoalTiles": 120
     },
     {
       "StageId": 3,
       "DisplayName": "3 스테이지",
       "MapPrefabKey": "4StageMap",
       "MapDataKey": "4StageMapData",
-      "GoalTiles": 240
+      "GoalTiles": 120
     }
   ]
 }

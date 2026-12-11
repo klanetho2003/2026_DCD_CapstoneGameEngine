@@ -58,8 +58,8 @@ public sealed class StepCrumbleTileEffect : InteractionEffect, ITriggerCellNode
     }
 }
 
-/// <summary>보유자 발판을 부순다 — 그 칸을 이번 라운드의 타일 데이터에서 빼고 점령도 지운다.</summary>
-[Serializable, InteractionNode("BreakCrumbleTile", "발판 부수기", "TileExit 전용 — 보유자(발판)를 부순다. 그 칸은 이번 라운드 동안 조종 캐릭터 · 몬스터 모두 밟을 수 없고 점령도 지워진다. Break 애니메이션이 있으면 재생 뒤, 없으면 바로 사라진다")]
+/// <summary>보유자 발판을 부순다 — 그 칸을 이번 라운드의 타일 데이터에서 빼고 점령과 그 칸의 라운드 기믹 요소 (털실 · 가속 아이템 · 붓 · 공 · 붓 궤적)도 지운다.</summary>
+[Serializable, InteractionNode("BreakCrumbleTile", "발판 부수기", "TileExit 전용 — 보유자(발판)를 부순다. 그 칸은 이번 라운드 동안 조종 캐릭터 · 몬스터 모두 밟을 수 없고 점령도 지워진다. 그 칸에 놓인 털실 · 가속 아이템 · 붓 · 공과 붓 궤적도 부서지는 순간 함께 사라진다. Break 애니메이션이 있으면 재생 뒤, 없으면 바로 사라진다")]
 public sealed class BreakCrumbleTileEffect : InteractionEffect, ITriggerCellNode
 {
     /// <summary>발판에 위임하고 효과에는 상태를 두지 않는다.</summary>
