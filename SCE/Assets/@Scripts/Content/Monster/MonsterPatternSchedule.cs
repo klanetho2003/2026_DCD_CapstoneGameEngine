@@ -8,20 +8,22 @@ public enum MonsterPattern
 }
 
 /// <summary>
-/// 스폰 때 받은 라운드 패턴 시간표 — 트리의 패턴 시간표 (BehaviorPatternScheduleDecorator) 한 줄의 구간 부품 목록을 라운드 시작부터 차례로 따르고, 다 지나면 처음 구간부터 되풀이한다.
+/// 스폰 때 받은 라운드 패턴 시간표 — 라운드 시작 지연 동안 기본 구간에 머문 뒤, 시간표 한 줄을 차례로 따르고 되풀이한다.
 /// 구간 부품은 트리의 노드 설정이라 로드 뒤 바뀌지 않아 복사하지 않고 가리킨다. 기본값은 시간표 없음 (늘 기본 구간)이다.
 /// </summary>
 public readonly struct MonsterPatternPlan
 {
     private readonly MonsterPatternSegment[] _segments;
+    private readonly float _startDelaySeconds;
     /// <summary>한 바퀴 (모든 구간 길이의 합)의 초다 — 0 이하면 되풀이하지 않는다.</summary>
     private readonly float _cycleSeconds;
 
     public bool IsScheduled => _segments != null && _segments.Length > 0;
 
-    internal MonsterPatternPlan(MonsterPatternSegment[] segments)
+    internal MonsterPatternPlan(MonsterPatternSegment[] segments, float startDelaySeconds)
     {
         _segments = segments;
+        _startDelaySeconds = startDelaySeconds;
         _cycleSeconds = 0f;
         if (segments == null)
             return;
@@ -30,16 +32,16 @@ public readonly struct MonsterPatternPlan
     }
 
     /// <summary>
-    /// 라운드 경과 시간 elapsed의 구간 — 한 바퀴 안의 위치 (elapsed를 한 바퀴 길이로 나눈 나머지)에서 앞 구간부터 길이를 더해 그 끝 전인 첫 구간이다.
-    /// 0 전이면 첫 구간이다. O(구간 수)
+    /// 라운드 경과 시간 elapsed의 구간 — 시작 지연 중에는 기본 구간이다.
+    /// 지연을 뺀 경과 시간을 한 바퀴 길이로 나눈 나머지로 현재 구간을 찾는다. O(구간 수)
     /// </summary>
     public MonsterPattern At(float elapsed)
     {
-        if (!IsScheduled)
+        if (!IsScheduled || (_startDelaySeconds > 0f && elapsed < _startDelaySeconds))
             return MonsterPattern.Basic;
 
-        // 행동이 길어져도 라운드 시계의 현재 구간을 읽는다 — 다 지나면 처음 구간부터 되풀이한다.
-        float position = elapsed > 0f && _cycleSeconds > 0f ? elapsed % _cycleSeconds : elapsed;
+        double patternElapsed = (double)elapsed - _startDelaySeconds;
+        double position = patternElapsed > 0.0 && _cycleSeconds > 0f ? patternElapsed % _cycleSeconds : patternElapsed;
         int last = _segments.Length - 1;
         float end = 0f;
         for (int i = 0; i < last; i++)
@@ -66,8 +68,10 @@ public readonly struct MonsterPatternPlan
         if (!IsScheduled || _cycleSeconds <= 0f)
             return false;
 
-        // horizon까지의 마지막 경계를 horizon이 든 바퀴 안에서 찾는다.
-        double horizon = elapsed + noticeSeconds;
+        // 패턴 시작 기준으로 옮긴 뒤 horizon까지의 마지막 경계를 찾는다.
+        double horizon = elapsed + noticeSeconds - _startDelaySeconds;
+        if (horizon < 0.0)
+            return false;
         double cycleStart = System.Math.Floor(horizon / _cycleSeconds) * _cycleSeconds;
         double position = horizon - cycleStart;
         // boundary는 찾은 경계 바로 앞 구간의 번호이며 -1이면 이 바퀴 안에는 position까지 경계가 없다.
@@ -93,13 +97,14 @@ public readonly struct MonsterPatternPlan
         }
         else
         {
-            // 이 바퀴의 첫 경계 전 — 앞 바퀴의 마지막 구간이 끝나는 때 (첫 바퀴면 경계가 없다)
-            if (cycleStart <= 0.0)
+            // 바퀴 시작 직전은 이전 바퀴의 마지막 구간 또는 시작 지연의 기본 구간이다.
+            if (cycleStart <= 0.0 && _startDelaySeconds <= 0f)
                 return false;
             change = cycleStart;
-            from = _segments[last].Slot;
+            from = cycleStart > 0.0 ? _segments[last].Slot : MonsterPattern.Basic;
             to = _segments[0].Slot;
         }
+        change += _startDelaySeconds;
         changeAt = (float)change;
         if (previousElapsed >= change - noticeSeconds || elapsed >= change || change >= duration)
             return false;

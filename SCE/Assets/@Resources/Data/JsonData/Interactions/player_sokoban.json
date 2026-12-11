@@ -178,7 +178,7 @@
           "period": {
             "type": "Seconds",
             "firstSeconds": 5.0,
-            "everySeconds": 9.0
+            "everySeconds": 7.0
           },
           "randomPositions": true,
           "count": 1,
@@ -204,9 +204,9 @@
               "y": -0.5
             }
           ],
-          "warningSeconds": 3.0,
+          "warningSeconds": 2.0,
           "impactRange": {
-            "radius": 3,
+            "radius": 2,
             "shape": "Diamond"
           },
           "stunSeconds": 4.0
