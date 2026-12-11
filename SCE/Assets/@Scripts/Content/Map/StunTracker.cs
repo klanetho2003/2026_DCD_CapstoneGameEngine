@@ -5,6 +5,7 @@ using static Define;
 /// <summary>
 /// 크리처의 기절 시간 — 기절 태그(ECreatureTag.Stunned)를 붙이고 끝나는 시각이 되면 뗀다. 겹친 기절은 더 늦게 끝나는 쪽까지 이어진다.
 /// 태그에는 붙인 횟수가 없으므로 기절 태그는 이 추적기만 붙이고 뗀다. StageManager가 하나를 두고 라운드 기믹(폭탄 BombRunner · 유성 MapManager.RoundEvents)에 넘기며, 시각은 라운드 진행 시간(초)이다.
+/// 유인 · 박스 목표 돌진의 부딪힘은 StageManager.Stun으로 같은 추적기를 쓴다.
 /// </summary>
 public sealed class StunTracker
 {
@@ -29,11 +30,13 @@ public sealed class StunTracker
     /// <param name="target">기절시킬 크리처다.</param>
     /// <param name="seconds">기절 시간(초)이다.</param>
     /// <param name="now">지금 시각(초)이다.</param>
-    public void Stun(CreatureBase target, float seconds, float now)
+    /// <param name="playSound">공용 기절음을 낼지다 — 박스 목표 돌진의 부딪힘처럼 제 소리를 따로 내면 끈다.</param>
+    public void Stun(CreatureBase target, float seconds, float now, bool playSound = true)
     {
         if (target == null || seconds <= 0f)
             return;
-        UISound.Play(Sfx.Stun); // 공용 기절음 (공 · 유성 · 폭탄) — 여럿이 한꺼번에 기절해도 한 번만 난다 (UISound 같은 소리 0.03초)
+        if (playSound)
+            UISound.Play(Sfx.Stun); // 공용 기절음 (공 · 유성 · 폭탄) — 여럿이 한꺼번에 기절해도 한 번만 난다 (UISound 같은 소리 0.03초)
         // endsAt은 이번 기절이 끝나는 시각이다.
         float endsAt = now + seconds;
         target.AddTag(ECreatureTag.Stunned);

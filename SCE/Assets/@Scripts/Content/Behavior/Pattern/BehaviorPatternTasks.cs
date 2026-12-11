@@ -137,6 +137,7 @@ public sealed class BehaviorPatternSplitPatrolTask : BehaviorTask
 /// 이번 구간의 count번째 돌진이 끝나면 성공하고, 이번 구간에 이미 count번 했으면 들어오자마자 실패한다 (Selector는 다음 가지로 넘어간다). count가 0이면 끝나지 않는다.
 /// 돌진 수는 몸이 구간마다 센다 (MonsterPatternActions.DashesInSegment) — 다른 가지가 끼어들었다 돌아와도 이어서 세고, 같은 구간이 이어지면 하나로 본다.
 /// 돌진을 시작하는 실행은 순찰 순환 · 탈출 기록을 비운다. 돌진 중에는 구간이 바뀌지 않는다 (패턴 구간은 돌진이 끝난 뒤 바뀐다). 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 미룬다.
+/// 예고 · 돌진 중에 몬스터가 기절하면 (공 · 유인 · 유성 · 폭탄) 그 돌진을 멈추고 (돌진 수에는 센다), 회복 시간은 기절이 끝난 뒤부터 센다 (MonsterPatternActions.UpdateStun).
 /// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
@@ -222,14 +223,16 @@ public sealed class BehaviorPatternDashTask : BehaviorTask
 /// 돌진할 차례 (구간이 시작될 때 · 지난 돌진이 멈추고 cooldownSeconds가 지났을 때 가운데 늦은 때)가 되면 한 칸 움직일 차례에 예고를 시작한다 —
 /// 바라보는 방향 일직선 boxMinCells~boxMaxCells칸에 박스가 보이면 그쪽, 아니면 돌진 노드와 같이 상하좌우의 막힌 칸 (벽 · 맵 밖 · 영역 밖 · 박스)을 피하는 방향으로 돌아선다.
 /// telegraphSeconds초 동안 범위 칸과 예상 실점을 보이고 (박스가 밀리거나 땅 주인이 바뀌면 다시 센다), 가운데 줄을 speedMultiplier배 속도로 간다.
-/// 들어간 칸과 그 양옆 sideCells칸은 들어가는 순간 몬스터 땅이 된다. 바로 앞이 박스 · 벽 · 맵 끝이면 부딪혀 stunSeconds 기절 (맵에 알린다), 다른 몬스터 등에 막히면 stiffSeconds 경직, cells칸을 다 가면 restSeconds 숨 고르기로 멈춘다.
+/// 들어간 칸과 그 양옆 sideCells칸은 들어가는 순간 몬스터 땅이 된다. 바로 앞이 박스 · 벽 · 맵 끝이면 부딪혀 돌진을 끝내고 stunSeconds 동안 공 · 유인과 같은 기절 상태가 되며 (맵에 알린다),
+/// 다른 몬스터 등에 막히면 stiffSeconds 경직, cells칸을 다 가면 restSeconds 숨 고르기로 멈춘다.
+/// 예고 · 돌진 · 멈춤 중에 몬스터가 기절하면 (공 · 유인 · 유성 · 폭탄) 그 돌진을 멈추고 (돌진 수에는 센다), 쿨다운은 기절이 끝난 뒤부터 센다 (멈춤 중이었으면 멈춤과 기절이 모두 끝난 뒤부터, MonsterPatternActions.UpdateStun).
 /// 돌진 사이 (cooldownSeconds)에는 자리 찾기를 한다 — boxMinCells~boxMaxCells칸 앞 일직선에 벽 없이 박스가 보이는 칸이면 그 박스 쪽을 바라보고 제자리에서 기다리고, 아니면 그런 칸 가운데 가장 가까운 칸으로 한 칸 간다. 그런 칸이 없으면 순찰 한 칸.
 /// 이번 구간의 count번째 돌진이 끝나면 성공하고, 이미 count번 했으면 들어오자마자 실패한다. count가 0이면 끝나지 않는다.
 /// 돌진을 시작할 때 탈출 기록을 비운다. 예고 · 돌진 · 멈춤 중에는 구간이 바뀌지 않는다. 매 평가 갱신한다. 끊기면 돌진이 끝날 때까지 (순찰 · 자리 찾기 한 칸이면 그 칸이 끝날 때까지) 미룬다.
 /// 칸 0: Int0 이번 실행에서 돌진을 시작했으면 1
 /// </summary>
 [Serializable]
-[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "cooldownSeconds마다 예고 뒤 돌진 — 바라보는 방향 일직선에 박스가 보이면 그쪽, 아니면 상하좌우의 벽 · 박스를 피하는 방향 (막힌 칸이 없거나 네 면이 막혔으면 바라보는 방향). 박스 · 벽에 부딪히면 기절. 돌진 사이에는 박스가 일직선에 보이는 자리로 가서 그쪽을 보고 기다린다. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
+[BehaviorNode("PatternBoxDash", "박스 목표 돌진", "cooldownSeconds마다 예고 뒤 돌진 — 바라보는 방향 일직선에 박스가 보이면 그쪽, 아니면 상하좌우의 벽 · 박스를 피하는 방향 (막힌 칸이 없거나 네 면이 막혔으면 바라보는 방향). 박스 · 벽에 부딪히면 기절 (기절하면 진행 중인 돌진은 멈춘다). 돌진 사이에는 박스가 일직선에 보이는 자리로 가서 그쪽을 보고 기다린다. 구간마다 count번 하면 끝난다 (0이면 끝나지 않는다)", Category = "Pattern")]
 public sealed class BehaviorPatternBoxDashTask : BehaviorTask
 {
     [Tooltip("돌진할 최대 칸 수 (가운데 줄 길이) — 1 이상. 벽 · 맵 끝 · 박스를 만나면 그 앞에서 멈춘다")]
@@ -250,7 +253,7 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     [Tooltip("자리 찾기 — 박스까지의 가장 먼 거리 (칸). boxMinCells 이상, cells + 1 이하 (더 멀면 돌진이 박스에 닿지 못한다)")]
     [JsonProperty("boxMaxCells")] public BehaviorInt BoxMaxCells = new BehaviorInt(8);
 
-    [Tooltip("바로 앞 박스 · 벽 · 맵 끝에 부딪혔을 때 기절하는 시간 (초) — 그동안 움직이지 않는다. 0 이상")]
+    [Tooltip("바로 앞 박스 · 벽 · 맵 끝에 부딪혔을 때 기절하는 시간 (초) — 돌진을 끝내고 공 · 유인과 같은 기절 상태가 되어 그동안 움직이지 않는다. 쿨다운은 기절이 끝난 뒤부터 센다. 0이면 기절하지 않는다. 0 이상")]
     [JsonProperty("stunSeconds")] public BehaviorFloat StunSeconds = new BehaviorFloat(2f);
 
     [Tooltip("다른 몬스터 등에 막혔을 때 (출발하지 못했거나 한 칸이 도착 없이 끝남) 멈추는 시간 (초) — 0 이상")]
@@ -259,7 +262,7 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
     [Tooltip("cells칸을 다 갔을 때 숨 고르는 시간 (초) — 0 이상")]
     [JsonProperty("restSeconds")] public BehaviorFloat RestSeconds = new BehaviorFloat(0.5f);
 
-    [Tooltip("돌진 사이 시간 (초) — 멈춤 (기절 · 경직 · 숨 고르기)이 끝나고 이만큼 지나면 다음 돌진. 그동안 자리 찾기 · 순찰한다. 구간이 시작될 때 이 시간이 지나 있으면 바로 첫 돌진. 0 이상")]
+    [Tooltip("돌진 사이 시간 (초) — 멈춤 (경직 · 숨 고르기)이나 기절이 끝나고 이만큼 지나면 다음 돌진. 그동안 자리 찾기 · 순찰한다. 구간이 시작될 때 이 시간이 지나 있으면 바로 첫 돌진. 0 이상")]
     [JsonProperty("cooldownSeconds")] public BehaviorFloat CooldownSeconds = new BehaviorFloat(6f);
 
     [Tooltip("돌진 횟수 — 시간표 구간 하나에서 시작할 돌진 수 (돌진 노드와 함께 센다). 다 하면 이 노드가 끝난다 (마지막 돌진이 끝나면 성공, 그 구간에 다시 들어오면 실패). 0이면 끝나지 않는다 (구간이 바뀔 때까지 되풀이)")]
@@ -369,7 +372,8 @@ public sealed class BehaviorPatternBoxDashTask : BehaviorTask
 /// 눈덩이 — 이 가지가 이어지는 동안 눈덩이를 되풀이한다 (끝나지 않는다). 지금 칸 둘레 squareSize칸 사각형 밖의 가장 가까운 플레이어 땅까지 길을 telegraphSeconds초 보이고,
 /// 그동안 플레이어가 밟은 길 칸은 막는다. 예고가 끝나면 speedMultiplier배 속도로 굴러가며 막히면 stunSeconds초 기절한다 (기절이 끝난 프레임에는 시간표만 다시 본다).
 /// 끝까지 가면 둘레 8칸을 몬스터 땅으로 만든다. 길이 없으면 retrySeconds 뒤에 다시 찾는다. 시작할 때 순찰 순환 · 탈출 기록을 비운다.
-/// 눈덩이 중에는 구간이 바뀌지 않는다. 매 평가 갱신한다. 끊기면 눈덩이가 끝날 때까지 미룬다
+/// 눈덩이 중에는 구간이 바뀌지 않는다. 매 평가 갱신한다. 끊기면 눈덩이가 끝날 때까지 미룬다.
+/// 예고 · 구르기 중에 몬스터가 기절하면 (공 · 유인 · 유성 · 폭탄) 그 눈덩이를 멈춘다 — 막혀서 서 있는 기절 (stunSeconds)은 그대로다 (MonsterPatternActions.UpdateStun)
 /// </summary>
 [Serializable]
 [BehaviorNode("PatternSnowball", "눈덩이", "예고한 길로 플레이어 땅까지 굴러가 둘레를 칠하고 되풀이 — 막히면 기절. 끝나지 않는다", Category = "Pattern")]

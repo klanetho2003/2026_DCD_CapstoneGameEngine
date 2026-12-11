@@ -134,13 +134,14 @@ public class StageManager
         _pendingProceed = true;
     }
 
-    /// <summary>target을 지금 라운드 시각부터 seconds초 동안 기절시킨다 — 라운드 진행 중에만이며, 라운드가 끝나면 다른 기절과 함께 풀린다. 유인 칸에 도착한 몬스터 등이 쓴다.</summary>
+    /// <summary>target을 지금 라운드 시각부터 seconds초 동안 기절시킨다 — 라운드 진행 중에만이며, 라운드가 끝나면 다른 기절과 함께 풀린다. 유인 칸에 도착한 몬스터 · 박스 목표 돌진이 부딪힌 몬스터 등이 쓴다.</summary>
     /// <param name="target">기절시킬 크리처다.</param>
     /// <param name="seconds">기절 시간(초)이며 0 이하면 아무 일도 없다.</param>
-    public void Stun(CreatureBase target, float seconds)
+    /// <param name="playSound">공용 기절음을 낼지다 — 부딪힘처럼 제 소리를 따로 내면 끈다.</param>
+    public void Stun(CreatureBase target, float seconds, bool playSound = true)
     {
         if (Phase == EStagePhase.Playing)
-            _stuns.Stun(target, seconds, RoundElapsedSeconds);
+            _stuns.Stun(target, seconds, RoundElapsedSeconds, playSound);
     }
     #endregion
 

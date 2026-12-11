@@ -6,6 +6,7 @@ using UnityEngine;
 /// 몬스터 한 마리의 패턴 동작 — 시간표 구간 반영 · 순찰과 탈출 한 칸 · 분열과 분열체 · 돌진 · 박스 목표 돌진 · 눈덩이 (기절 포함) · 체크메이트 판정, 그리고 그 표시. 몬스터마다 하나를 둔다.
 /// 무엇을 할지는 행동 트리의 패턴 노드가 정하고, 다음 행동까지의 기다림 · 도착 뒤 쉬는 시간 · 분열 쿨다운은 여기서 몬스터마다 잰다. 시간은 라운드 경과 시간으로 잰다.
 /// 한 칸 도착은 몬스터의 행동 갱신 (MonsterBase.ContinueBehavior)으로 같은 프레임에 다음 칸을 정한다.
+/// 몬스터가 기절하면 (기절 태그) 진행 중인 돌진 · 박스 목표 돌진 · 눈덩이를 멈추고, 멈춘 돌진의 회복 · 박스 목표 돌진의 쿨다운은 기절이 끝난 뒤부터 센다 (UpdateStun).
 /// </summary>
 public sealed class MonsterPatternActions
 {
@@ -79,6 +80,8 @@ public sealed class MonsterPatternActions
     private float _dashReadyAt;
     private float _dashSpeedMultiplier;
     private float _dashRecoverySeconds;
+    /// <summary>기절로 멈춘 돌진의 회복을 기절이 끝난 뒤에 셀지 나타낸다 (UpdateStun) — 구간이 바뀌면 (ApplySchedule) 지운다.</summary>
+    private bool _dashRecoveryAfterStun;
     /// <summary>이번 시간표 구간에서 시작한 돌진 수다 — 구간이 바뀌면 (ApplySchedule) 0부터 센다. 돌진 · 박스 목표 돌진이 함께 쓴다.</summary>
     private int _dashesInSegment;
 
@@ -88,8 +91,12 @@ public sealed class MonsterPatternActions
     private int _boxDashTraveled;
     /// <summary>예고 · 멈춤이 끝나는 라운드 시각이다.</summary>
     private float _boxDashPhaseEndsAt;
-    /// <summary>다음 박스 목표 돌진을 할 수 있는 라운드 시각이다 — 돌진이 멈추고 돌진 사이 시간(쿨다운)이 끝나는 때다.</summary>
+    /// <summary>다음 박스 목표 돌진을 할 수 있는 라운드 시각이다 — 돌진이 멈추고 (기절로 끝났으면 기절이 끝나고) 돌진 사이 시간(쿨다운)이 끝나는 때다.</summary>
     private float _boxDashReadyAt;
+    /// <summary>기절로 끝난 박스 목표 돌진 (부딪혀 기절 포함)의 쿨다운을 기절이 끝난 뒤에 셀지 나타낸다 (UpdateStun) — 그동안 _boxDashReadyAt은 무한대다.</summary>
+    private bool _boxDashCooldownAfterStun;
+    /// <summary>기절로 끝난 박스 목표 돌진의 쿨다운을 셀 수 있는 가장 이른 라운드 시각이다 — 멈춤 (경직 · 숨 고르기) 중이었으면 그 멈춤이 끝나는 때, 아니면 기절한 때다.</summary>
+    private float _boxDashCooldownFrom;
     /// <summary>예고 · 돌진 · 자리 찾기가 쓰는 노드 값이다 (시작할 때마다 받는다).</summary>
     private MonsterBoxDashSettings _boxDashSettings;
     /// <summary>예고 범위를 다시 볼지 가리는 땅 주인 · 지형 판 번호다.</summary>
@@ -137,7 +144,7 @@ public sealed class MonsterPatternActions
     public bool IsSnowballing => _snow != SnowPhase.None;
     /// <summary>박스 목표 돌진의 예고 · 돌진 · 멈춤 중인지 나타낸다.</summary>
     public bool IsBoxDashing => _boxDash != BoxDashPhase.None;
-    /// <summary>박스 목표 돌진을 할 차례인지 — 지난 돌진이 멈추고 돌진 사이 시간(쿨다운)이 지났다.</summary>
+    /// <summary>박스 목표 돌진을 할 차례인지 — 지난 돌진이 멈추고 (기절로 끝났으면 기절이 끝나고) 돌진 사이 시간(쿨다운)이 지났다.</summary>
     public bool IsBoxDashReady => Now >= _boxDashReadyAt;
     /// <summary>돌진 · 박스 목표 돌진 · 눈덩이 중이라 시간표 구간이 바뀌지 않고 유인을 맡지 않는지 나타낸다.</summary>
     public bool IsAtomic => IsDashing || IsSnowballing || IsBoxDashing;
@@ -185,9 +192,11 @@ public sealed class MonsterPatternActions
         _lastTickAt = 0f;
         _stepLeavesSnow = false;
         _dash = DashPhase.None;
+        _dashRecoveryAfterStun = false;
         _dashesInSegment = 0;
         _boxDash = BoxDashPhase.None;
         _boxDashReadyAt = 0f;
+        _boxDashCooldownAfterStun = false;
         _snow = SnowPhase.None;
         _isClone = false;
         _isSplitBody = false;
@@ -207,7 +216,65 @@ public sealed class MonsterPatternActions
         return deltaTime;
     }
 
-    /// <summary>시간표의 지금 구간을 따른다 — 구간이 바뀌었으면 막힘 재시도 · 돌진 회복 · 눈덩이 재시도 기다림을 지금으로 당기고, 구간의 돌진 수를 0부터 센다.</summary>
+    /// <summary>
+    /// 기절 상태를 반영한다 — 기절 중이면 진행 중인 돌진 · 박스 목표 돌진 (예고 · 돌진 · 멈춤) · 눈덩이 (예고 · 구르기)를 멈추고 (StopPatternsByStun),
+    /// 기절이 끝나면 멈춘 돌진의 회복 · 박스 목표 돌진의 쿨다운을 그때부터 센다 (박스 목표 돌진이 멈춤 중이었으면 멈춤과 기절이 모두 끝난 뒤부터). 몬스터의 패턴 갱신이 맨 앞에서 부른다. O(1)
+    /// </summary>
+    /// <param name="isStunned">몬스터에 기절 태그 (ECreatureTag.Stunned)가 붙어 있는지다.</param>
+    public void UpdateStun(bool isStunned)
+    {
+        if (isStunned)
+        {
+            StopPatternsByStun();
+            return;
+        }
+        if (_dashRecoveryAfterStun)
+        {
+            _dashRecoveryAfterStun = false;
+            _readyAt = Now + _dashRecoverySeconds;
+        }
+        if (_boxDashCooldownAfterStun)
+        {
+            _boxDashCooldownAfterStun = false;
+            _boxDashReadyAt = Mathf.Max(Now, _boxDashCooldownFrom) + _boxDashSettings.CooldownSeconds;
+        }
+    }
+
+    /// <summary>
+    /// 기절로 진행 중인 패턴을 멈춘다 — 돌진은 화살표를 숨기고 끝내 회복을 기절 뒤로 미루고, 박스 목표 돌진은 예고 표시를 숨기고 끝내 쿨다운을 기절 뒤로 미룬다 (멈춤 중이었으면 그 멈춤이 끝나기 전에는 세지 않는다).
+    /// 눈덩이는 예고 · 구르기 중이면 길을 지우고 끝낸다 — 막혀서 서 있는 눈덩이 기절 (SnowPhase.Stun)은 그대로 둔다. 진행 중인 한 칸은 끝까지 가며 도착해도 아무것도 하지 않는다.
+    /// </summary>
+    private void StopPatternsByStun()
+    {
+        if (_dash != DashPhase.None)
+        {
+            _presentation.HideArrows();
+            _dash = DashPhase.None;
+            _dashRecoveryAfterStun = true;
+            LogPatternStunned("돌진");
+        }
+        if (_boxDash != BoxDashPhase.None)
+        {
+            EndBoxDashByStun();
+            LogPatternStunned("박스 목표 돌진");
+        }
+        if (_snow == SnowPhase.Warning || _snow == SnowPhase.Travel)
+        {
+            ClearSnowPath();
+            _snow = SnowPhase.None;
+            LogPatternStunned("눈덩이");
+        }
+    }
+
+    /// <summary>편집기 로그 — 기절로 멈춘 패턴</summary>
+    /// <param name="pattern">멈춘 패턴의 이름이다.</param>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private void LogPatternStunned(string pattern)
+    {
+        LogPrinter.Log($"[패턴] {_owner.name} 기절 — 진행 중이던 {pattern} 멈춤 ({_stepper.CurrentCell})");
+    }
+
+    /// <summary>시간표의 지금 구간을 따른다 — 구간이 바뀌었으면 막힘 재시도 · 돌진 회복 (기절이 끝난 뒤 셀 회복 포함) · 눈덩이 재시도 기다림을 지금으로 당기고, 구간의 돌진 수를 0부터 센다.</summary>
     public void ApplySchedule()
     {
         MonsterPattern slot = _owner.PatternPlan.At(Now);
@@ -215,6 +282,7 @@ public sealed class MonsterPatternActions
             return;
         CurrentPattern = slot;
         _readyAt = Now;
+        _dashRecoveryAfterStun = false;
         _dashesInSegment = 0;
     }
 
@@ -539,7 +607,7 @@ public sealed class MonsterPatternActions
         LogDashBegin(reason, facingBefore);
     }
 
-    /// <summary>돌진 갱신 — 예고가 끝났으면 화살표를 숨기고 한 칸 출발한다. 행동 잠금 · 이동 중 · 예고 중이면 기다린다. 돌진 중이 아니면 참.</summary>
+    /// <summary>돌진 갱신 — 예고가 끝났으면 화살표를 숨기고 한 칸 출발한다. 행동 잠금 · 이동 중 · 예고 중이면 기다린다 (기절이면 그 전에 UpdateStun이 돌진을 멈춘다). 돌진 중이 아니면 참.</summary>
     public bool TickDash()
     {
         if (_dash != DashPhase.None && !_owner.HasActionLock && !_stepper.IsAwaitingArrival && Now >= _dashReadyAt)
@@ -568,7 +636,7 @@ public sealed class MonsterPatternActions
 
     /// <summary>
     /// 돌진 중 막혔다 (출발 실패 · 도착 없이 끝난 한 칸) — 방향을 바꾸지 않고 남은 칸과 상관없이 이번 돌진을 끝낸다.
-    /// 기절 등 행동 잠금 중이면 끝내지 않는다 — 잠금이 풀린 뒤 돌진 갱신(TickDash)이 가던 방향으로 다시 출발해 본다.
+    /// 스킬 · 강제 이동 등 행동 잠금 중이면 끝내지 않는다 — 잠금이 풀린 뒤 돌진 갱신(TickDash)이 가던 방향으로 다시 출발해 본다. 기절이면 그 전에 UpdateStun이 돌진을 멈춘다.
     /// </summary>
     private void StopBlockedDash()
     {
@@ -577,8 +645,11 @@ public sealed class MonsterPatternActions
         EndDash();
     }
 
+    /// <summary>돌진 한 칸 도착 — 칸을 다 갔으면 끝내고, 아니면 같은 프레임에 다음 칸을 정한다. 돌진 중이 아니면 (기절로 멈췄으면) 아무것도 하지 않는다.</summary>
     private void OnDashArrived()
     {
+        if (_dash != DashPhase.Travel)
+            return;
         if (--_dashRemaining == 0)
             EndDash();
         else
@@ -824,8 +895,11 @@ public sealed class MonsterPatternActions
             StopBoxDash(_boxDashSettings.StiffSeconds, "막힘");
     }
 
+    /// <summary>박스 목표 돌진 한 칸 도착 — 간 칸 수를 세고 같은 프레임에 다음 칸을 정한다. 돌진 중이 아니면 (기절로 끝났으면) 아무것도 하지 않는다.</summary>
     private void OnBoxDashArrived()
     {
+        if (_boxDash != BoxDashPhase.Travel)
+            return;
         _boxDashTraveled++;
         _owner.ContinueBehavior();
     }
@@ -841,7 +915,7 @@ public sealed class MonsterPatternActions
             _map.CapturePatternCell(_boxDashProbe[i]);
     }
 
-    /// <summary>돌진을 멈추고 seconds초 동안 서 있는다 — 끝나면 쿨다운을 센다 (TickBoxDash).</summary>
+    /// <summary>돌진을 멈추고 seconds초 동안 서 있는다 (경직 · 숨 고르기 · 기절 시간이 0인 부딪힘) — 끝나면 쿨다운을 센다 (TickBoxDash).</summary>
     private void StopBoxDash(float seconds, string reason)
     {
         CreatureMovement.CellEntering -= _boxDashEntered;
@@ -850,11 +924,33 @@ public sealed class MonsterPatternActions
         LogBoxDashStop(reason, seconds);
     }
 
-    /// <summary>바로 앞 박스 · 벽 · 맵 끝에 부딪혀 StunSeconds 동안 기절한다 — 부딪혔음을 맵에 알린다.</summary>
+    /// <summary>기절로 박스 목표 돌진을 끝낸다 — 칸 진입 구독을 풀고 예고 표시를 숨기며, 쿨다운은 기절이 끝난 뒤부터 센다 (UpdateStun, 멈춤 중이었으면 멈춤과 기절이 모두 끝난 뒤부터).</summary>
+    private void EndBoxDashByStun()
+    {
+        CreatureMovement.CellEntering -= _boxDashEntered;
+        HideBoxDashWarning();
+        _boxDashCooldownFrom = _boxDash == BoxDashPhase.Stop ? _boxDashPhaseEndsAt : Now;
+        _boxDash = BoxDashPhase.None;
+        _boxDashReadyAt = float.PositiveInfinity;
+        _boxDashCooldownAfterStun = true;
+    }
+
+    /// <summary>
+    /// 바로 앞 박스 · 벽 · 맵 끝에 부딪혔다 — 돌진을 끝내고 StunSeconds 동안 공 · 유인과 같은 기절 상태 (기절 태그)가 된다. 쿨다운은 기절이 끝난 뒤부터 센다.
+    /// 소리는 부딪힘 소리만 낸다 (공용 기절음은 내지 않는다). StunSeconds가 0이면 기절하지 않고 바로 쿨다운을 센다. 부딪혔음을 맵에 알린다.
+    /// </summary>
     /// <param name="reason">편집기 로그에 남길 부딪힌 것이다.</param>
     private void BumpBoxDash(string reason)
     {
-        StopBoxDash(_boxDashSettings.StunSeconds, reason);
+        float stunSeconds = _boxDashSettings.StunSeconds;
+        if (stunSeconds > 0f)
+        {
+            LogBoxDashStop(reason, stunSeconds);
+            EndBoxDashByStun();
+            Managers.Stage.Stun(_owner, stunSeconds, playSound: false);
+        }
+        else
+            StopBoxDash(0f, reason);
         _map.NotifyDashBumped(_owner, _stepper.CurrentCell);
         UISound.Play(reason == "박스" ? Sfx.DashCrash : Sfx.Hit); // 박스에 막힘 = 쾅, 벽 · 맵 끝 = 부딪힘
     }
@@ -976,8 +1072,11 @@ public sealed class MonsterPatternActions
             Stun();
     }
 
+    /// <summary>눈덩이 한 칸 도착 — 길이 남았으면 같은 프레임에 다음 칸을 정하고, 끝까지 갔으면 둘레 8칸을 몬스터 땅으로 만든다. 구르는 중이 아니면 (기절로 멈췄으면) 아무것도 하지 않는다.</summary>
     private void OnSnowArrived()
     {
+        if (_snow != SnowPhase.Travel)
+            return;
         if (++_snowIndex < _snowPath.Count)
         {
             _owner.ContinueBehavior();

@@ -280,7 +280,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
     }
 
     /// <summary>
-    /// 패턴 몬스터의 갱신 — 칸이 없으면 쉰다. 체크메이트를 다시 보고, 분열 상태가 아니면 맵 배치가 바뀐 탈출 기록을 비우며 (최근 순환을 남길지는 트리의 패턴 시간표 설정), 도착 없이 끝난 한 칸을 처리한다.
+    /// 패턴 몬스터의 갱신 — 칸이 없으면 쉰다. 기절 상태를 반영하고 (기절하면 진행 중인 돌진 · 박스 목표 돌진 · 눈덩이를 멈춘다), 체크메이트를 다시 보고, 분열 상태가 아니면 맵 배치가 바뀐 탈출 기록을 비우며 (최근 순환을 남길지는 트리의 패턴 시간표 설정), 도착 없이 끝난 한 칸을 처리한다.
     /// 유인 이동 중이면 트리 대신 유인 이동을 한다. 분열 · 돌진 · 눈덩이 중이 아니면 (한 칸을 기다리지 않을 때) 시간표의 지금 구간을 따르고 켜진 유인을 맡을지 본 뒤,
     /// 탈출 예고 시간을 줄이고 트리를 라운드 시계로 갱신한다.
     /// </summary>
@@ -290,6 +290,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
             return;
         MonsterPatternActions patterns = PatternActions;
         float deltaTime = patterns.BeginTick();
+        patterns.UpdateStun(HasTag(ECreatureTag.Stunned));
         patterns.UpdateCheckmate(CHECKMATE_POCKET_CELLS);
         if (!patterns.IsSplitForm && EscapeTracker.IsTraversalStale)
             EscapeTracker.Reset(keepRecentCycle: BehaviorPatternScheduleDecorator.KeepsRecentCycle(_behaviorTree));
@@ -318,7 +319,7 @@ public class MonsterBase : CombatCreature, IMovable, IBehaviorPatternAgent
 
     /// <summary>
     /// 스킬, 기절, 강제 이동 중에는 행동 트리가 새 행동을 시작하지 않는다.
-    /// 패턴 몬스터는 잠금을 패턴 동작이 처리해 실행기는 잠금을 보지 않는다 — 잠금 중에도 구간과 가지는 바뀌고, 새 한 칸만 출발하지 않으며, 진행 중인 한 칸은 끝까지 간다.
+    /// 패턴 몬스터는 잠금을 패턴 동작이 처리해 실행기는 잠금을 보지 않는다 — 기절하면 진행 중인 돌진 · 박스 목표 돌진 · 눈덩이를 멈추고 (MonsterPatternActions.UpdateStun), 잠금 중에도 구간과 가지는 바뀌고, 새 한 칸만 출발하지 않으며, 진행 중인 한 칸은 끝까지 간다.
     /// </summary>
     bool IBehaviorAgent.IsActionLocked => !UsesPatterns && HasActionLock;
 

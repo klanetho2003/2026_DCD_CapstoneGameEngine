@@ -17,9 +17,9 @@ public readonly struct MonsterBoxDashSettings
     public readonly float TelegraphSeconds;
     /// <summary>기본 칸 이동 속도에 곱할 돌진 속도 배율이다.</summary>
     public readonly float SpeedMultiplier;
-    /// <summary>돌진 사이 시간(초)이다 — 돌진이 멈춘 뒤(기절 · 경직 · 숨 고르기 포함) 이만큼 지나면 다음 돌진을 한다.</summary>
+    /// <summary>돌진 사이 시간(초)이다 — 돌진이 멈춘 뒤(경직 · 숨 고르기 포함, 기절로 끝났으면 기절이 끝난 뒤) 이만큼 지나면 다음 돌진을 한다.</summary>
     public readonly float CooldownSeconds;
-    /// <summary>바로 앞 박스 · 벽 · 맵 끝에 부딪혔을 때 기절하는 시간(초)이다.</summary>
+    /// <summary>바로 앞 박스 · 벽 · 맵 끝에 부딪혔을 때 기절하는 시간(초)이다 — 돌진을 끝내고 공 · 유인과 같은 기절 상태(기절 태그)가 되며, 0이면 기절하지 않는다.</summary>
     public readonly float StunSeconds;
     /// <summary>다른 몬스터 등에 막혔을 때 멈추는 시간(초)이다.</summary>
     public readonly float StiffSeconds;
