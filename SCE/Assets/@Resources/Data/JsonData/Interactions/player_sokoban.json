@@ -282,7 +282,7 @@
       ]
     },
     {
-      "id": "Ball_3_B",
+      "id": "Ball_3_C",
       "trigger": "Tick",
       "mode": "Latched",
       "maxActivations": 0,
@@ -291,7 +291,7 @@
         {
           "type": "StageRound",
           "stageId": 3,
-          "round": "B",
+          "round": "C",
           "allRounds": false
         }
       ],
@@ -301,8 +301,8 @@
           "startSeconds": 0.0,
           "positions": [
             {
-              "x": -2.5,
-              "y": -3.5,
+              "x": -6.5,
+              "y": -0.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
@@ -317,7 +317,7 @@
       ]
     },
     {
-      "id": "Ball_3_C",
+      "id": "Ball_3_B",
       "trigger": "Tick",
       "mode": "Latched",
       "maxActivations": 0,
@@ -326,7 +326,7 @@
         {
           "type": "StageRound",
           "stageId": 3,
-          "round": "C",
+          "round": "B",
           "allRounds": false
         }
       ],
