@@ -61,9 +61,11 @@
     "일정 시간마다 맵에 유성이 떨어져요.",
     "유성에 맞으면 잠시 기절해요."
    ],
-   "gif": "",
-   "frames": 0,
-   "durations_ms": []
+   "gif": "meteor",
+   "frames": 1,
+   "durations_ms": [
+    1000
+   ]
   },
   {
    "key": "yarn",
