@@ -185,8 +185,8 @@
             "shape": "Square"
           },
           "captureRange": {
-            "radius": 3,
-            "shape": "Square"
+            "radius": 2,
+            "shape": "Diamond"
           }
         }
       ]
