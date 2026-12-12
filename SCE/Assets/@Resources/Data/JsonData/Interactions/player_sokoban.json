@@ -317,6 +317,50 @@
       ]
     },
     {
+      "id": "Ball_3_C",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundBall",
+          "startSeconds": 0.0,
+          "positions": [
+            {
+              "x": -2.5,
+              "y": -3.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 4.0,
+                "everySeconds": 4.0
+              }
+            },
+            {
+              "x": 1.5,
+              "y": -3.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 4.0
+              }
+            }
+          ],
+          "speedMultiplier": 2.0,
+          "playerStunSeconds": 2.0,
+          "monsterStunSeconds": 7.0
+        }
+      ]
+    },
+    {
       "id": "Brush",
       "trigger": "Tick",
       "mode": "Latched",

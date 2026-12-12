@@ -45,6 +45,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9432519d41d80b84bb5062fd8318d175
+    m_Address: Monster_Plain
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d43c9d08363d4e5299b9eaf7d652e60f
     m_Address: Monster_Slime
     m_ReadOnly: 0

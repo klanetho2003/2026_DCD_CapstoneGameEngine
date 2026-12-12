@@ -319,6 +319,48 @@
           "rValue": -1.0
         }
       ]
+    },
+    {
+      "BehaviorTreeId": "Monster_Plain",
+      "hurtboxLayoutKey": "DEV_temp_hurtbox",
+      "SkillIDs": [],
+      "templateID": 400,
+      "creatureType": 1,
+      "prefabName": "Monster_Slime",
+      "InteractionSetId": null,
+      "StatDatas": [
+        {
+          "sType": 0,
+          "sValue": 100.0
+        },
+        {
+          "sType": 1,
+          "sValue": 10.0
+        },
+        {
+          "sType": 2,
+          "sValue": 888.0
+        },
+        {
+          "sType": 3,
+          "sValue": 0.0
+        },
+        {
+          "sType": 4,
+          "sValue": 6.0
+        },
+        {
+          "sType": 5,
+          "sValue": 0.2
+        }
+      ],
+      "StatResourceDatas": [
+        {
+          "sType": 0,
+          "rType": 0,
+          "rValue": -1.0
+        }
+      ]
     }
   ]
 }
