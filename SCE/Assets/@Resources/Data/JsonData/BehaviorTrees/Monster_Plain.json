@@ -1,0 +1,25 @@
+{
+  "id": "Monster_Plain",
+  "settings": {
+    "tickInterval": 0.1,
+    "nearDistance": 0.0,
+    "farIntervalMultiplier": 3.0,
+    "activationDistance": 0.0
+  },
+  "blackboard": [],
+  "root": {
+    "type": "Selector",
+    "children": [
+      {
+        "type": "TilePatrolStep",
+        "trackLoops": false,
+        "decorators": [],
+        "services": [],
+        "id": "TilePatrolStep1"
+      }
+    ],
+    "decorators": [],
+    "services": [],
+    "id": "Selector1"
+  }
+}

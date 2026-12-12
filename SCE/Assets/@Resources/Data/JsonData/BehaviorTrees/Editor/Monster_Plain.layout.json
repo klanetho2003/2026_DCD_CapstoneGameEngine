@@ -1,0 +1,20 @@
+{
+  "rootCard": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "cards": [
+    {
+      "id": "Selector1",
+      "x": 0.0,
+      "y": 129.6
+    },
+    {
+      "id": "TilePatrolStep1",
+      "x": 0.0,
+      "y": 284.800018
+    }
+  ],
+  "memos": [],
+  "loose": []
+}

@@ -59,3 +59,11 @@ templateID,creatureType,prefabName,InteractionSetId,StatDatas.sType,StatDatas.sV
 ,,,,MoveSpeed,6,,,,,,
 ,,,,CritRate,0.2,,,,,,
 ,,,,CritDamage,1.5,,,,,,
+,,,,,,,,,,,
+,,,,,,,,,,,
+400,Monster,Monster_Slime,,MaxHp,100,MaxHp,CurrentHp,-1,DEV_temp_hurtbox,,Monster_Plain
+,,,,MaxMp,10,,,,,,
+,,,,Atk,888,,,,,,
+,,,,Def,0,,,,,,
+,,,,MoveSpeed,6,,,,,,
+,,,,CritRate,0.2,,,,,,
