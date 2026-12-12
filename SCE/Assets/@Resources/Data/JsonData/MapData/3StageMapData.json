@@ -55,15 +55,15 @@
             [
               {
                 "ObjectType": "Monster",
-                "DataId": 300,
+                "DataId": 301,
                 "CellX": 7,
-                "CellY": 11
+                "CellY": 7
               },
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
-                "CellX": 11,
-                "CellY": 15
+                "DataId": 301,
+                "CellX": 7,
+                "CellY": 16
               }
             ],
             []
@@ -89,10 +89,10 @@
             "ObjectType": "Villager",
             "DataId": 10,
             "Cell": {
-              "x": 11,
-              "y": 10,
-              "magnitude": 14.8660688,
-              "sqrMagnitude": 221
+              "x": 10,
+              "y": 12,
+              "magnitude": 15.6205,
+              "sqrMagnitude": 244
             }
           },
           "AlwaysSpawn": []
@@ -103,19 +103,19 @@
             [
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
+                "DataId": 301,
                 "CellX": 12,
                 "CellY": 5
               },
               {
                 "ObjectType": "Monster",
-                "DataId": 300,
+                "DataId": 301,
                 "CellX": 9,
                 "CellY": 11
               },
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
+                "DataId": 301,
                 "CellX": 8,
                 "CellY": 15
               }
@@ -160,7 +160,7 @@
             {
               "ObjectType": "NPC",
               "DataId": 5002,
-              "CellX": 6,
+              "CellX": 3,
               "CellY": 11
             },
             {
@@ -183,19 +183,19 @@
             [
               {
                 "ObjectType": "Monster",
-                "DataId": 300,
+                "DataId": 301,
                 "CellX": 15,
                 "CellY": 3
               },
               {
                 "ObjectType": "Monster",
-                "DataId": 200,
+                "DataId": 301,
                 "CellX": 6,
                 "CellY": 10
               },
               {
                 "ObjectType": "Monster",
-                "DataId": 300,
+                "DataId": 301,
                 "CellX": 14,
                 "CellY": 13
               }

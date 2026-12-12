@@ -110,6 +110,10 @@
                       {
                         "slot": "A",
                         "seconds": 6.0
+                      },
+                      {
+                        "slot": "B",
+                        "seconds": 6.0
                       }
                     ]
                   },
@@ -119,10 +123,14 @@
                     "segments": [
                       {
                         "slot": "Basic",
-                        "seconds": 6.0
+                        "seconds": 5.0
                       },
                       {
                         "slot": "A",
+                        "seconds": 6.0
+                      },
+                      {
+                        "slot": "B",
                         "seconds": 6.0
                       }
                     ]

@@ -339,6 +339,278 @@
           "speedMultiplier": 2.0
         }
       ]
+    },
+    {
+      "id": "Meteor_2_A",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "A",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundMeteorShower",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 8.0
+          },
+          "randomPositions": true,
+          "count": 5,
+          "positions": [
+            {
+              "x": -2.5,
+              "y": -4.5
+            },
+            {
+              "x": -1.5,
+              "y": 0.5
+            },
+            {
+              "x": 2.5,
+              "y": 1.5
+            },
+            {
+              "x": 4.5,
+              "y": -1.5
+            },
+            {
+              "x": 2.5,
+              "y": -0.5
+            },
+            {
+              "x": 0.5,
+              "y": -1.5
+            },
+            {
+              "x": -0.5,
+              "y": -3.5
+            },
+            {
+              "x": 0.5,
+              "y": -5.5
+            },
+            {
+              "x": -3.5,
+              "y": -1.5
+            },
+            {
+              "x": -3.5,
+              "y": 1.5
+            },
+            {
+              "x": 0.5,
+              "y": 1.5
+            },
+            {
+              "x": -0.5,
+              "y": 2.5
+            },
+            {
+              "x": 4.5,
+              "y": 0.5
+            },
+            {
+              "x": 2.5,
+              "y": -3.5
+            },
+            {
+              "x": 5.5,
+              "y": -3.5
+            },
+            {
+              "x": -4.5,
+              "y": -3.5
+            },
+            {
+              "x": -1.5,
+              "y": -1.5
+            },
+            {
+              "x": -1.5,
+              "y": -6.5
+            },
+            {
+              "x": 3.5,
+              "y": -5.5
+            }
+          ],
+          "warningSeconds": 1.0,
+          "impactRange": {
+            "radius": 1,
+            "shape": "Square"
+          },
+          "stunSeconds": 1.5
+        }
+      ]
+    },
+    {
+      "id": "SpeedUp_2_A",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "A",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundSpeedUp",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 5.0
+          },
+          "spawnRange": {
+            "radius": 2,
+            "shape": "Square"
+          },
+          "durationSeconds": 5.0,
+          "maxSpeedWeightBonus": 0.5
+        }
+      ]
+    },
+    {
+      "id": "Meteor_2_C",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundMeteorShower",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 8.0
+          },
+          "randomPositions": true,
+          "count": 2,
+          "positions": [],
+          "warningSeconds": 2.0,
+          "impactRange": {
+            "radius": 1,
+            "shape": "Square"
+          },
+          "stunSeconds": 3.0
+        }
+      ]
+    },
+    {
+      "id": "SpeedUp_2_C",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundSpeedUp",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 8.0
+          },
+          "spawnRange": {
+            "radius": 2,
+            "shape": "Square"
+          },
+          "durationSeconds": 5.0,
+          "maxSpeedWeightBonus": 0.5
+        }
+      ]
+    },
+    {
+      "id": "Meteor_2_B",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundMeteorShower",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 8.0
+          },
+          "randomPositions": true,
+          "count": 2,
+          "positions": [],
+          "warningSeconds": 2.0,
+          "impactRange": {
+            "radius": 1,
+            "shape": "Square"
+          },
+          "stunSeconds": 3.0
+        }
+      ]
+    },
+    {
+      "id": "SpeedUp_2_B",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundSpeedUp",
+          "period": {
+            "type": "Seconds",
+            "firstSeconds": 5.0,
+            "everySeconds": 8.0
+          },
+          "spawnRange": {
+            "radius": 2,
+            "shape": "Square"
+          },
+          "durationSeconds": 5.0,
+          "maxSpeedWeightBonus": 0.5
+        }
+      ]
     }
   ]
 }
