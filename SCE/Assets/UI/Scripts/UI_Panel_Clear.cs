@@ -3,7 +3,7 @@ using UnityEngine;
 using static Define;
 
 /// <summary>
-/// CLEAR! (Popup). 아무 키나 클릭 → 닫히고 콜백.
+/// 스테이지 결과 (Popup): 목표 달성 = CLEAR! + 깃발, 미달 = FAILED (깃발 없음). 아무 키나 클릭 → 닫히고 콜백.
 ///   Managers.UI.ShowPopupUI&lt;UI_Panel_Clear&gt;().SetInfo(tiles, target, cleared, onConfirmed);
 ///   Stage 목표 달성이면 Img_Clear, 미달이면 Img_Fail 을 켠다 (미달은 클리어가 아니라 다음 Stage 가 열리지 않는다).
 /// </summary>
@@ -18,7 +18,8 @@ public class UI_Panel_Clear : UI_Popup
     private PixelDigits _result;
     private PixelDigits _resultTotal;
     private GameObject _clearImage; // Img_Clear — Stage 목표 달성
-    private GameObject _failImage;  // Img_Fail — Stage 목표 미달
+    private GameObject _failImage;  // Img_Fail — Stage 목표 미달 (FAILED 글자)
+    private GameObject _flag;       // Img_Flag — 클리어했을 때만 행성에 꽂힌다
 
     [Tooltip("깃발 아래 큰 행성: planet_*_big (수성, 금성, 지구, 화성, 목성, 토성 = StageCatalog 순서)")]
     [SerializeField] private Sprite[] _planetSprites;
@@ -36,6 +37,7 @@ public class UI_Panel_Clear : UI_Popup
         _failImage = UIPanelInput.FindDeep(gameObject, "Img_Fail");
         if (_clearImage == null) LogPrinter.LogWarning("[UI_Panel_Clear] Img_Clear 없음");
         if (_failImage == null) LogPrinter.LogWarning("[UI_Panel_Clear] Img_Fail 없음");
+        _flag = UIPanelInput.FindDeep(gameObject, "Img_Flag");
 
         // 프리팹 이름: Row_Result / Txt_Got (얻은 타일 수), Txt_Goal ("/목표")
         GameObject go;
@@ -58,10 +60,11 @@ public class UI_Panel_Clear : UI_Popup
         if (_clearImage != null) _clearImage.SetActive(cleared);
         if (_failImage != null) _failImage.SetActive(!cleared);
 
-        if (cleared)
-            UISound.Play(Sfx.ClearJingle);
+        if (_flag != null) _flag.SetActive(cleared); // 실패하면 깃발 없음
 
-        // 깃발 꽂힌 행성 = 방금 클리어한 Stage 의 행성
+        UISound.Play(cleared ? Sfx.ClearJingle : Sfx.Died);
+
+        // 아래 행성 = 방금 플레이한 Stage 의 행성 (클리어면 깃발이 꽂힌다)
         StagePlanet.Apply(_planet, _planetSprites, StagePlanet.Current(), "CLEAR 행성");
 
         if (_result != null) _result.Text = tiles.ToString();

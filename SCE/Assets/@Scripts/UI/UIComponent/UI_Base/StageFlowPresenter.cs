@@ -18,7 +18,7 @@ using static Define;
 ///   Playing     : UI_Panel_HUD + 라운드 시작 연출. 그동안 timeScale 0 (타이머 정지)
 ///                 라운드 1 = UI_Panel_StageStart(VS) → UI_Panel_Countdown, 라운드 2·3 = UI_Panel_Countdown 만
 ///   RoundResult : UI_Panel_RoundResult (TIME UP → 이번 라운드 점령·누적·남은 목표) → 다음 라운드. 그동안 timeScale 0
-///   StageResult : 시간 종료 = 마지막 라운드 UI_Panel_RoundResult → UI_Panel_Clear (Stage 목표 달성 Img_Clear / 미달 Img_Fail) / 사망 UI_Panel_YouDied (다시 도전 = 같은 Stage 재진입)
+///   StageResult : 시간 종료 = 마지막 라운드 UI_Panel_RoundResult → UI_Panel_Clear (Stage 목표 달성 Img_Clear / 미달 Img_Fail) / 사망 = 바로 UI_Panel_Clear 실패 모습 (FAILED). YOU DIED 화면은 쓰지 않는다
 ///   일시정지 "스테이지 선택" : GameScene 다시 로드 → Stage 선택으로
 /// </summary>
 public sealed class StageFlowPresenter
@@ -32,8 +32,7 @@ public sealed class StageFlowPresenter
     private UI_Panel_HUD _hud;
     private UI_Panel_RoundResult _roundResultPopup; // 지금 떠 있는 라운드 결과 (TIME UP)
     private UI_Panel_Clear _clearPopup;     // 지금 떠 있는 CLEAR
-    private UI_Panel_YouDied _diedPopup;    // 지금 떠 있는 YOU DIED
-    private StageInfoData _retryInfo;       // "다시 도전" 으로 다시 들어갈 Stage
+    private StageInfoData _retryInfo;       // "스테이지 재시작" 으로 다시 들어갈 Stage
     private bool _isBound;
 
     public StageFlowPresenter()
@@ -100,7 +99,6 @@ public sealed class StageFlowPresenter
         _hud = null;
         _roundResultPopup = null;
         _clearPopup = null;
-        _diedPopup = null;
         _retryInfo = null;
         _launchPlanet = -1;
     }
@@ -132,11 +130,6 @@ public sealed class StageFlowPresenter
                 {
                     _clearPopup.Dismiss();
                     _clearPopup = null;
-                }
-                if (_diedPopup != null)
-                {
-                    _diedPopup.Dismiss();
-                    _diedPopup = null;
                 }
                 SetHudVisible(false);
                 break;
@@ -202,9 +195,10 @@ public sealed class StageFlowPresenter
                 }
                 else
                 {
-                    UI_Panel_YouDied popup = Managers.UI.ShowPopupUI<UI_Panel_YouDied>();
-                    popup.SetInfo(OnRetry, _onResultConfirmed);
-                    _diedPopup = popup;
+                    // 사망: 라운드 결과 없이 바로 FAILED (YOU DIED 대신 목표 미달과 같은 화면으로 통일)
+                    UI_Panel_Clear popup = Managers.UI.ShowPopupUI<UI_Panel_Clear>();
+                    popup.SetInfo(Managers.Stage.TotalPlayerTiles, Managers.Stage.GoalTiles, false, _onResultConfirmed);
+                    _clearPopup = popup;
                 }
                 break;
         }
@@ -341,12 +335,6 @@ public sealed class StageFlowPresenter
         Managers.Stage.RequestProceed();
     }
 
-    /// <summary>YOU DIED "다시 도전하기" — Stage 선택으로 나간 뒤 같은 Stage 로 바로 재진입.</summary>
-    private void OnRetry()
-    {
-        _retryInfo = Managers.Stage.CurrentStageInfo;
-        Managers.Stage.RequestProceed();
-    }
 
     /// <summary>일시정지 "스테이지 선택" — 진행 중인 판을 버리고 GameScene 을 다시 연다 (들어오면 Stage 선택부터).</summary>
     private void OnPausedStageSelect()

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static Define;
 
@@ -54,10 +55,12 @@ public class UI_ItemBook : MonoBehaviour
     private const string SEEN_KEY = "ItemBook.Seen.";
     private const float NEW_FRAME_SEC = 0.4f;
     private const float UNSELECTED_ALPHA = 0.45f;
+    private const float HOVER_CORNER_ALPHA = 0.5f; // 마우스를 올린 줄: 아이콘은 밝게, 모서리 표시는 반투명 (고른 줄과 구분)
 
     private readonly List<int> _list = new List<int>(); // 지금 보이는 목록 (_entries 번호)
     private int _sel;
     private int _top;
+    private int _hoverRow = -1; // 마우스가 올라간 줄 (화면 줄 번호 0~4), 없으면 -1
     private int _gifFrame;
     private float _gifTime;
 
@@ -79,9 +82,46 @@ public class UI_ItemBook : MonoBehaviour
         for (int r = 0; r < _rowButtons.Length; r++)
         {
             int row = r;
-            if (_rowButtons[r] != null)
-                _rowButtons[r].onClick.AddListener(() => OnClickRow(row));
+            if (_rowButtons[r] == null)
+                continue;
+            _rowButtons[r].onClick.AddListener(() => OnClickRow(row));
+
+            // 마우스를 올리면 그 줄이 밝아진다 (누를 수 있다는 표시)
+            var trigger = _rowButtons[r].gameObject.GetComponent<EventTrigger>();
+            if (trigger == null)
+                trigger = _rowButtons[r].gameObject.AddComponent<EventTrigger>();
+            AddTrigger(trigger, EventTriggerType.PointerEnter, () => SetHover(row));
+            AddTrigger(trigger, EventTriggerType.PointerExit, () => { if (_hoverRow == row) SetHover(-1); });
         }
+    }
+
+    private static void AddTrigger(EventTrigger trigger, EventTriggerType type, Action action)
+    {
+        var entry = new EventTrigger.Entry { eventID = type };
+        entry.callback.AddListener(_ => action());
+        trigger.triggers.Add(entry);
+    }
+
+    private void SetHover(int row)
+    {
+        if (row == _hoverRow)
+            return;
+        _hoverRow = row;
+        if (row >= 0 && _top + row != _sel && _top + row < _list.Count)
+            UISound.Play(Sfx.UiHover);
+        Refresh();
+    }
+
+    /// <summary>에디터 캡처용: 마우스를 올린 모습</summary>
+    public void PreviewHover(int row)
+    {
+        _hoverRow = row;
+        Refresh();
+    }
+
+    private void OnDisable()
+    {
+        _hoverRow = -1;
     }
 
     /// <summary>열린 스테이지 수만큼 목록을 채우고 연다. 첫 NEW 줄을 골라 둔다 (없으면 첫 줄).</summary>
@@ -256,9 +296,11 @@ public class UI_ItemBook : MonoBehaviour
 
             Entry e = _entries[_list[index]];
             bool selected = index == _sel;
-            float alpha = selected ? 1f : UNSELECTED_ALPHA;
+            bool hovered = r == _hoverRow && selected == false;
+            float alpha = selected || hovered ? 1f : UNSELECTED_ALPHA;
 
-            _rowSelected[r].enabled = selected;
+            _rowSelected[r].enabled = selected || hovered;
+            _rowSelected[r].color = new Color(1f, 1f, 1f, selected ? 1f : HOVER_CORNER_ALPHA);
             _rowIcons[r].sprite = e.icon;
             _rowIcons[r].SetNativeSize();
             _rowIcons[r].color = new Color(1f, 1f, 1f, alpha);

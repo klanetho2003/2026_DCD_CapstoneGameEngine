@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 라운드 결과 (Popup, 닫으면 꺼 두고 재사용된다). 라운드가 끝나면 TIME UP → 결과 연출 → 아무 키 / 몇 초 뒤 닫히고 콜백.
+/// 라운드 결과 (Popup, 닫으면 꺼 두고 재사용된다). 라운드가 끝나면 TIME UP → 결과 연출 → 아무 키를 누르면 닫히고 콜백.
 ///   Managers.UI.ShowPopupUI&lt;UI_Panel_RoundResult&gt;().SetInfo(roundIndex, roundTiles, totalBefore, goal, onFinished);
 ///
 /// 화면 (판·띠 없이 화면 전체만 어둡게):
@@ -17,8 +17,8 @@ using UnityEngine.UI;
 public class UI_Panel_RoundResult : UI_Popup
 {
     [SerializeField] private float _timeUpSeconds = 0.8f;
-    [Tooltip("연출이 끝난 뒤 입력이 없으면 이 시간 뒤에 넘어간다")]
-    [SerializeField] private float _holdSeconds = 3f;
+    [Tooltip("결과를 보여 준 뒤 저절로 넘어가기까지 (초). 0 이하 = 아무 키를 누를 때까지 기다림 (화면에 PRESS ANY KEY)")]
+    [SerializeField] private float _holdSeconds = 0f;
     [Tooltip("text_round_num_1, 2, 3 순서 (ERound A, B, C)")]
     [SerializeField] private Sprite[] _roundNumSprites;
 
@@ -119,9 +119,9 @@ public class UI_Panel_RoundResult : UI_Popup
         ShowState(ANIM_END);
         yield return null; // 끝내려고 누른 키가 아래에서 한 번 더 읽히지 않게
 
-        // 3) 기다리기 — 아무 키 또는 시간이 지나면 닫는다
+        // 3) 기다리기 — 아무 키를 누르면 닫는다 (_holdSeconds 가 0 보다 크면 그 시간이 지나도 닫는다)
         float wait = 0f;
-        while (wait < _holdSeconds && UIPanelInput.AnyKeyPressed() == false)
+        while ((_holdSeconds <= 0f || wait < _holdSeconds) && UIPanelInput.AnyKeyPressed() == false)
         {
             yield return null;
             wait += Time.unscaledDeltaTime;

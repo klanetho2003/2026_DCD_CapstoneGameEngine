@@ -116,16 +116,17 @@ public class UI_Panel_HUD : UI_Scene
 
         SetTime(Mathf.CeilToInt(Managers.Stage.RoundRemainingSeconds));
 
-        // 왼쪽 아래 발판 수: 이번 라운드에 플레이어가 가진 타일 수 (밟을 때마다 올라가고, 뺏기면 내려간다)
+        // 왼쪽 아래 발판 수: 이전 라운드 합계 + 이번 라운드에 가진 타일 수 (밟을 때마다 올라가고, 뺏기면 내려간다)
         if (Managers.Map != null)
         {
             int tiles = Managers.Map.PlayerTerritoryCount;
             int monsterTiles = Managers.Map.MonsterTerritoryCount;
             // 타일을 새로 칠했을 때만 소리 (라운드 시작 연출 중 = timeScale 0 에 칠해지는 시작 칸은 조용히)
-            bool gained = tiles > _lastTiles && _lastTiles != int.MinValue && Time.timeScale > 0f;
+            int shown = Managers.Stage.TotalPlayerTiles + tiles;
+            bool gained = shown > _lastTiles && _lastTiles != int.MinValue && Time.timeScale > 0f;
             // 같은 순간 몬스터 칸이 줄었으면 몬스터 칸을 뺏은 것 = 탈환
             bool reclaimed = gained && _lastMonsterTiles != int.MinValue && monsterTiles < _lastMonsterTiles;
-            SetTileCount(tiles);
+            SetTileCount(shown); // 우세 판정은 이번 라운드 tiles 로
             _lastMonsterTiles = monsterTiles;
             if (reclaimed)
                 PlayReclaim();
@@ -182,7 +183,7 @@ public class UI_Panel_HUD : UI_Scene
     public void SetStage(Data.StageInfoData info, ERound round)
     {
         Init();
-        SetTileCount(0); // 새 라운드는 0 부터
+        SetTileCount(Managers.Stage.TotalPlayerTiles); // 이전 라운드까지 먹은 수부터 이어서 센다
         ResetRoundSounds();
         UIMusic.Play(Bgm.InGame); // 인게임 배경음악 (라운드가 바뀌어도 이어서 재생)
         SetGoalTiles(Managers.Stage.GoalTiles); // 이 Stage의 목표 — 라운드 정보창 숫자와 "/목표"를 함께 맞춘다
@@ -205,8 +206,7 @@ public class UI_Panel_HUD : UI_Scene
     }
 
     /// <summary>
-    /// "/목표" = 라운드 목표 (매 라운드 같다). 라운드마다 왼쪽 숫자는 0 부터 센다.
-    /// 누적 합계는 여기 쓰지 않는다 — 마지막 CLEAR 화면에만.
+    /// "/목표" = Stage 목표 (세 라운드 합계). 왼쪽 숫자는 이전 라운드 합계 + 이번 라운드로 이어서 센다.
     /// </summary>
     private void RefreshRoundGoal()
     {

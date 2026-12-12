@@ -72,6 +72,7 @@ public class UI_Panel_PlanetSelect : UI_Scene
     private readonly bool[] _unlocked = new bool[Planets.Length];
     private readonly Dictionary<RectTransform, Coroutine> _hovers = new Dictionary<RectTransform, Coroutine>();
     private readonly GameObject[] _locks = new GameObject[Planets.Length];
+    private UI_ItemBook _itemBook; // 아이템 도감 팝업 (Panel_ItemBook) — 착륙 위 Btn_ItemBook 으로 연다
     private Action<StageInfoData> _onSelected;
     private Action _onBack;
     private int _selected = -1;
@@ -85,6 +86,17 @@ public class UI_Panel_PlanetSelect : UI_Scene
 
         GameObject land = GetObject(GameObjects.Btn_Land);
         if (land != null) BindEvent(land, (evt) => OnClickLand());
+
+        // 아이템 도감: 버튼(Btn_ItemBook)과 팝업(Panel_ItemBook)은 ItemBookBuilder 가 넣는다. 없으면 건너뛴다
+        _itemBook = GetComponentInChildren<UI_ItemBook>(true);
+        GameObject itemBookButton = UIPanelInput.FindDeep(gameObject, "Btn_ItemBook");
+        if (_itemBook != null && itemBookButton != null)
+        {
+            _itemBook.BindButton(itemBookButton, land);
+            BindEvent(itemBookButton, (evt) => OpenItemBook());
+            BindEvent(itemBookButton, (evt) => UISound.Play(Sfx.UiHover), UIEvent.PointerEnter);
+            _itemBook.Closed += RefreshItemBook;
+        }
 
         GameObject back = GetObject(GameObjects.Btn_Back);
         if (back != null) BindEvent(back, (evt) => { UISound.Play(Sfx.UiBack); _onBack?.Invoke(); });
@@ -166,6 +178,7 @@ public class UI_Panel_PlanetSelect : UI_Scene
 
         RefreshPlanets();
         Select(DEFAULT_PLANET);
+        RefreshItemBook();
     }
 
     public void Show()
@@ -173,6 +186,8 @@ public class UI_Panel_PlanetSelect : UI_Scene
         gameObject.SetActive(true);
         RefreshPlanets(); // 클리어하고 돌아오면 다음 행성이 열려 있어야 한다
         Select(DEFAULT_PLANET);
+        if (_itemBook != null) _itemBook.gameObject.SetActive(false); // 화면을 다시 열면 도감은 닫힌 채로
+        RefreshItemBook(); // 새 행성이 열렸으면 도감 버튼에 NEW
         UIMusic.Play(Bgm.PlanetSelect); // 행성 선택 배경음악 = 지금은 타이틀 곡 (타이틀에서 오면 끊기지 않고 이어짐, 인게임에서 오면 타이틀 곡으로 크로스페이드)
     }
 
@@ -222,6 +237,32 @@ public class UI_Panel_PlanetSelect : UI_Scene
                 image.sprite = sprites[i];
         }
     }
+
+    #region 아이템 도감
+    /// <summary>열린 행성(스테이지) 수 = 도감에 보이는 스테이지 수</summary>
+    private int UnlockedCount()
+    {
+        int count = 0;
+        for (int i = 0; i < Planets.Length; i++)
+            if (IsUnlocked(i)) count++;
+        return count;
+    }
+
+    private void OpenItemBook()
+    {
+        if (_itemBook == null || _itemBook.IsOpen || _launchRoot != null)
+            return;
+        UISound.Play(Sfx.UiSelect);
+        _itemBook.Open(UnlockedCount());
+    }
+
+    /// <summary>도감 버튼: 안 본 아이템이 있으면 착륙처럼 밝게 + NEW, 다 읽으면 어둡게</summary>
+    private void RefreshItemBook()
+    {
+        if (_itemBook != null)
+            _itemBook.RefreshButton(UnlockedCount());
+    }
+    #endregion
 
     #region 열린 행성 호버 — 살짝 커진다
     private void SetHover(int index, bool hover)
@@ -332,6 +373,9 @@ public class UI_Panel_PlanetSelect : UI_Scene
     private void Update()
     {
         if (_init == false || _launchRoot != null) // 발사 연출 중에는 받지 않는다
+            return;
+
+        if (_itemBook != null && _itemBook.IsOpen) // 도감이 열려 있으면 ESC·방향키는 도감이 쓴다
             return;
 
         if (Managers.UI.GetPopupCount() == 0 && UIPanelInput.ConsumeEsc())

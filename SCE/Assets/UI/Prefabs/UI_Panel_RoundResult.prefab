@@ -116,7 +116,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UI_Panel_RoundResult
   _timeUpSeconds: 0.8
-  _holdSeconds: 3
+  _holdSeconds: 0
   _roundNumSprites:
   - {fileID: 21300000, guid: d1ff9ab93ed67c949aac3a452e068e99, type: 3}
   - {fileID: 21300000, guid: 04445df2056cf3d47a65691c32ede070, type: 3}

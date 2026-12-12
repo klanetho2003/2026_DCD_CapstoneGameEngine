@@ -55,17 +55,36 @@ public static class ItemBookBuilder
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 return;
-            bool rebuild = File.Exists(RebuildRequest);
-            if (rebuild)
-                File.Delete(RebuildRequest);
-            if (rebuild || NeedsBuild())
+            if (NeedsBuild())
                 Build();
-            if (File.Exists(CaptureRequest))
-            {
-                File.Delete(CaptureRequest);
-                Capture();
-            }
+            HandleRequests();
         };
+        // 스크립트를 다시 불러오지 않아도 (그림만 바뀐 경우 등) 요청 파일을 1초마다 확인한다
+        EditorApplication.update += () =>
+        {
+            if (EditorApplication.timeSinceStartup < s_nextPoll)
+                return;
+            s_nextPoll = EditorApplication.timeSinceStartup + 1.0;
+            HandleRequests();
+        };
+    }
+
+    static double s_nextPoll;
+
+    static void HandleRequests()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
+            return;
+        if (File.Exists(RebuildRequest))
+        {
+            File.Delete(RebuildRequest);
+            Build();
+        }
+        if (File.Exists(CaptureRequest))
+        {
+            File.Delete(CaptureRequest);
+            Capture();
+        }
     }
 
     static bool NeedsBuild()
@@ -333,6 +352,9 @@ public static class ItemBookBuilder
             RenderTo(cam, target, inst, CaptureDir + "/itembook_unlock2.png");
             book.PreviewSelect(6);
             RenderTo(cam, target, inst, CaptureDir + "/itembook_unlock2_brush.png");
+            book.PreviewHover(1); // 털실 줄에 마우스
+            RenderTo(cam, target, inst, CaptureDir + "/itembook_hover.png");
+            book.PreviewHover(-1);
             book.Open(1);
             book.PreviewSelect(2);
             RenderTo(cam, target, inst, CaptureDir + "/itembook_unlock1_meteor.png");
