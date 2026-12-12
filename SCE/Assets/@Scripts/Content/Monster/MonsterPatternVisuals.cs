@@ -2,14 +2,14 @@ using UnityEngine;
 
 internal enum MonsterPatternMark
 {
-    Arrow, Snow, Snowball, Yarn, MeteorTile, Meteor, SpeedItem, Ball
+    Arrow, Snow, Snowball, Yarn, MeteorTile, Meteor, SpeedItem
 }
 
-/// <summary>패턴 테스트의 방향, 눈, 눈덩이와 라운드 기믹 (털실 · 유성 · 가속 아이템 · 공)을 그리는 공유 스프라이트다.</summary>
+/// <summary>패턴 테스트의 방향, 눈, 눈덩이와 라운드 기믹 (털실 · 유성 · 가속 아이템)을 그리는 공유 스프라이트다.</summary>
 internal static class MonsterPatternVisuals
 {
     private const int Size = 16;
-    private static readonly Sprite[] Sprites = new Sprite[(int)MonsterPatternMark.Ball + 1];
+    private static readonly Sprite[] Sprites = new Sprite[(int)MonsterPatternMark.SpeedItem + 1];
     private static readonly string[] YarnPixels =
     {
         "................",
@@ -48,27 +48,6 @@ internal static class MonsterPatternVisuals
         ".....dyd........",
         "....dyd.........",
         ".....d..........",
-    };
-
-    /// <summary>공 — 축구공 (d 테두리 · w 흰 면 · h 밝은 빛 · g 그늘 · p 검은 무늬)</summary>
-    private static readonly string[] BallPixels =
-    {
-        "................",
-        "................",
-        ".....dddddd.....",
-        "....dhwppwwd....",
-        "...dhwppppwwd...",
-        "..dpwwwppwwwpd..",
-        "..dppwwwwwwppd..",
-        "..dpwwwppwwwgd..",
-        "..dwwwppppwwgd..",
-        "..dwwwppppwggd..",
-        "..dpwwwppwwgpd..",
-        "...dpwwwwwgpd...",
-        "....dwwppggd....",
-        ".....dddddd.....",
-        "................",
-        "................",
     };
 
     public static SpriteRenderer Create(Transform parent, MonsterPatternMark mark, int sortingOrder)
@@ -127,18 +106,6 @@ internal static class MonsterPatternVisuals
                 'd' => new Color32(74, 44, 0, 255),
                 'y' => new Color32(255, 204, 51, 255),
                 'h' => new Color32(255, 246, 179, 255),
-                _ => default,
-            };
-        }
-        if (mark == MonsterPatternMark.Ball)
-        {
-            return BallPixels[Size - 1 - y][x] switch
-            {
-                'd' => new Color32(38, 40, 52, 255),
-                'w' => new Color32(240, 240, 232, 255),
-                'h' => new Color32(255, 255, 255, 255),
-                'g' => new Color32(186, 192, 208, 255),
-                'p' => new Color32(52, 54, 66, 255),
                 _ => default,
             };
         }

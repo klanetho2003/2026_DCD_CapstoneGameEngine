@@ -15,6 +15,12 @@ MonoBehaviour:
   m_GroupName: Prefabs
   m_GUID: 021cc079675666f4da08fac5dfdbc01b
   m_SerializeEntries:
+  - m_GUID: 03b428c109e3a79c1d7c89cadfdacbf0
+    m_Address: BallTray
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1e46d4200815451184d0510f48fed811
     m_Address: BrushTrail
     m_ReadOnly: 0
@@ -107,6 +113,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: babf54d8f0895be4ba242e9519986ff9
     m_Address: 4StageMap
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4cfdfffcf5d60bfdda4f0b59e03646f
+    m_Address: BallItem
     m_ReadOnly: 0
     m_SerializedLabels:
     - PreLoad

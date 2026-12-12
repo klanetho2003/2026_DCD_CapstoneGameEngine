@@ -11,6 +11,8 @@ internal sealed class MonsterPatternPresentation
     /// <summary>예고 범위 칸의 색이다 (돌진 화살표와 같은 주황).</summary>
     private static readonly Color DashRangeTint = new Color(1f, 0.42f, 0.23f, 0.75f);
     private SpriteRenderer _snowball;
+    /// <summary>눈덩이 표시에 구르는 방향의 프레임을 넣는 몬스터의 컴포넌트이며 없으면 원래 눈덩이 그림만 보인다.</summary>
+    private MonsterRollAnimation _roll;
     private SpriteRenderer[] _body;
     private bool[] _bodyWasEnabled;
 
@@ -93,6 +95,11 @@ internal sealed class MonsterPatternPresentation
         }
     }
 
+    /// <summary>
+    /// 눈덩이 표시를 켜고 끈다 — 켜면 몸 그림을 숨기고 눈덩이 표시를 보이며, 끄면 몸 그림을 되돌린다.
+    /// 몬스터에 구르는 그림 (MonsterRollAnimation)이 있으면 켜진 동안 구르는 방향의 프레임을 넣는다.
+    /// </summary>
+    /// <param name="visible">눈덩이 표시를 보일지 나타낸다.</param>
     public void SetSnowball(bool visible)
     {
         if (_snowball == null)
@@ -109,6 +116,7 @@ internal sealed class MonsterPatternPresentation
                 _snowball.sortingOrder = _body[0].sortingOrder;
             }
             _snowball.enabled = false;
+            _roll = _owner.GetComponent<MonsterRollAnimation>();
         }
         if (visible == _snowball.enabled)
             return;
@@ -122,6 +130,12 @@ internal sealed class MonsterPatternPresentation
             _body[i].enabled = !visible && _bodyWasEnabled[i];
         }
         _snowball.enabled = visible;
+        if (_roll == null)
+            return;
+        if (visible)
+            _roll.Play(_snowball, _owner.Stepper, _map.Grid.CellSize);
+        else
+            _roll.Stop();
     }
 
     public void Reset()

@@ -152,6 +152,7 @@ GameObject:
   - component: {fileID: -4632843200319384002}
   - component: {fileID: 8872489547267814744}
   - component: {fileID: -981123483409746097}
+  - component: {fileID: 3858242832800776060}
   m_Layer: 0
   m_Name: Monster_Snowman
   m_TagString: Untagged
@@ -343,3 +344,53 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe3a1a3712a8b264d85171907845a7b2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CreatureMovement
+--- !u!114 &3858242832800776060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5862483945620721061}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7270bcc5c87a7a24bd5fe1f98d8bef4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterRollAnimation
+  _frames:
+    _right:
+    - {fileID: 3478382111228558675, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 6894111556578075022, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 771440904690175498, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 6055862005282030732, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 8600449812418595926, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 2692960112168902281, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 1288576861330557748, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 7202524160740553154, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    _left:
+    - {fileID: 7202524160740553154, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 1288576861330557748, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 2692960112168902281, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 8600449812418595926, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 6055862005282030732, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 771440904690175498, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 6894111556578075022, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    - {fileID: 3478382111228558675, guid: 9276005748f22704798edcb2b89e515d, type: 3}
+    _up:
+    - {fileID: 3478382111228558675, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 6894111556578075022, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 771440904690175498, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 6055862005282030732, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 8600449812418595926, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 2692960112168902281, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 1288576861330557748, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 7202524160740553154, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    _down:
+    - {fileID: 7202524160740553154, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 1288576861330557748, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 2692960112168902281, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 8600449812418595926, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 6055862005282030732, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 771440904690175498, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 6894111556578075022, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    - {fileID: 3478382111228558675, guid: 3ab216e6368853243b69e1c4ae31c0ee, type: 3}
+    _framesPerCell: 3.4

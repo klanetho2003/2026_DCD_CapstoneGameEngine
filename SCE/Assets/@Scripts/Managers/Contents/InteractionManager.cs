@@ -175,12 +175,14 @@ public class InteractionManager
 
     /// <summary>
     /// CreatureMovement가 캐릭터가 칸을 떠나거나(TileExit) 칸에 도착한(TileEnter) 순간 호출한다. 그 칸에 놓인 보유자들의 그 트리거를 평가한다.
+    /// 라운드 기믹도 굴러가는 공이 도착한 칸의 버튼을 누를 때 (조종 중인 플레이어를 넘기고 버튼 보유자만 거른다) 호출한다.
     /// 그 칸에 보유자가 없으면 사전 조회 1회로 끝난다. O(1)
     /// </summary>
     /// <param name="trigger">칸 트리거 종류(TileExit · TileEnter)다.</param>
     /// <param name="cell">캐릭터가 방금 떠나거나 도착한 칸이다.</param>
     /// <param name="instigator">그 칸을 떠나거나 그 칸에 도착한 캐릭터다.</param>
-    public void RaiseCellTrigger(ETriggerType trigger, Vector2Int cell, CreatureBase instigator)
+    /// <param name="only">null이 아니면 이 거름이 참인 보유자에만 뿌린다. 한 번 만들어 둔 거름을 넘겨 호출마다 할당하지 않는다.</param>
+    public void RaiseCellTrigger(ETriggerType trigger, Vector2Int cell, CreatureBase instigator, System.Predicate<InteractionComponent> only = null)
     {
         if (_byCell.TryGetValue(cell, out List<InteractionComponent> list) == false || list.Count == 0)
             return;
@@ -190,7 +192,10 @@ public class InteractionManager
 
         int count = list.Count; // 디스패치 중 Register된 것은 다음 사건부터
         for (int i = 0; i < count; i++)
-            list[i].OnCellTrigger(trigger, cell, instigator, time);
+        {
+            if (only == null || only(list[i]))
+                list[i].OnCellTrigger(trigger, cell, instigator, time);
+        }
 
         _isDispatching = false;
         FlushPendingUnregister();

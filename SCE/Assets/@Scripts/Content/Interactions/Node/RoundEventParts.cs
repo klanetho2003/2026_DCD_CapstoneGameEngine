@@ -110,7 +110,8 @@ public sealed class WorldPoint
 
 /// <summary>
 /// 공이 생기는 자리 하나 — 월드 좌표 (이 점이 든 칸의 가운데에 놓는다)와 그 자리의 생성 주기다. 공 효과 (RoundBall)의 지정 위치 목록이 쓴다.
-/// 생성 주기는 효과의 생성 주기 시작 (startSeconds)부터 세는 초 주기이며, 목록 칸 안에서도 바로 고칠 수 있게 종류를 고르지 않는 값으로 둔다.
+/// 처음 공은 효과의 생성 주기 시작 (startSeconds)부터 firstSeconds초에, 그 뒤 공은 이 자리의 공이 사라진 때부터 everySeconds초 뒤에 놓는다.
+/// 목록 칸 안에서도 바로 고칠 수 있게 종류를 고르지 않는 초 주기로 둔다.
 /// 노드 칸에 Unity 구조체를 두지 않는 규칙대로 x · y를 따로 둔다.
 /// </summary>
 [Serializable]
@@ -124,7 +125,7 @@ public sealed class BallSpawnPoint
     [JsonProperty("y")]
     public float Y;
 
-    [Tooltip("이 자리의 생성 주기 — 생성 주기 시작 (startSeconds) 뒤 firstSeconds초에 처음, 그 뒤 everySeconds초마다 공을 놓는다")]
+    [Tooltip("이 자리의 생성 주기 — 처음은 생성 주기 시작 (startSeconds) 뒤 firstSeconds초에, 그 뒤는 이 자리의 공이 사라진 때부터 everySeconds초 뒤에 공을 놓는다 (그때 칸이 비어 있지 않으면 빌 때 바로)")]
     [JsonProperty("period")]
     public SecondsPeriod Period = new SecondsPeriod { FirstSeconds = 7f, EverySeconds = 7f };
 

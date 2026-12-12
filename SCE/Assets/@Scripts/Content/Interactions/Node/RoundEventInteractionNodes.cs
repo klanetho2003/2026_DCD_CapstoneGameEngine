@@ -189,14 +189,14 @@ public sealed class RoundSpeedUpEffect : InteractionEffect, IInteractionNodeLoad
 /// 여러 공 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
 /// </summary>
 [Serializable]
-[InteractionNode("RoundBall", "공", "켜져 있는 동안 라운드 시작 뒤 startSeconds부터 생성 주기를 시작해, 지정 위치마다 그 자리의 생성 주기 (처음 · 간격 초)로 그 자리 (월드 좌표)가 든 칸이 비어 있으면 (공 · 박스 · 캐릭터 · 털실 · 가속 아이템이 없으면) 칸 가운데에 공을 하나 놓는다. 지정 위치마다 다음 공까지 남은 초를 1초마다 그 칸에 띄운다. 멈춘 공 칸에 플레이어가 도착하면 공이 그 이동 방향으로 굴러간다 — 속도는 도착한 한 칸의 속도 × speedMultiplier. 굴러가다 앞 칸이 박스면 그 차례는 제자리에서 오른쪽으로 꺾고, 벽 · 맵 끝 · 영역 밖이면 사라진다. 굴러가는 공과 같은 칸이 된 플레이어 · 몬스터는 움직이지 못한다 (기절). 굴러가는 공은 몬스터와 같은 칸이 되면 사라진다 (몬스터가 서 있는 멈춘 공을 차도 같다). 멈춘 공은 몬스터와 같은 칸이 되어도 그대로다 — 몬스터는 공을 차지도 없애지도 않는다. Latched 전용")]
+[InteractionNode("RoundBall", "공", "켜져 있는 동안 라운드 시작 뒤 startSeconds부터 생성 주기를 시작해, 지정 위치마다 그 자리 (월드 좌표)가 든 칸 가운데에 공을 하나 놓는다 — 처음은 생성 주기 시작 뒤 그 자리의 firstSeconds초, 그 뒤는 그 자리의 공이 사라진 때부터 everySeconds초 뒤다. 그때 칸이 비어 있지 않으면 (공 · 박스 · 캐릭터 · 털실 · 가속 아이템 · 붓이 있으면) 빌 때 바로 놓는다. 지정 위치마다 다음 공까지 남은 초를 1초마다 그 칸에 띄운다 (그 자리의 공이 있는 동안은 띄우지 않는다). 멈춘 공 칸에 플레이어가 도착하면 공이 그 이동 방향으로 굴러간다 — 속도는 도착한 한 칸의 속도 × speedMultiplier이며 rollSeconds초 뒤 사라진다. 굴러가다 앞 칸이 박스면 그 차례는 제자리에서 오른쪽으로 꺾고, 벽 · 맵 끝 · 영역 밖은 그대로 지나간다 (맵 밖으로도 간다). 굴러가는 공이 도착한 칸의 버튼은 플레이어가 밟은 것처럼 눌리고, 털실이면 플레이어가 밟은 것처럼 점령 범위가 플레이어 땅이 된다. 굴러가는 공과 같은 칸이 된 플레이어 · 몬스터는 움직이지 못한다 (기절). 굴러가는 공은 몬스터와 같은 칸이 되면 사라진다 (몬스터가 서 있는 멈춘 공을 차도 같다). 멈춘 공은 몬스터와 같은 칸이 되어도 그대로다 — 몬스터는 공을 차지도 없애지도 않는다. Latched 전용")]
 public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHook
 {
     [Tooltip("생성 주기 시작 (초) — 라운드 시작 뒤 이 초가 지나야 생성 주기를 시작한다. 그 전에는 남은 초도 띄우지 않고 공도 놓지 않는다. 지정 위치마다의 주기는 이때부터 센다 (시작 10초 · 처음 7 · 간격 7이면 10초부터 7 → 1을 띄우고 17초에 처음 놓는다). 0 이상")]
     [JsonProperty("startSeconds"), Min(0f)]
     public float StartSeconds = 0f;
 
-    [Tooltip("지정 위치 — 공이 생기는 자리 목록이며 1곳 이상. 자리마다 월드 좌표 (x · y — 좌표가 든 칸(타일)의 가운데에 맞춰 놓는다)와 생성 주기 (period — 생성 주기 시작 뒤 처음 · 간격 초)를 정한다. 그 칸에 공이 있으면 또 놓지 않고, 박스 · 캐릭터 · 털실 · 가속 아이템이 있으면 그 차례는 건너뛴다. 다음 공까지 남은 초를 1초마다 그 칸에 띄운다 (이미 공이 있는 칸 · 라운드가 끝나기 전에 생기지 못하는 공은 띄우지 않는다). 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖)이면 그 자리는 건너뛰고, 같은 칸을 가리키는 자리가 여럿이면 처음 자리만 쓴다")]
+    [Tooltip("지정 위치 — 공이 생기는 자리 목록이며 1곳 이상. 자리마다 월드 좌표 (x · y — 좌표가 든 칸(타일)의 가운데에 맞춰 놓는다)와 생성 주기 (period — 처음은 생성 주기 시작 뒤 firstSeconds초, 그 뒤는 그 자리의 공이 사라진 때부터 everySeconds초)를 정한다. 그 자리의 공이 있는 동안은 또 놓지 않고, 놓을 때 공 · 박스 · 캐릭터 · 털실 · 가속 아이템 · 붓이 있으면 빌 때 바로 놓는다. 다음 공까지 남은 초를 1초마다 그 칸에 띄운다 (그 자리의 공이 있는 동안 · 라운드가 끝나기 전에 생기지 못하는 공은 띄우지 않는다). 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖)이면 그 자리는 건너뛰고, 같은 칸을 가리키는 자리가 여럿이면 처음 자리만 쓴다")]
     [JsonProperty("positions")]
     public List<BallSpawnPoint> Positions = new List<BallSpawnPoint>();
 
@@ -211,6 +211,10 @@ public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHoo
     [Tooltip("굴러가는 공과 같은 칸이 된 몬스터가 움직이지 못하는 시간 (초) — 그 뒤 공은 사라진다. 0이면 기절시키지 않고 공만 사라진다")]
     [JsonProperty("monsterStunSeconds"), Min(0f)]
     public float MonsterStunSeconds = 5f;
+
+    [Tooltip("굴러가는 시간 (초) — 찬 공은 굴러가기 시작한 때부터 이 초가 지나면 사라진다. 그 자리의 다음 공은 사라진 때부터 그 자리의 간격 (everySeconds) 뒤에 놓는다. 0보다 커야 한다")]
+    [JsonProperty("rollSeconds"), Min(0.01f)]
+    public float RollSeconds = 7f;
 
     [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
 
@@ -236,13 +240,15 @@ public sealed class RoundBallEffect : InteractionEffect, IInteractionNodeLoadHoo
             errors.Add($"{where}.playerStunSeconds: 0 이상의 유한한 값이어야 함 (현재 {PlayerStunSeconds})");
         if (!(MonsterStunSeconds >= 0f) || float.IsInfinity(MonsterStunSeconds))
             errors.Add($"{where}.monsterStunSeconds: 0 이상의 유한한 값이어야 함 (현재 {MonsterStunSeconds})");
+        if (!(RollSeconds > 0f) || float.IsInfinity(RollSeconds))
+            errors.Add($"{where}.rollSeconds: 0보다 큰 유한한 값이어야 함 (현재 {RollSeconds})");
     }
 
     /// <summary>이 효과 인스턴스를 열쇠로 공 규칙을 켠다.</summary>
     /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
     public override void OnActivate(in InteractionContext ctx)
     {
-        Managers.Map?.RoundEvents.PushBallRule(this, StartSeconds, Positions, SpeedMultiplier, PlayerStunSeconds, MonsterStunSeconds);
+        Managers.Map?.RoundEvents.PushBallRule(this, StartSeconds, Positions, SpeedMultiplier, PlayerStunSeconds, MonsterStunSeconds, RollSeconds);
     }
 
     /// <summary>이 효과 인스턴스가 켠 공 규칙을 끈다.</summary>
