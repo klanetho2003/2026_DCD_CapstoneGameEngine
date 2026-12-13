@@ -120,7 +120,8 @@ MonoBehaviour:
   - m_GUID: a83f6c2e19d74b5c8e0f3b7d2c61e945
     m_Address: YarnItem
     m_ReadOnly: 0
-    m_SerializedLabels: []
+    m_SerializedLabels:
+    - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: babf54d8f0895be4ba242e9519986ff9
     m_Address: 4StageMap
