@@ -21,6 +21,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5dc6380469064438814d67ed29924bc3
+    m_Address: SnowTile
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1e46d4200815451184d0510f48fed811
     m_Address: BrushTrail
     m_ReadOnly: 0
