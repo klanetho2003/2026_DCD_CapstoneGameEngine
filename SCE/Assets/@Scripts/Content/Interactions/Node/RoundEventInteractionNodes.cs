@@ -19,11 +19,11 @@ public sealed class RoundYarnEffect : InteractionEffect, IInteractionNodeLoadHoo
     [JsonProperty("randomPositions")]
     public bool RandomPositions = true;
 
-    [Tooltip("털실을 놓는 범위 — 무작위 위치일 때만 쓴다. 털실 차례가 온 때 플레이어가 있는 칸 기준. 플레이어가 갈 수 있는 빈 칸 가운데 하나를 고른다 (플레이어 칸은 빠지므로 반지름 0이면 놓이지 않는다)")]
+    [Tooltip("털실을 놓는 범위 — 무작위 위치일 때만 쓴다. 털실 차례가 온 때 플레이어가 있는 칸 기준. 범위 안의 빈 칸 가운데 하나를 고르며 플레이어가 걸어서 갈 수 없는 칸 (벽 · 박스 너머)도 된다 (플레이어 칸은 빠지므로 반지름 0이면 놓이지 않는다)")]
     [JsonProperty("spawnRange")]
     public TileRange SpawnRange = new TileRange();
 
-    [Tooltip("위치 목록 — 무작위 위치를 껐을 때 털실을 놓을 수 있는 월드 좌표 목록이며 1곳 이상 (좌표가 든 칸(타일)의 가운데에 맞춰 놓는다). 차례마다 이 가운데 지금 놓을 수 있는 칸 (빈 칸이고 플레이어가 갈 수 있는 칸) 하나를 무작위로 고르고, 없으면 그 차례는 놓지 않는다. 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖)이면 그 자리는 건너뛰고, 같은 칸을 가리키는 좌표가 여럿이면 한 칸으로 본다")]
+    [Tooltip("위치 목록 — 무작위 위치를 껐을 때 털실을 놓을 수 있는 월드 좌표 목록이며 1곳 이상 (좌표가 든 칸(타일)의 가운데에 맞춰 놓는다). 차례마다 이 가운데 지금 놓을 수 있는 칸 (빈 칸 — 플레이어가 걸어서 갈 수 없는 칸도 된다) 하나를 무작위로 고르고, 없으면 그 차례는 놓지 않는다. 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖)이면 그 자리는 건너뛰고, 같은 칸을 가리키는 좌표가 여럿이면 한 칸으로 본다")]
     [JsonProperty("positions")]
     public List<WorldPoint> Positions = new List<WorldPoint>();
 

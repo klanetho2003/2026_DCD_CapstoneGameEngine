@@ -578,29 +578,14 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 털실을 놓는다 — 무작위 위치면 플레이어 칸 기준 놓는 범위 안에서, 아니면 위치 목록이 든 칸 가운데에서 플레이어가 갈 수 있는 빈 칸 하나를 무작위로 고른다 (플레이어 칸 · 다른 캐릭터가 있거나 오는 중인 칸은 빠진다).
-        /// 플레이어와 같은 연결 구역에 몬스터가 없거나 고를 칸이 없으면 놓지 않는다. O(격자 칸 수 + 캐릭터 수 + 범위 칸 수 (또는 지정 수²)) — 플레이어 기준 거리 BFS 한 번
+        /// 털실을 놓는다 — 무작위 위치면 플레이어 칸 기준 놓는 범위 안에서, 아니면 위치 목록이 든 칸 가운데에서 빈 칸 하나를 무작위로 고른다 (벽 · 영역 밖 · 박스 칸, 플레이어 칸 · 다른 캐릭터가 있거나 오는 중인 칸은 빠진다).
+        /// 플레이어가 걸어서 갈 수 없는 칸도 고르며 길찾기 (거리 BFS)는 하지 않는다. 고를 칸이 없으면 놓지 않는다. O((범위 칸 수 또는 지정 수) × 캐릭터 수 + 지정 수²)
         /// </summary>
         /// <param name="rule">지금 쓰는 털실 규칙이다.</param>
         /// <param name="playerCell">털실 차례가 온 때 플레이어가 있는 칸이며 놓는 범위의 기준이다.</param>
         private void SpawnYarn(YarnRule rule, Vector2Int playerCell)
         {
             if (_map.Area == null)
-                return;
-            _playerDistances.SetGoal(playerCell);
-
-            // 플레이어와 같은 연결 구역에 몬스터가 있을 때만 놓는다.
-            bool hasReachableMonster = false;
-            foreach (CreatureMovement mover in _map._occupants.Values)
-            {
-                if (mover != null && mover.Monster != null && mover.CanOccupyCell &&
-                    _playerDistances.TryGetDistance(_map, mover.CurrentCell, out _))
-                {
-                    hasReachableMonster = true;
-                    break;
-                }
-            }
-            if (!hasReachableMonster)
                 return;
 
             _candidates.Clear();
@@ -613,7 +598,7 @@ public partial class MapManager
                     if (!range.Contains(x, y))
                         continue;
                     Vector2Int cell = playerCell + new Vector2Int(x, y);
-                    if (_map.CanStartStep(cell, null) && _playerDistances.TryGetDistance(_map, cell, out _))
+                    if (_map.CanStartStep(cell, null))
                         _candidates.Add(cell);
                 }
             }
@@ -632,7 +617,7 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 위치 목록 (월드 좌표)이 든 칸 가운데 지금 털실을 놓을 수 있는 칸 — 범위 방식과 같이 빈 칸이고 플레이어가 갈 수 있는 칸 — 을 후보에 넣는다 (같은 칸은 한 번만).
+        /// 위치 목록 (월드 좌표)이 든 칸 가운데 지금 털실을 놓을 수 있는 칸 — 범위 방식과 같이 빈 칸이며 플레이어가 걸어서 갈 수 없는 칸도 된다 — 을 후보에 넣는다 (같은 칸은 한 번만).
         /// 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖 · 없앤 칸)은 건너뛰고, 경고는 라운드 (또는 규칙)마다 처음 고를 때 한 번만 남긴다. O(지정 수²) — 지정 수는 몇 곳이라 후보는 목록으로 본다
         /// </summary>
         /// <param name="positions">털실 규칙의 위치 목록이다.</param>
@@ -652,7 +637,7 @@ public partial class MapManager
                         LogPrinter.LogWarning($"[털실] 위치 목록 ({point.X}, {point.Y})의 칸 {cell}가 이번 라운드에 걸을 수 있는 칸이 아님 — 그 자리는 건너뜀");
                     continue;
                 }
-                if (!_candidates.Contains(cell) && _map.CanStartStep(cell, null) && _playerDistances.TryGetDistance(_map, cell, out _))
+                if (!_candidates.Contains(cell) && _map.CanStartStep(cell, null))
                     _candidates.Add(cell);
             }
         }
