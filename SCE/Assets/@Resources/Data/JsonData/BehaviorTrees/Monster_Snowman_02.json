@@ -40,7 +40,7 @@
             "children": [
               {
                 "type": "PatternSnowball",
-                "squareSize": 5,
+                "squareSize": 7,
                 "telegraphSeconds": 3.0,
                 "speedMultiplier": 0.7,
                 "stunSeconds": 5.0,
@@ -98,73 +98,8 @@
               {
                 "type": "PatternSchedule",
                 "keepRecentCycle": false,
+                "startDelaySeconds": 0.0,
                 "timetables": [
-                  {
-                    "stageId": 2,
-                    "round": "A",
-                    "segments": [
-                      {
-                        "slot": "Basic",
-                        "seconds": 6.0
-                      },
-                      {
-                        "slot": "A",
-                        "seconds": 6.0
-                      },
-                      {
-                        "slot": "B",
-                        "seconds": 6.0
-                      }
-                    ]
-                  },
-                  {
-                    "stageId": 2,
-                    "round": "B",
-                    "segments": [
-                      {
-                        "slot": "Basic",
-                        "seconds": 5.0
-                      },
-                      {
-                        "slot": "A",
-                        "seconds": 6.0
-                      },
-                      {
-                        "slot": "B",
-                        "seconds": 6.0
-                      }
-                    ]
-                  },
-                  {
-                    "stageId": 2,
-                    "round": "C",
-                    "segments": [
-                      {
-                        "slot": "Basic",
-                        "seconds": 10.0
-                      },
-                      {
-                        "slot": "B",
-                        "seconds": 10.0
-                      },
-                      {
-                        "slot": "Basic",
-                        "seconds": 10.0
-                      },
-                      {
-                        "slot": "A",
-                        "seconds": 10.0
-                      },
-                      {
-                        "slot": "Basic",
-                        "seconds": 10.0
-                      },
-                      {
-                        "slot": "A",
-                        "seconds": 10.0
-                      }
-                    ]
-                  },
                   {
                     "stageId": 3,
                     "round": "A",

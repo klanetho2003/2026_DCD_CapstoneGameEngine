@@ -37,7 +37,7 @@
         "children": [
           {
             "type": "PatternSnowball",
-            "squareSize": 7,
+            "squareSize": 5,
             "telegraphSeconds": 3.0,
             "speedMultiplier": 0.7,
             "stunSeconds": 5.0,

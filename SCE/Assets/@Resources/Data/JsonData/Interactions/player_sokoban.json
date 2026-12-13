@@ -187,7 +187,32 @@
             "radius": 5,
             "shape": "Square"
           },
-          "positions": [],
+          "positions": [
+            {
+              "x": -11.5,
+              "y": -0.5
+            },
+            {
+              "x": -11.5,
+              "y": -3.5
+            },
+            {
+              "x": -11.5,
+              "y": -6.5
+            },
+            {
+              "x": -8.5,
+              "y": -6.5
+            },
+            {
+              "x": -8.5,
+              "y": -3.5
+            },
+            {
+              "x": -8.5,
+              "y": -0.5
+            }
+          ],
           "captureRange": {
             "radius": 2,
             "shape": "Diamond"
@@ -351,8 +376,26 @@
           "startSeconds": 0.0,
           "positions": [
             {
-              "x": -3.5,
+              "x": -1.5,
+              "y": -2.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": -1.5,
               "y": -3.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": -1.5,
+              "y": -4.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
