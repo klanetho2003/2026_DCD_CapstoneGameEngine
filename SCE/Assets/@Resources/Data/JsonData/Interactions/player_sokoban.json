@@ -41,14 +41,14 @@
           "period": {
             "type": "Seconds",
             "firstSeconds": 5.0,
-            "everySeconds": 5.0
+            "everySeconds": 4.0
           },
           "spawnRange": {
             "radius": 2,
             "shape": "Square"
           },
           "durationSeconds": 5.0,
-          "maxSpeedWeightBonus": 0.5
+          "maxSpeedWeightBonus": 0.7
         }
       ]
     },
@@ -79,7 +79,7 @@
             "shape": "Square"
           },
           "durationSeconds": 5.0,
-          "maxSpeedWeightBonus": 0.5
+          "maxSpeedWeightBonus": 0.7
         }
       ]
     },
@@ -552,14 +552,14 @@
             "everySeconds": 8.0
           },
           "randomPositions": true,
-          "count": 2,
+          "count": 3,
           "positions": [],
-          "warningSeconds": 2.0,
+          "warningSeconds": 1.0,
           "impactRange": {
             "radius": 1,
             "shape": "Square"
           },
-          "stunSeconds": 3.0
+          "stunSeconds": 1.5
         }
       ]
     },
@@ -619,12 +619,12 @@
           "randomPositions": true,
           "count": 2,
           "positions": [],
-          "warningSeconds": 2.0,
+          "warningSeconds": 1.0,
           "impactRange": {
             "radius": 1,
             "shape": "Square"
           },
-          "stunSeconds": 3.0
+          "stunSeconds": 1.5
         }
       ]
     },
