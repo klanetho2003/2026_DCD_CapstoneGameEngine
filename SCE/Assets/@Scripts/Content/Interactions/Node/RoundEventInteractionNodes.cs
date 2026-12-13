@@ -335,6 +335,34 @@ public sealed class RoundBrushEffect : InteractionEffect, IInteractionNodeLoadHo
     }
 }
 
+/// <summary>
+/// 켜지는 순간 이번 라운드 영역의 모든 칸을 플레이어 땅으로 만드는 효과다. Latched 전용 — 라운드 시작에 쓰려면 Tick 트리거 + StageRound 조건과 함께 둔다 (그 라운드가 시작할 때 한 번).
+/// 꺼져도 땅은 그대로 둔다. Fire로 두면 Tick마다 다시 점령하게 되므로 Latched로만 쓴다.
+/// </summary>
+[Serializable]
+[InteractionNode("RoundCaptureAll", "전체 점령", "켜지는 순간 이번 라운드 영역에서 걸을 수 있는 모든 칸 (박스 밑 칸 포함, 벽 · 영역 밖 · 없앤 칸 제외)을 플레이어 땅으로 만든다 — 몬스터 땅도 플레이어 땅이 되고, 눈 칸은 눈을 치운 뒤 플레이어 땅이 된다. 라운드 시작에 쓰려면 Tick 트리거 + StageRound 조건 + Latched로 둔다 (그 라운드가 시작할 때 한 번). 꺼져도 땅은 그대로다. Latched 전용")]
+public sealed class RoundCaptureAllEffect : InteractionEffect
+{
+    [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
+
+    [JsonIgnore] public override bool RequiresLatched { get { return true; } }
+
+    /// <summary>이번 라운드 영역의 모든 칸을 플레이어 땅으로 만든다. 점령이 열려 있지 않은 때 (라운드 시작 전 · 정산 뒤) 켜지면 아무 일도 하지 않고 경고를 남긴다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnActivate(in InteractionContext ctx)
+    {
+        MapManager map = Managers.Map;
+        if (map != null && !map.RoundEvents.CaptureAllForPlayer())
+            LogPrinter.LogWarning("[전체 점령] 점령이 열려 있지 않은 때 켜짐 (라운드 시작 전 · 정산 뒤) — 아무 일도 없음. Tick 트리거 + StageRound 조건 + Latched로 두었는지 확인");
+    }
+
+    /// <summary>꺼져도 땅은 그대로 둔다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnDeactivate(in InteractionContext ctx)
+    {
+    }
+}
+
 /// <summary>라운드 기믹 효과들이 함께 쓰는 부품 검사 — 빈 부품은 오류, 아니면 부품 자신의 검사를 부른다.</summary>
 internal static class RoundEventRuleChecks
 {

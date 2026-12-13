@@ -441,6 +441,31 @@ public partial class MapManager
             RemoveBallsAt(cell);
         }
 
+        /// <summary>
+        /// 이번 라운드 영역에서 걸을 수 있는 모든 칸 (박스 밑 칸 포함, 벽 · 영역 밖 · 없앤 칸 제외)을 플레이어 땅으로 만든다 — 전체 점령 효과 (RoundCaptureAll)가 켜질 때 부른다.
+        /// 몬스터 땅도 플레이어 땅이 되고, 눈 칸은 눈을 치운 뒤 플레이어 땅이 된다. 점령이 열려 있지 않으면 (라운드 시작 전 · 정산 뒤) 아무 일도 하지 않고 거짓이다. O(영역 상자 칸 수)
+        /// </summary>
+        /// <returns>점령이 열려 있어 영역의 칸을 훑었으면 참이다.</returns>
+        public bool CaptureAllForPlayer()
+        {
+            if (!_map.IsTerritoryOpen || _map.Area == null)
+                return false;
+            int changed = 0;
+            foreach (Vector2Int cell in _map.Area.Bounds.allPositionsWithin)
+            {
+                if (!_map.IsTerrainCellWalkable(cell))
+                    continue;
+                _map.RemovePatternSnow(cell);
+                if (_map._territory.TryCapture(cell, TileOwner.Player))
+                {
+                    _map._view.SetTerritoryOwner(cell, TileOwner.Player);
+                    changed++;
+                }
+            }
+            LogPrinter.Log($"[전체 점령] 플레이어 땅으로 바꾼 칸 {changed}");
+            return true;
+        }
+
         public void Tick(float elapsed)
         {
             if (!_active)
