@@ -184,7 +184,7 @@
           },
           "randomPositions": true,
           "spawnRange": {
-            "radius": 5,
+            "radius": 0,
             "shape": "Square"
           },
           "positions": [
