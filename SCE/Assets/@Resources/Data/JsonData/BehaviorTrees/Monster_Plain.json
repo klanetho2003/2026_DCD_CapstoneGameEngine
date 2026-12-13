@@ -11,11 +11,11 @@
     "type": "Selector",
     "children": [
       {
-        "type": "TilePatrolStep",
-        "trackLoops": false,
+        "type": "TileForwardStep",
+        "intervalSeconds": 4.0,
         "decorators": [],
         "services": [],
-        "id": "TilePatrolStep1"
+        "id": "TileForwardStep1"
       }
     ],
     "decorators": [],

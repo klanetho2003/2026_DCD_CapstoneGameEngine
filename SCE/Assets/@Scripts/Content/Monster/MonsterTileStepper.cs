@@ -13,8 +13,11 @@ public sealed class MonsterTileStepper
     /// <summary>이번 출발을 요청한 쪽이 실제 도착 뒤 받을 통지이며 없으면 null이다.</summary>
     private Action _onArrived;
 
+    /// <summary>스폰 시 몬스터가 바라보는 방향이다.</summary>
+    internal static readonly Vector2Int InitialFacing = Vector2Int.right;
+
     /// <summary>정지 중에도 유지되는 논리적인 시선 및 직진 방향이다.</summary>
-    public Vector2Int Facing { get; private set; } = Vector2Int.right;
+    public Vector2Int Facing { get; private set; } = InitialFacing;
 
     public void SetFacing(Vector2Int direction) => Facing = direction;
 
@@ -53,7 +56,7 @@ public sealed class MonsterTileStepper
         LastStepArrived = false;
         _onArrived = null;
         if (resetFacing)
-            Facing = Vector2Int.right;
+            Facing = InitialFacing;
     }
 
     /// <summary>

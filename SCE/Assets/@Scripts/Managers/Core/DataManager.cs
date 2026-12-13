@@ -79,6 +79,9 @@ public class DataManager
         TextAsset textAsset_11 = Managers.Resource.Load<TextAsset>("Button_02");
         Managers.Interaction.LoadSet(textAsset_11.text);
 
+        TextAsset textAsset_12 = Managers.Resource.Load<TextAsset>("Button_03");
+        Managers.Interaction.LoadSet(textAsset_12.text);
+
         // boxSet은 카드 조립 전에는 비어 있으며 에디터에서 저장한 뒤 다음 실행에 로드되는 플레이어 Set이다.
         TextAsset boxSet = Managers.Resource.Load<TextAsset>(PlayerSokobanSetKey);
         if (boxSet != null)

@@ -106,6 +106,8 @@ public partial class MapManager
         private readonly OverrideStack<BallRule> _ballRules = new(2);
         /// <summary>놓인 공 (멈춤 · 굴러감)이다.</summary>
         private readonly List<Ball> _balls = new();
+        /// <summary>현재 라운드에 배치된 고정 반사용 박스의 칸이다.</summary>
+        private readonly HashSet<Vector2Int> _ballReflectorCells = new();
         /// <summary>거둔 공이며 다음에 놓을 때 다시 쓴다.</summary>
         private readonly Stack<Ball> _ballPool = new();
         /// <summary>지정 위치마다의 생성 상태 — 쓰는 규칙의 지정 위치와 같은 차례이며 생성 주기가 시작될 때 다시 정한다.</summary>
@@ -181,6 +183,7 @@ public partial class MapManager
         private void StartBallCycle(BallRule rule, float skipBefore)
         {
             _ballCycleStarted = true;
+            RefreshBallReflectorCells();
             _ballSpawnStates.Clear();
             ClearBallTrays();
             for (int i = 0; i < _balls.Count; i++)
@@ -201,6 +204,21 @@ public partial class MapManager
                     AddBallTray(cell);
             }
             RefreshIdleBallVisuals();
+        }
+
+        /// <summary>현재 맵의 활성 반사용 박스를 공의 격자 좌표에 등록한다. 바닥은 필요 없다.</summary>
+        private void RefreshBallReflectorCells()
+        {
+            _ballReflectorCells.Clear();
+            Transform root = _map._view.RootTransform;
+            if (root == null)
+                return;
+
+            foreach (BallReflector reflector in root.GetComponentsInChildren<BallReflector>())
+            {
+                if (reflector.isActiveAndEnabled)
+                    _ballReflectorCells.Add(_map.WorldToCell(reflector.transform.position));
+            }
         }
 
         /// <summary>cell에 빈 접시를 띄운다 — 프리팹을 찾지 못하면 띄우지 않는다 (멈춘 공은 공 그림으로 보인다).</summary>
@@ -535,14 +553,16 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 굴러가는 공의 다음 차례를 at에 시작한다 — 앞 칸이 박스 (밀려 가는 박스가 도착할 칸 포함)면 이 차례는 제자리에서 오른쪽으로 꺾고, 아니면 한 칸 간다.
-        /// 벽 · 맵 끝 · 영역 밖 · 없앤 칸은 막지도 꺾지도 않고 그대로 지나간다 (맵 밖으로도 간다). 캐릭터도 막지 않는다.
+        /// 굴러가는 공의 다음 차례를 at에 시작한다 — 앞 칸에 일반 박스 (도착 예정 칸 포함)나 고정 반사용 박스가 있으면 제자리에서 오른쪽으로 꺾는다.
+        /// 반사할 박스가 없으면 벽 · 맵 끝 · 영역 밖 · 없앤 칸을 그대로 지나간다 (맵 밖으로도 간다). 캐릭터도 막지 않는다.
         /// </summary>
         /// <param name="ball">굴러가는 공이다.</param>
         /// <param name="at">차례를 시작하는 라운드 진행 시간(초)이다.</param>
         private void BeginBallSlot(Ball ball, float at)
         {
-            ball.IsStepping = _map.GetPatternBlock(ball.Cell + ball.Direction) != EPatternCellBlock.Box;
+            Vector2Int next = ball.Cell + ball.Direction;
+            bool reflects = _ballReflectorCells.Contains(next) || _map.GetPatternBlock(next) == EPatternCellBlock.Box;
+            ball.IsStepping = !reflects;
             if (!ball.IsStepping)
                 ball.Direction = TilePatrolRule.TurnRight(ball.Direction);
             ball.SlotStartedAt = at;
@@ -789,6 +809,7 @@ public partial class MapManager
         /// <summary>놓인 공과 접시를 모두 거둔다 — 라운드 끝 · 전환 · 맵 정리, 공 규칙이 모두 꺼질 때 (다음 공 시각은 생성 주기를 다시 시작할 때 정한다). O(공 수 × (접시 수 + 공 수))</summary>
         private void ClearBalls()
         {
+            _ballReflectorCells.Clear();
             ClearBallTrays();
             for (int i = _balls.Count - 1; i >= 0; i--)
                 RemoveBall(i);
