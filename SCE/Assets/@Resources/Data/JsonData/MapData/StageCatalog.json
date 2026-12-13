@@ -17,8 +17,8 @@
     {
       "StageId": 3,
       "DisplayName": "3 스테이지",
-      "MapPrefabKey": "4StageMap",
-      "MapDataKey": "4StageMapData",
+      "MapPrefabKey": "5StageMap",
+      "MapDataKey": "5StageMapData",
       "GoalTiles": 120
     }
   ]

@@ -277,7 +277,8 @@
           ],
           "speedMultiplier": 2.0,
           "playerStunSeconds": 2.0,
-          "monsterStunSeconds": 7.0
+          "monsterStunSeconds": 7.0,
+          "rollSeconds": 7.0
         }
       ]
     },
@@ -306,13 +307,23 @@
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
-                "everySeconds": 4.0
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": -7.5,
+              "y": 1.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
               }
             }
           ],
           "speedMultiplier": 2.0,
           "playerStunSeconds": 2.0,
-          "monsterStunSeconds": 7.0
+          "monsterStunSeconds": 7.0,
+          "rollSeconds": 7.0
         }
       ]
     },
@@ -336,27 +347,19 @@
           "startSeconds": 0.0,
           "positions": [
             {
-              "x": -2.5,
-              "y": -3.5,
-              "period": {
-                "type": "Seconds",
-                "firstSeconds": 4.0,
-                "everySeconds": 4.0
-              }
-            },
-            {
-              "x": 1.5,
+              "x": -3.5,
               "y": -3.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
-                "everySeconds": 4.0
+                "everySeconds": 6.0
               }
             }
           ],
           "speedMultiplier": 2.0,
           "playerStunSeconds": 2.0,
-          "monsterStunSeconds": 7.0
+          "monsterStunSeconds": 7.0,
+          "rollSeconds": 7.0
         }
       ]
     },
