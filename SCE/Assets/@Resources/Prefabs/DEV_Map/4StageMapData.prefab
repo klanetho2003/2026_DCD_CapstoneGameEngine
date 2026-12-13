@@ -823,8 +823,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d64103f8d4eb4b8896af96c9df2456c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _playerSprite: {fileID: 1431863045, guid: aef42d4a7bd15ce4095bbcbae4979568, type: 3}
-  _monsterSprite: {fileID: -365285809, guid: aef42d4a7bd15ce4095bbcbae4979568, type: 3}
+  _playerSprite: {fileID: 5501617428229578037, guid: 6fff3c344772bb84ebb2aefb626d1f76, type: 3}
+  _monsterSprite: {fileID: 8979049142524797394, guid: 6fff3c344772bb84ebb2aefb626d1f76, type: 3}
   _sortingLayerName: Default
   _sortingOrder: -1
 --- !u!1 &596525794249856866

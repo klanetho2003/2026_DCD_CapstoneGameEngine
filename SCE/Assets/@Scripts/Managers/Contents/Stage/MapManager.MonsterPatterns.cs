@@ -97,12 +97,32 @@ public partial class MapManager
         SpriteRenderer marker = null;
         if (PatternVisualRoot != null)
         {
-            marker = MonsterPatternVisuals.Create(PatternVisualRoot, MonsterPatternMark.Snow, 1);
+            marker = CreateSnowMarker();
             marker.transform.position = CellCenterToWorld(cell);
             marker.transform.localScale = Vector3.one * _grid.CellSize;
         }
         _snow.Add(cell, marker);
     }
+
+    /// <summary>눈 프리팹 (SnowTile, PreLoad)의 무작위 무늬로 눈 그림을 만든다 — 프리팹이 없으면 예전 코드 그림을 쓴다.</summary>
+    private SpriteRenderer CreateSnowMarker()
+    {
+        // prefab은 Addressable에서 미리 읽어 둔 눈 그림 프리팹이다.
+        GameObject prefab = Managers.Resource.Load<GameObject>(SnowTilePrefabKey);
+        if (prefab != null)
+        {
+            // view는 생길 때 눈 무늬를 무작위로 고른 그림이다.
+            GameObject snow = Object.Instantiate(prefab, PatternVisualRoot);
+            SnowTileView view = snow.GetComponent<SnowTileView>();
+            if (view != null && view.Renderer != null && view.Renderer.gameObject == snow)
+                return view.Renderer;
+            Object.Destroy(snow);
+        }
+        return MonsterPatternVisuals.Create(PatternVisualRoot, MonsterPatternMark.Snow, 1);
+    }
+
+    /// <summary>눈 그림 프리팹의 Addressable 주소다 (PreLoad label).</summary>
+    private const string SnowTilePrefabKey = "SnowTile";
 
     private bool RemovePatternSnow(Vector2Int cell)
     {
