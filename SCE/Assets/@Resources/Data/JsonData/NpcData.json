@@ -33,6 +33,14 @@
       "StatResourceDatas": []
     },
     {
+      "templateID": 5004,
+      "creatureType": 2,
+      "prefabName": "NPC_Lure",
+      "InteractionSetId": "Lure",
+      "StatDatas": [],
+      "StatResourceDatas": []
+    },
+    {
       "templateID": 5101,
       "creatureType": 2,
       "prefabName": "DEV_NPC_merchant_1",
@@ -69,6 +77,14 @@
       "creatureType": 2,
       "prefabName": "NPC_Button",
       "InteractionSetId": "Button_02",
+      "StatDatas": [],
+      "StatResourceDatas": []
+    },
+    {
+      "templateID": 7001,
+      "creatureType": 2,
+      "prefabName": "NPC_Button",
+      "InteractionSetId": "Button_03",
       "StatDatas": [],
       "StatResourceDatas": []
     }

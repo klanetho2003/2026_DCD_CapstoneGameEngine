@@ -43,6 +43,8 @@ public partial class MapManager
         private const float SpeedBoostCurveSharpness = 3f;
         /// <summary>막혀 기본 속도로 돌아갈 때 "감속"을 알리는 가장 작은 잃은 가중치다 — 이보다 적으면 (막힌 채 계속 누르는 동안 등) 알리지 않고 곡선만 처음부터 다시 오른다.</summary>
         private const float SpeedResetNoticeMinWeight = 0.01f;
+        /// <summary>털실 프리팹의 Addressable 주소다 (PreLoad label) — 그림은 Yarn_All 시트의 Yarn_Item이며 털실이 놓인 칸에 띄운다.</summary>
+        private const string YarnItemPrefabKey = "YarnItem";
 
         /// <summary>털실 규칙 하나 — 털실 효과가 켤 때 넘긴 부품이다.</summary>
         private readonly struct YarnRule
@@ -50,12 +52,18 @@ public partial class MapManager
             public readonly RoundEventPeriod Period;
             public readonly TileRange SpawnRange;
             public readonly TileRange CaptureRange;
+            /// <summary>참이면 플레이어 둘레 놓는 범위 안에서, 거짓이면 위치 목록이 든 칸 가운데에서 털실 칸을 고른다.</summary>
+            public readonly bool RandomPositions;
+            /// <summary>털실을 놓을 수 있는 월드 좌표 목록이며 무작위 위치를 껐을 때만 쓴다.</summary>
+            public readonly IReadOnlyList<WorldPoint> Positions;
 
-            public YarnRule(RoundEventPeriod period, TileRange spawnRange, TileRange captureRange)
+            public YarnRule(RoundEventPeriod period, TileRange spawnRange, TileRange captureRange, bool randomPositions, IReadOnlyList<WorldPoint> positions)
             {
                 Period = period;
                 SpawnRange = spawnRange;
                 CaptureRange = captureRange;
+                RandomPositions = randomPositions;
+                Positions = positions;
             }
         }
 
@@ -123,7 +131,12 @@ public partial class MapManager
         private bool _active;
         private int _playerSteps;
         private bool _hasYarn;
+        /// <summary>놓인 털실의 그림 (털실 프리팹 루트의 SpriteRenderer)이며 프리팹을 못 찾았거나 털실이 없으면 null이다.</summary>
         private SpriteRenderer _yarnMarker;
+        /// <summary>털실 프리팹을 찾지 못했다는 에러를 이번 라운드에 남겼는지 나타낸다 — 라운드마다 한 번만 남긴다.</summary>
+        private bool _yarnPrefabErrorLogged;
+        /// <summary>털실 위치 목록의 걸을 수 없는 칸을 이미 경고했는지 나타낸다 — 라운드가 끝나거나 쓰는 털실 규칙이 바뀌면 다시 경고한다.</summary>
+        private bool _yarnPositionsWarned;
         private bool _hasSpeedItem;
         /// <summary>놓인 가속 아이템의 칸이다.</summary>
         private Vector2Int _speedItemCell;
@@ -185,6 +198,8 @@ public partial class MapManager
             _playerSteps = 0;
             _meteorWarned = false;
             RemoveYarn();
+            _yarnPrefabErrorLogged = false;
+            _yarnPositionsWarned = false;
             RemoveSpeedItem();
             ClearSpeedBoost();
             ClearMeteorMarkers();
@@ -196,12 +211,14 @@ public partial class MapManager
         /// <summary>token이 끌 때까지 털실 규칙을 켠다. 쓰는 규칙이 바뀌면 지난 차례는 건너뛰고 다음 차례부터 센다.</summary>
         /// <param name="token">켜고 끄는 주체다 (같은 참조로 RemoveYarnRule을 부른다).</param>
         /// <param name="period">털실이 돌아오는 주기다.</param>
-        /// <param name="spawnRange">털실 차례가 온 때 플레이어가 있는 칸 기준으로 털실을 놓는 범위다.</param>
+        /// <param name="spawnRange">털실 차례가 온 때 플레이어가 있는 칸 기준으로 털실을 놓는 범위이며 randomPositions가 참일 때만 쓴다.</param>
         /// <param name="captureRange">털실 칸에 닿은 쪽(몬스터 · 플레이어)의 땅이 되는 털실 칸 기준 범위다.</param>
-        public void PushYarnRule(object token, RoundEventPeriod period, TileRange spawnRange, TileRange captureRange)
+        /// <param name="randomPositions">참이면 차례마다 플레이어 둘레 놓는 범위 안의 빈 칸 가운데, 거짓이면 positions가 든 칸 가운데 지금 놓을 수 있는 칸 하나를 무작위로 고른다.</param>
+        /// <param name="positions">털실을 놓을 수 있는 월드 좌표 목록이며 randomPositions가 거짓일 때만 쓴다.</param>
+        public void PushYarnRule(object token, RoundEventPeriod period, TileRange spawnRange, TileRange captureRange, bool randomPositions, IReadOnlyList<WorldPoint> positions)
         {
             object before = _yarnRules.TopToken;
-            _yarnRules.Push(token, new YarnRule(period, spawnRange, captureRange));
+            _yarnRules.Push(token, new YarnRule(period, spawnRange, captureRange, randomPositions, positions));
             if (!ReferenceEquals(before, _yarnRules.TopToken))
                 OnYarnRuleChanged();
         }
@@ -265,9 +282,10 @@ public partial class MapManager
                 OnMeteorRuleChanged();
         }
 
-        /// <summary>쓰는 털실 규칙이 바뀌었다 — 규칙이 없으면 털실을 거두고, 있으면 이미 지난 차례를 건너뛴다.</summary>
+        /// <summary>쓰는 털실 규칙이 바뀌었다 — 규칙이 없으면 털실을 거두고, 있으면 이미 지난 차례를 건너뛴다. 위치 목록의 경고는 새 규칙으로 다시 한다.</summary>
         private void OnYarnRuleChanged()
         {
+            _yarnPositionsWarned = false;
             if (!_yarnRules.TryPeek(out YarnRule rule))
             {
                 RemoveYarn();
@@ -423,6 +441,31 @@ public partial class MapManager
             RemoveBallsAt(cell);
         }
 
+        /// <summary>
+        /// 이번 라운드 영역에서 걸을 수 있는 모든 칸 (박스 밑 칸 포함, 벽 · 영역 밖 · 없앤 칸 제외)을 플레이어 땅으로 만든다 — 전체 점령 효과 (RoundCaptureAll)가 켜질 때 부른다.
+        /// 몬스터 땅도 플레이어 땅이 되고, 눈 칸은 눈을 치운 뒤 플레이어 땅이 된다. 점령이 열려 있지 않으면 (라운드 시작 전 · 정산 뒤) 아무 일도 하지 않고 거짓이다. O(영역 상자 칸 수)
+        /// </summary>
+        /// <returns>점령이 열려 있어 영역의 칸을 훑었으면 참이다.</returns>
+        public bool CaptureAllForPlayer()
+        {
+            if (!_map.IsTerritoryOpen || _map.Area == null)
+                return false;
+            int changed = 0;
+            foreach (Vector2Int cell in _map.Area.Bounds.allPositionsWithin)
+            {
+                if (!_map.IsTerrainCellWalkable(cell))
+                    continue;
+                _map.RemovePatternSnow(cell);
+                if (_map._territory.TryCapture(cell, TileOwner.Player))
+                {
+                    _map._view.SetTerritoryOwner(cell, TileOwner.Player);
+                    changed++;
+                }
+            }
+            LogPrinter.Log($"[전체 점령] 플레이어 땅으로 바꾼 칸 {changed}");
+            return true;
+        }
+
         public void Tick(float elapsed)
         {
             if (!_active)
@@ -535,8 +578,8 @@ public partial class MapManager
         }
 
         /// <summary>
-        /// 털실을 놓는다 — 플레이어 칸 기준 놓는 범위 안에서 플레이어가 갈 수 있는 빈 칸 가운데 하나를 무작위로 고른다 (플레이어 칸 · 다른 캐릭터가 있거나 오는 중인 칸은 빠진다).
-        /// 플레이어와 같은 연결 구역에 몬스터가 없거나 고를 칸이 없으면 놓지 않는다. O(격자 칸 수 + 캐릭터 수 + 범위 칸 수) — 플레이어 기준 거리 BFS 한 번
+        /// 털실을 놓는다 — 무작위 위치면 플레이어 칸 기준 놓는 범위 안에서, 아니면 위치 목록이 든 칸 가운데에서 빈 칸 하나를 무작위로 고른다 (벽 · 영역 밖 · 박스 칸, 플레이어 칸 · 다른 캐릭터가 있거나 오는 중인 칸은 빠진다).
+        /// 플레이어가 걸어서 갈 수 없는 칸도 고르며 길찾기 (거리 BFS)는 하지 않는다. 고를 칸이 없으면 놓지 않는다. O((범위 칸 수 또는 지정 수) × 캐릭터 수 + 지정 수²)
         /// </summary>
         /// <param name="rule">지금 쓰는 털실 규칙이다.</param>
         /// <param name="playerCell">털실 차례가 온 때 플레이어가 있는 칸이며 놓는 범위의 기준이다.</param>
@@ -544,32 +587,24 @@ public partial class MapManager
         {
             if (_map.Area == null)
                 return;
-            _playerDistances.SetGoal(playerCell);
 
-            // 플레이어와 같은 연결 구역에 몬스터가 있을 때만 놓는다.
-            bool hasReachableMonster = false;
-            foreach (CreatureMovement mover in _map._occupants.Values)
+            _candidates.Clear();
+            if (rule.RandomPositions)
             {
-                if (mover != null && mover.Monster != null && mover.CanOccupyCell &&
-                    _playerDistances.TryGetDistance(_map, mover.CurrentCell, out _))
+                TileRange range = rule.SpawnRange;
+                for (int y = -range.Radius; y <= range.Radius; y++)
+                for (int x = -range.Radius; x <= range.Radius; x++)
                 {
-                    hasReachableMonster = true;
-                    break;
+                    if (!range.Contains(x, y))
+                        continue;
+                    Vector2Int cell = playerCell + new Vector2Int(x, y);
+                    if (_map.CanStartStep(cell, null))
+                        _candidates.Add(cell);
                 }
             }
-            if (!hasReachableMonster)
-                return;
-
-            TileRange range = rule.SpawnRange;
-            _candidates.Clear();
-            for (int y = -range.Radius; y <= range.Radius; y++)
-            for (int x = -range.Radius; x <= range.Radius; x++)
+            else
             {
-                if (!range.Contains(x, y))
-                    continue;
-                Vector2Int cell = playerCell + new Vector2Int(x, y);
-                if (_map.CanStartStep(cell, null) && _playerDistances.TryGetDistance(_map, cell, out _))
-                    _candidates.Add(cell);
+                AddYarnPositionCandidates(rule.Positions);
             }
             if (_candidates.Count == 0)
                 return;
@@ -577,8 +612,34 @@ public partial class MapManager
             Vector2Int target = _candidates[Random.Range(0, _candidates.Count)];
             _yarnDistances.SetGoal(target);
             _hasYarn = true;
-            _yarnMarker = CreateMarker(target, MonsterPatternMark.Yarn, 7);
+            _yarnMarker = CreateYarnMarker(target);
             UISound.Play(Sfx.GimmickSpawn); // 이속 아이템과 같은 기믹 등장음
+        }
+
+        /// <summary>
+        /// 위치 목록 (월드 좌표)이 든 칸 가운데 지금 털실을 놓을 수 있는 칸 — 범위 방식과 같이 빈 칸이며 플레이어가 걸어서 갈 수 없는 칸도 된다 — 을 후보에 넣는다 (같은 칸은 한 번만).
+        /// 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖 · 없앤 칸)은 건너뛰고, 경고는 라운드 (또는 규칙)마다 처음 고를 때 한 번만 남긴다. O(지정 수²) — 지정 수는 몇 곳이라 후보는 목록으로 본다
+        /// </summary>
+        /// <param name="positions">털실 규칙의 위치 목록이다.</param>
+        private void AddYarnPositionCandidates(IReadOnlyList<WorldPoint> positions)
+        {
+            bool warn = !_yarnPositionsWarned;
+            _yarnPositionsWarned = true;
+            for (int i = 0; positions != null && i < positions.Count; i++)
+            {
+                WorldPoint point = positions[i];
+                if (point == null)
+                    continue;
+                Vector2Int cell = _map.WorldToCell(new Vector3(point.X, point.Y, 0f));
+                if (!_map.IsTerrainCellWalkable(cell))
+                {
+                    if (warn)
+                        LogPrinter.LogWarning($"[털실] 위치 목록 ({point.X}, {point.Y})의 칸 {cell}가 이번 라운드에 걸을 수 있는 칸이 아님 — 그 자리는 건너뜀");
+                    continue;
+                }
+                if (!_candidates.Contains(cell) && _map.CanStartStep(cell, null))
+                    _candidates.Add(cell);
+            }
         }
 
         /// <summary>
@@ -903,6 +964,36 @@ public partial class MapManager
             marker.transform.position = _map.CellCenterToWorld(cell);
             marker.transform.localScale = Vector3.one * _map.Grid.CellSize;
             return marker;
+        }
+
+        /// <summary>
+        /// 털실 프리팹 (그림: Yarn_All의 Yarn_Item)을 칸 가운데에 띄운다 (패턴 표시 루트 아래). SpriteRenderer는 프리팹 루트에 있어야 한다 — 거둘 때 DestroyMarker가 루트째 없앤다.
+        /// 프리팹이나 루트의 SpriteRenderer를 못 찾으면 null이고 에러는 라운드마다 한 번만 남긴다 — 털실은 표시 없이 그대로 동작한다.
+        /// </summary>
+        /// <param name="cell">털실을 놓은 칸이다.</param>
+        private SpriteRenderer CreateYarnMarker(Vector2Int cell)
+        {
+            if (_map.PatternVisualRoot == null)
+                return null;
+            GameObject instance = Managers.Resource.Instantiate(YarnItemPrefabKey, _map.PatternVisualRoot);
+            if (instance != null && instance.TryGetComponent(out SpriteRenderer marker))
+            {
+                instance.transform.position = _map.CellCenterToWorld(cell);
+                instance.transform.localScale = Vector3.one * _map.Grid.CellSize;
+                return marker;
+            }
+            if (instance != null)
+            {
+                instance.SetActive(false);
+                if (Application.isPlaying)
+                    Object.Destroy(instance);
+                else
+                    Object.DestroyImmediate(instance);
+            }
+            if (!_yarnPrefabErrorLogged)
+                LogPrinter.LogError($"[털실] 프리팹 '{YarnItemPrefabKey}' 또는 그 루트의 SpriteRenderer를 찾지 못함 — Addressable 주소 · PreLoad label · 프리팹 구조 확인. 털실은 표시 없이 동작한다");
+            _yarnPrefabErrorLogged = true;
+            return null;
         }
 
         private static void DestroyMarker(SpriteRenderer marker)

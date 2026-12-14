@@ -21,6 +21,7 @@ public static class BehaviorNodeCatalog
 
         // Task — 칸 이동 (SCE)
         registry.Register<BehaviorTilePatrolStepTask>();
+        registry.Register<BehaviorTileForwardStepTask>();
         registry.Register<BehaviorTileEscapeStepTask>();
         registry.Register<BehaviorTileSeekOpenCellTask>();
 

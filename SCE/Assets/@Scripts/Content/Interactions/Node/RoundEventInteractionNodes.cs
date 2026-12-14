@@ -8,16 +8,24 @@ using UnityEngine;
 /// 여러 털실 효과가 함께 켜져 있으면 가장 나중에 켜진 규칙을 쓴다 (MapManager.RoundEvents). 효과 인스턴스가 켜고 끄는 열쇠다.
 /// </summary>
 [Serializable]
-[InteractionNode("RoundYarn", "털실", "켜져 있는 동안 주기마다 털실이 없으면 플레이어 둘레 놓는 범위 안의 빈 칸에 털실을 놓는다 — 털실 칸에 먼저 닿은 쪽의 땅이 된다: 몬스터가 닿으면 점령 범위가 몬스터 땅, 플레이어가 닿으면 플레이어 땅 (눈 칸은 눈만 치운다). Latched 전용")]
+[InteractionNode("RoundYarn", "털실", "켜져 있는 동안 주기마다 털실이 없으면 털실을 놓는다 — 무작위 위치면 플레이어 둘레 놓는 범위 안의 빈 칸에, 아니면 위치 목록 (월드 좌표)이 든 칸 가운데 지금 놓을 수 있는 칸 하나를 무작위로 골라 그 칸 가운데에. 털실 칸에 먼저 닿은 쪽의 땅이 된다: 몬스터가 닿으면 점령 범위가 몬스터 땅, 플레이어가 닿으면 플레이어 땅 (눈 칸은 눈만 치운다). Latched 전용")]
 public sealed class RoundYarnEffect : InteractionEffect, IInteractionNodeLoadHook
 {
     [Tooltip("털실이 돌아오는 주기 — 초 주기 또는 걸음 주기. 차례가 왔을 때 털실이 이미 있으면 그 차례는 건너뛴다")]
     [JsonProperty("period"), SerializeReference]
     public RoundEventPeriod Period = new PlayerStepsPeriod();
 
-    [Tooltip("털실을 놓는 범위 — 털실 차례가 온 때 플레이어가 있는 칸 기준. 플레이어가 갈 수 있는 빈 칸 가운데 하나를 고른다 (플레이어 칸은 빠지므로 반지름 0이면 놓이지 않는다)")]
+    [Tooltip("무작위 위치 — 켜면 차례마다 플레이어 둘레 놓는 범위 (spawnRange) 안의 빈 칸 가운데 하나를 고르고, 끄면 차례마다 위치 목록 (positions)이 든 칸 가운데 지금 놓을 수 있는 칸 하나를 무작위로 고른다")]
+    [JsonProperty("randomPositions")]
+    public bool RandomPositions = true;
+
+    [Tooltip("털실을 놓는 범위 — 무작위 위치일 때만 쓴다. 털실 차례가 온 때 플레이어가 있는 칸 기준. 범위 안의 빈 칸 가운데 하나를 고르며 플레이어가 걸어서 갈 수 없는 칸 (벽 · 박스 너머)도 된다 (플레이어 칸은 빠지므로 반지름 0이면 놓이지 않는다)")]
     [JsonProperty("spawnRange")]
     public TileRange SpawnRange = new TileRange();
+
+    [Tooltip("위치 목록 — 무작위 위치를 껐을 때 털실을 놓을 수 있는 월드 좌표 목록이며 1곳 이상 (좌표가 든 칸(타일)의 가운데에 맞춰 놓는다). 차례마다 이 가운데 지금 놓을 수 있는 칸 (빈 칸 — 플레이어가 걸어서 갈 수 없는 칸도 된다) 하나를 무작위로 고르고, 없으면 그 차례는 놓지 않는다. 그 라운드에 걸을 수 없는 칸 (벽 · 영역 밖)이면 그 자리는 건너뛰고, 같은 칸을 가리키는 좌표가 여럿이면 한 칸으로 본다")]
+    [JsonProperty("positions")]
+    public List<WorldPoint> Positions = new List<WorldPoint>();
 
     [Tooltip("털실 칸에 닿은 쪽(몬스터 · 플레이어)의 땅이 되는 범위 — 털실 칸 기준. 플레이어가 닿으면 눈 칸은 눈만 치운다 (두 번 밟아야 뺏는 규칙)")]
     [JsonProperty("captureRange")]
@@ -33,13 +41,25 @@ public sealed class RoundYarnEffect : InteractionEffect, IInteractionNodeLoadHoo
         RoundEventRuleChecks.Period(Period, $"{where}.period", errors);
         RoundEventRuleChecks.Range(SpawnRange, $"{where}.spawnRange", errors);
         RoundEventRuleChecks.Range(CaptureRange, $"{where}.captureRange", errors);
+        if (RandomPositions == false)
+        {
+            if (Positions == null || Positions.Count == 0)
+                errors.Add($"{where}: RoundYarn randomPositions를 껐으면 positions가 1곳 이상이어야 함");
+            for (int i = 0; Positions != null && i < Positions.Count; i++)
+            {
+                if (Positions[i] == null)
+                    errors.Add($"{where}.positions[{i}]: 비어 있음");
+                else
+                    Positions[i].Validate($"{where}.positions[{i}]", errors);
+            }
+        }
     }
 
     /// <summary>이 효과 인스턴스를 열쇠로 털실 규칙을 켠다.</summary>
     /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
     public override void OnActivate(in InteractionContext ctx)
     {
-        Managers.Map?.RoundEvents.PushYarnRule(this, Period, SpawnRange, CaptureRange);
+        Managers.Map?.RoundEvents.PushYarnRule(this, Period, SpawnRange, CaptureRange, RandomPositions, Positions);
     }
 
     /// <summary>이 효과 인스턴스가 켠 털실 규칙을 끈다.</summary>
@@ -312,6 +332,34 @@ public sealed class RoundBrushEffect : InteractionEffect, IInteractionNodeLoadHo
     public override void OnDeactivate(in InteractionContext ctx)
     {
         Managers.Map?.RoundEvents.RemoveBrushRule(this);
+    }
+}
+
+/// <summary>
+/// 켜지는 순간 이번 라운드 영역의 모든 칸을 플레이어 땅으로 만드는 효과다. Latched 전용 — 라운드 시작에 쓰려면 Tick 트리거 + StageRound 조건과 함께 둔다 (그 라운드가 시작할 때 한 번).
+/// 꺼져도 땅은 그대로 둔다. Fire로 두면 Tick마다 다시 점령하게 되므로 Latched로만 쓴다.
+/// </summary>
+[Serializable]
+[InteractionNode("RoundCaptureAll", "전체 점령", "켜지는 순간 이번 라운드 영역에서 걸을 수 있는 모든 칸 (박스 밑 칸 포함, 벽 · 영역 밖 · 없앤 칸 제외)을 플레이어 땅으로 만든다 — 몬스터 땅도 플레이어 땅이 되고, 눈 칸은 눈을 치운 뒤 플레이어 땅이 된다. 라운드 시작에 쓰려면 Tick 트리거 + StageRound 조건 + Latched로 둔다 (그 라운드가 시작할 때 한 번). 꺼져도 땅은 그대로다. Latched 전용")]
+public sealed class RoundCaptureAllEffect : InteractionEffect
+{
+    [JsonIgnore] public override bool SupportsDeactivate { get { return true; } }
+
+    [JsonIgnore] public override bool RequiresLatched { get { return true; } }
+
+    /// <summary>이번 라운드 영역의 모든 칸을 플레이어 땅으로 만든다. 점령이 열려 있지 않은 때 (라운드 시작 전 · 정산 뒤) 켜지면 아무 일도 하지 않고 경고를 남긴다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnActivate(in InteractionContext ctx)
+    {
+        MapManager map = Managers.Map;
+        if (map != null && !map.RoundEvents.CaptureAllForPlayer())
+            LogPrinter.LogWarning("[전체 점령] 점령이 열려 있지 않은 때 켜짐 (라운드 시작 전 · 정산 뒤) — 아무 일도 없음. Tick 트리거 + StageRound 조건 + Latched로 두었는지 확인");
+    }
+
+    /// <summary>꺼져도 땅은 그대로 둔다.</summary>
+    /// <param name="ctx">이번 상호작용의 평가 정보다 (읽지 않는다).</param>
+    public override void OnDeactivate(in InteractionContext ctx)
+    {
     }
 }
 

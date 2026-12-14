@@ -3,6 +3,7 @@ templateID,creatureType,prefabName,InteractionSetId,StatDatas.sType,StatDatas.sV
 5001,NPC,NPC_Button,Button_01,,,,,
 5002,NPC,NPC_Lure,Lure,,,,,
 5003,NPC,NPC_Lure,Lure,,,,,
+5004,NPC,NPC_Lure,Lure,,,,,
 5101,NPC,DEV_NPC_merchant_1,merchant,,,,,
 5102,NPC,DEV_NPC_merchant_2,,,,,,
 ,,,,,,,,
@@ -10,3 +11,4 @@ templateID,creatureType,prefabName,InteractionSetId,StatDatas.sType,StatDatas.sV
 6001,NPC,DEV_Gate,gate_battle,,,,,
 ,,,,,,,,
 7000,NPC,NPC_Button,Button_02,,,,,
+7001,NPC,NPC_Button,Button_03,,,,,

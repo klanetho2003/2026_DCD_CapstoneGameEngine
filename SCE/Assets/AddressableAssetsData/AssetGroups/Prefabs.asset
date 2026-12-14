@@ -21,12 +21,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 5dc6380469064438814d67ed29924bc3
-    m_Address: SnowTile
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - PreLoad
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1e46d4200815451184d0510f48fed811
     m_Address: BrushTrail
     m_ReadOnly: 0
@@ -47,6 +41,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 574b6048944f089479bd07104b0cc2b9
     m_Address: DEV_BlackCat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5dc6380469064438814d67ed29924bc3
+    m_Address: SnowTile
     m_ReadOnly: 0
     m_SerializedLabels:
     - PreLoad
@@ -113,6 +113,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a105081e2fd33c648a59ca705cc19b12
     m_Address: DEV_NPC_merchant_2
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PreLoad
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a83f6c2e19d74b5c8e0f3b7d2c61e945
+    m_Address: YarnItem
     m_ReadOnly: 0
     m_SerializedLabels:
     - PreLoad

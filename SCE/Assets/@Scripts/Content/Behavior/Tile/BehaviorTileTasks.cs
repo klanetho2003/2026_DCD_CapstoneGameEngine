@@ -61,6 +61,71 @@ public sealed class BehaviorTilePatrolStepTask : BehaviorTask
     }
 }
 
+/// <summary>스폰 방향으로 한 칸씩 간다. 칸 0의 Int0은 도착 대기, Float0은 다음 이동 시각이다.</summary>
+[Serializable]
+[BehaviorNode("TileForwardStep", "직진 한 칸", "스폰 방향으로 한 칸씩 전진한다. 기절하거나 앞이 막힌 차례는 건너뛴다.", Category = "Tile")]
+public sealed class BehaviorTileForwardStepTask : BehaviorTask
+{
+    [Tooltip("한 칸 도착이나 건너뛴 차례부터 다음 이동까지의 시간(초)")]
+    [JsonProperty("intervalSeconds"), Min(0.01f)] public float IntervalSeconds = 4f;
+
+    public override int MemorySlotCount => 1;
+    public override bool UpdateEveryFrame => true;
+    public override bool UpdateWhileActionLocked => true;
+
+    public override void Compile(BehaviorCompileContext context)
+    {
+        if (!(IntervalSeconds > 0f) || float.IsInfinity(IntervalSeconds))
+            context.Error("intervalSeconds", "0보다 큰 유한한 초여야 한다");
+    }
+
+    public override EBehaviorStatus OnStart(BehaviorTreeRunner runner)
+    {
+        // 유인에서 돌아오면 유인 이동의 도착을 이 노드의 도착으로 보지 않는다.
+        runner.Memory(this).Int0 = 0;
+        return OnUpdate(runner);
+    }
+
+    public override EBehaviorStatus OnUpdate(BehaviorTreeRunner runner)
+    {
+        if (runner.Agent is not IBehaviorTileAgent agent)
+            return EBehaviorStatus.Failure;
+
+        MonsterTileStepper stepper = agent.Stepper;
+        ref BehaviorNodeMemory memory = ref runner.Memory(this);
+        if (memory.Int0 != 0)
+        {
+            if (stepper.IsAwaitingArrival && !stepper.TryConsumeCancelled())
+                return EBehaviorStatus.Running;
+
+            memory.Int0 = 0;
+            if (stepper.LastStepArrived)
+                memory.Float0 = runner.Now + IntervalSeconds;
+        }
+
+        if (runner.Now < memory.Float0)
+            return EBehaviorStatus.Running;
+
+        // 시간이 되면 차례부터 넘긴다. 기절이 풀려도 이 차례를 다시 실행하지 않는다.
+        memory.Float0 = runner.Now + IntervalSeconds;
+        if (runner.Agent.IsActionLocked)
+            return EBehaviorStatus.Running;
+
+        Vector2Int direction = MonsterTileStepper.InitialFacing;
+        stepper.SetFacing(direction);
+        if (stepper.CanEnter(stepper.CurrentCell + direction) && stepper.TryStartStep(direction, null))
+        {
+            memory.Int0 = 1;
+            runner.MarkMoveIssued();
+        }
+        return EBehaviorStatus.Running;
+    }
+
+    public override EBehaviorAbortResult OnAbort(BehaviorTreeRunner runner) => BehaviorTileStepAbort.Update(runner);
+
+    public override EBehaviorAbortResult OnAbortUpdate(BehaviorTreeRunner runner) => BehaviorTileStepAbort.Update(runner);
+}
+
 /// <summary>
 /// 탈출 한 칸 — 예고가 끝났으면 BFS로 기록 밖 가장 가까운 칸까지의 경로를 찾아 (MonsterEscapeTracker) 그 경로로 한 칸 간다.
 /// 경로가 없으면 다른 캐릭터의 선점이 바뀔 때까지 제자리에서 기다리고 (워프 없음), 다음 칸이 막혔거나 도착 없이 끝나면 경로를 다시 찾는다.

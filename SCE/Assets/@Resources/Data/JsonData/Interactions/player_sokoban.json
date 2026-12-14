@@ -126,6 +126,111 @@
       ]
     },
     {
+      "id": "setting_camera_size_3_B",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 7.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_3_C",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 6.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_2_A",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "A",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 6.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_2_B",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 6.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_2_C",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 7.0
+        }
+      ]
+    },
+    {
       "id": "setting_camera_size_1_B_copy",
       "trigger": "Tick",
       "mode": "Latched",
@@ -144,13 +249,15 @@
           "type": "RoundYarn",
           "period": {
             "type": "Seconds",
-            "firstSeconds": 5.0,
-            "everySeconds": 5.0
+            "firstSeconds": 0.0,
+            "everySeconds": 4.0
           },
+          "randomPositions": true,
           "spawnRange": {
             "radius": 1,
             "shape": "Square"
           },
+          "positions": [],
           "captureRange": {
             "radius": 2,
             "shape": "Diamond"
@@ -180,10 +287,37 @@
             "firstSeconds": 5.0,
             "everySeconds": 5.0
           },
+          "randomPositions": false,
           "spawnRange": {
-            "radius": 5,
+            "radius": 0,
             "shape": "Square"
           },
+          "positions": [
+            {
+              "x": -11.5,
+              "y": 0.5
+            },
+            {
+              "x": -11.5,
+              "y": -2.5
+            },
+            {
+              "x": -11.5,
+              "y": -5.5
+            },
+            {
+              "x": -8.5,
+              "y": -5.5
+            },
+            {
+              "x": -8.5,
+              "y": -2.5
+            },
+            {
+              "x": -8.5,
+              "y": 0.5
+            }
+          ],
           "captureRange": {
             "radius": 2,
             "shape": "Diamond"
@@ -302,8 +436,8 @@
           "startSeconds": 0.0,
           "positions": [
             {
-              "x": -6.5,
-              "y": -0.5,
+              "x": 5.5,
+              "y": -3.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
@@ -311,11 +445,38 @@
               }
             },
             {
-              "x": -7.5,
-              "y": 1.5,
+              "x": 5.5,
+              "y": -1.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": 5.5,
+              "y": 0.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": 5.5,
+              "y": -2.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 6.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": 5.5,
+              "y": -0.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 6.0,
                 "everySeconds": 6.0
               }
             }
@@ -347,7 +508,25 @@
           "startSeconds": 0.0,
           "positions": [
             {
-              "x": -3.5,
+              "x": -1.5,
+              "y": -1.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": -1.5,
+              "y": -2.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": -1.5,
               "y": -3.5,
               "period": {
                 "type": "Seconds",
@@ -660,6 +839,26 @@
       ]
     },
     {
+      "id": "SpeedUp_2_B_copy",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 3,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "RoundCaptureAll"
+        }
+      ]
+    },
+    {
       "id": "Yarn_2_B",
       "trigger": "Tick",
       "mode": "Latched",
@@ -681,10 +880,12 @@
             "firstSeconds": 5.0,
             "everySeconds": 5.0
           },
+          "randomPositions": true,
           "spawnRange": {
             "radius": 1,
             "shape": "Square"
           },
+          "positions": [],
           "captureRange": {
             "radius": 2,
             "shape": "Diamond"
@@ -714,10 +915,12 @@
             "firstSeconds": 5.0,
             "everySeconds": 5.0
           },
+          "randomPositions": true,
           "spawnRange": {
             "radius": 1,
             "shape": "Square"
           },
+          "positions": [],
           "captureRange": {
             "radius": 2,
             "shape": "Diamond"

@@ -52,7 +52,7 @@ public sealed class StageFlowPresenter
         _selectUI.SetInfo(_onStageSelected, OnSelectBack);
         _selectUI.Hide(); // 상태가 Selecting이 될 때 연다
 
-        _hud = Managers.UI.ShowBaseUI<UI_Panel_HUD>();
+        _hud = Managers.UI.ShowBaseUI<UI_Panel_HUD>(sortOrder: 9);
         _hud.gameObject.SetActive(false); // Playing 일 때 연다
 
         UI_Panel_Paused.StageSelectRequested = OnPausedStageSelect;
