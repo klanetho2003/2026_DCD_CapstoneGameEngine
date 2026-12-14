@@ -168,6 +168,69 @@
       ]
     },
     {
+      "id": "setting_camera_size_2_A",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "A",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 6.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_2_B",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "B",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 6.0
+        }
+      ]
+    },
+    {
+      "id": "setting_camera_size_2_C",
+      "trigger": "Tick",
+      "mode": "Latched",
+      "maxActivations": 0,
+      "cooldown": 0.0,
+      "conditions": [
+        {
+          "type": "StageRound",
+          "stageId": 2,
+          "round": "C",
+          "allRounds": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "CameraOrthographicSize",
+          "orthographicSize": 7.0
+        }
+      ]
+    },
+    {
       "id": "setting_camera_size_1_B_copy",
       "trigger": "Tick",
       "mode": "Latched",
@@ -232,27 +295,27 @@
           "positions": [
             {
               "x": -11.5,
-              "y": -0.5
+              "y": 0.5
             },
             {
               "x": -11.5,
-              "y": -3.5
+              "y": -2.5
             },
             {
               "x": -11.5,
-              "y": -6.5
+              "y": -5.5
             },
             {
               "x": -8.5,
-              "y": -6.5
+              "y": -5.5
             },
             {
               "x": -8.5,
-              "y": -3.5
+              "y": -2.5
             },
             {
               "x": -8.5,
-              "y": -0.5
+              "y": 0.5
             }
           ],
           "captureRange": {
@@ -374,7 +437,25 @@
           "positions": [
             {
               "x": 5.5,
-              "y": -4.5,
+              "y": -3.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": 5.5,
+              "y": -1.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": 5.5,
+              "y": 0.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
@@ -386,31 +467,13 @@
               "y": -2.5,
               "period": {
                 "type": "Seconds",
-                "firstSeconds": 0.0,
-                "everySeconds": 6.0
-              }
-            },
-            {
-              "x": 5.5,
-              "y": -0.5,
-              "period": {
-                "type": "Seconds",
-                "firstSeconds": 0.0,
-                "everySeconds": 6.0
-              }
-            },
-            {
-              "x": 5.5,
-              "y": -3.5,
-              "period": {
-                "type": "Seconds",
                 "firstSeconds": 6.0,
                 "everySeconds": 6.0
               }
             },
             {
               "x": 5.5,
-              "y": -1.5,
+              "y": -0.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 6.0,
@@ -446,6 +509,15 @@
           "positions": [
             {
               "x": -1.5,
+              "y": -1.5,
+              "period": {
+                "type": "Seconds",
+                "firstSeconds": 0.0,
+                "everySeconds": 6.0
+              }
+            },
+            {
+              "x": -1.5,
               "y": -2.5,
               "period": {
                 "type": "Seconds",
@@ -456,15 +528,6 @@
             {
               "x": -1.5,
               "y": -3.5,
-              "period": {
-                "type": "Seconds",
-                "firstSeconds": 0.0,
-                "everySeconds": 6.0
-              }
-            },
-            {
-              "x": -1.5,
-              "y": -4.5,
               "period": {
                 "type": "Seconds",
                 "firstSeconds": 0.0,
