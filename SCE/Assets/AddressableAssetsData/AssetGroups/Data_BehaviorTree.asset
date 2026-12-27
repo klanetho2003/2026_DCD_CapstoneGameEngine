@@ -51,12 +51,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - PreLoad
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: d43c9d08363d4e5299b9eaf7d652e60f
-    m_Address: Monster_Slime
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - PreLoad
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d6ec5c1f78d40e0449732fce8dc8380e
     m_Address: Monster_SlimeBoxDash_03
     m_ReadOnly: 0

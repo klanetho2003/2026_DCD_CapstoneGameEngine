@@ -1,5 +1,5 @@
 {
-  "id": "Monster_Slime",
+  "id": "Monster_Slime_P",
   "settings": {
     "tickInterval": 0.0,
     "nearDistance": 0.0,
@@ -112,6 +112,7 @@
           {
             "type": "PatternSchedule",
             "keepRecentCycle": true,
+            "startDelaySeconds": 0.0,
             "timetables": [
               {
                 "stageId": 1,

@@ -5,7 +5,7 @@
       "DisplayName": "1 스테이지",
       "MapPrefabKey": "2StageMap",
       "MapDataKey": "2StageMapData",
-      "GoalTiles": 120
+      "GoalTiles": 100
     },
     {
       "StageId": 2,
